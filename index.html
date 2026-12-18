@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nav Trainer">
+<meta name="theme-color" content="#f26b1d">
+<title>Nav trainer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--mag:#c2187a;--org:#f26b1d;--ink:#17130f;--bg:#fffdf8;--mut:#6b645c;--ok:#1d8a4a;--line:#e6dfd3;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;font:16px/1.4 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto}
+header{display:flex;gap:10px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--org);color:#fff}
+h1{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;background:rgba(0,0,0,.2);border-radius:11px;padding:3px}
+.tabs button{border:0;background:none;color:#fff;font:600 16px Barlow,sans-serif;padding:0 16px;border-radius:8px;min-height:38px}
+.tabs button.on{background:#fff;color:var(--org)}
+#map{background:#e9e4d8}
+#panel{background:var(--bg);border-top:1px solid var(--line);padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b{min-height:46px;padding:0 14px;border-radius:11px;border:1.5px solid var(--ink);background:var(--card);font:600 16px Barlow,sans-serif;color:var(--ink);cursor:pointer}
+.b.p{background:var(--mag);border-color:var(--mag);color:#fff}
+.b.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.b.w{flex:1}
+.b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.big{font:700 44px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:14px}
+.stat{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.cpi{width:36px;height:36px;border:3.5px solid var(--mag);border-radius:50%;position:relative;background:rgba(194,24,122,.06)}
+.cpi::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--mag);border-radius:50%}
+.cpi span{position:absolute;left:30px;top:-16px;font:700 19px/1 'Barlow Condensed',sans-serif;color:var(--mag);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.cpi.done{border-color:var(--ok);background:rgba(29,138,74,.35)}.cpi.done span{color:var(--ok)}
+.cpi.sel{border-color:var(--org);border-width:5px}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
+#flash{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:6px;background:var(--ok);color:#fff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2000}
+#flash.show{opacity:.96}
+#flash b{font:700 64px/1 'Barlow Condensed',sans-serif}#flash span{font-size:22px}
+#sheet{position:fixed;inset:0;background:rgba(20,15,10,.45);z-index:1500;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.card{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px);display:grid;gap:14px}
+.card h2{font:700 28px/1.1 'Barlow Condensed',sans-serif;margin:0}
+label{display:grid;gap:4px;font-weight:600}
+label.ck{display:flex;gap:10px;align-items:center;font-weight:400}
+input[type=text],select,textarea{font:16px Barlow,sans-serif;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--mag)}
+.list{display:grid;gap:6px}
+.li{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.li .n{flex:1;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mut);font-weight:600}
+td:not(:first-child),th:not(:first-child){text-align:right}
+body.sim #map{background-color:#f3efe3;background-image:linear-gradient(rgba(23,19,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(23,19,15,.07) 1px,transparent 1px);background-size:40px 40px}
+.walker{width:24px;height:24px;border-radius:50%;background:var(--org);border:3px solid #fff;box-shadow:0 0 0 2px var(--org),0 2px 6px rgba(0,0,0,.3)}
+.simnote{font-size:14px;background:#fff1e6;border:1px solid #f6c39f;border-radius:10px;padding:8px 10px}
+.leaflet-container{font:14px Barlow,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="ttl">Nav trainer</h1>
+    <div class="tabs" role="tablist">
+      <button id="tSet" data-a="tabSet" class="on">Set</button>
+      <button id="tRun" data-a="tabRun">Run</button>
+    </div>
+  </header>
+  <div id="map"></div>
+  <div id="panel"></div>
+</div>
+<div id="flash"></div>
+<div id="sheet" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const dist=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*6371000*Math.asin(Math.sqrt(x))};
+const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const km=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
+
+let lib=LS.get('nt.courses',[]);
+let cfg=Object.assign({linz:'',hint:false,showPos:false},LS.get('nt.cfg',{}));
+let R=LS.get('nt.run',null);
+const SIM=false;
+let simPos=null, simMk=null, simAnim=null;
+let C=null, mode='set', sel=-1, watchId=null, last=null, peekUntil=0, wl=null, ac=null;
+
+const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[]});
+const saveCfg=()=>LS.set('nt.cfg',cfg);
+const saveRun=()=>LS.set('nt.run',R);
+function save(){const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;LS.set('nt.courses',lib);LS.set('nt.cur',C.id);$('#ttl').textContent=C.name}
+
+// ---- share codes ----
+const enc=c=>'c='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|'));
+function dec(s){const [n,o,r,p]=decodeURIComponent(s).split('|');return{id:uid(),name:n||'Shared course',ordered:o==='1',radius:+r||25,cps:(p||'').split(';').filter(Boolean).map(x=>{const [lat,lng]=x.split(',').map(Number);return{lat,lng}}).filter(p=>isFinite(p.lat)&&isFinite(p.lng))}}
+
+// ---- map ----
+const map=L.map('map',{zoomControl:false}).setView([-41.29,174.78],13);
+L.control.zoom({position:'topright'}).addTo(map);
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+if(!SIM){
+const base={
+  'Topo (OpenTopoMap)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,subdomains:'abc',attribution:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'}),
+  'Satellite (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri'})
+};
+if(cfg.linz) base['NZ Topo50 (LINZ)']=L.tileLayer('https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+encodeURIComponent(cfg.linz),{maxZoom:18,attribution:'© LINZ CC BY 4.0'});
+(base['NZ Topo50 (LINZ)']||base['Topo (OpenTopoMap)']).addTo(map);
+L.control.layers(base,null,{position:'topright'}).addTo(map);
+}else document.body.classList.add('sim');
+const cpLayer=L.layerGroup().addTo(map), trackLayer=L.layerGroup().addTo(map);
+const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
+const acc=L.circle([0,0],{radius:1,color:'#1a73e8',weight:1,fillOpacity:.1,interactive:false});
+
+const icon=(i,done,s)=>L.divIcon({className:'',html:`<div class="cpi${done?' done':''}${s?' sel':''}"><span>${i+1}</span></div>`,iconSize:[36,36],iconAnchor:[18,18]});
+const running=()=>R&&R.cid===C.id&&!R.done;
+const punched=()=>new Set(R&&R.cid===C.id?R.punches.map(p=>p.i):[]);
+
+function draw(){
+  cpLayer.clearLayers();trackLayer.clearLayers();
+  const done=punched();
+  if(C.ordered&&C.cps.length>1)L.polyline(C.cps.map(c=>[c.lat,c.lng]),{color:'#c2187a',weight:3,opacity:.75,interactive:false}).addTo(cpLayer);
+  C.cps.forEach((c,i)=>{
+    if(mode==='set')L.circle([c.lat,c.lng],{radius:C.radius,color:'#c2187a',weight:1,dashArray:'4 4',fillOpacity:.05,interactive:false}).addTo(cpLayer);
+    const m=L.marker([c.lat,c.lng],{icon:icon(i,mode==='run'&&done.has(i),mode==='set'&&i===sel),draggable:mode==='set'}).addTo(cpLayer);
+    m.on('click',e=>{L.DomEvent.stop(e);if(mode==='set'){sel=i;draw();panel()}else if(SIM)simTo(L.latLng(c.lat,c.lng))});
+    m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;save();draw();panel()});
+  });
+  if(R&&R.cid===C.id&&(R.done||cfg.showPos)&&R.track.length>1)L.polyline(R.track.map(t=>[t[0],t[1]]),{color:'#1a73e8',weight:3,opacity:.85,interactive:false}).addTo(trackLayer);
+  showMe();
+}
+function showMe(){
+  if(SIM)return;
+  const vis=last&&(mode==='set'||!running()||cfg.showPos||Date.now()<peekUntil);
+  if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);acc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}
+  else{me.remove();acc.remove()}
+}
+function fit(){if(C.cps.length)map.fitBounds(L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])).pad(.25),{maxZoom:16})}
+
+// ---- simulator (artifact preview: no GPS) ----
+const simEmit=()=>onPos({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});
+function simTo(ll){
+  clearInterval(simAnim);
+  simAnim=setInterval(()=>{
+    const d=dist(simPos.lat,simPos.lng,ll.lat,ll.lng),f=d<6?1:6/d;
+    simPos={lat:simPos.lat+(ll.lat-simPos.lat)*f,lng:simPos.lng+(ll.lng-simPos.lng)*f};
+    simMk.setLatLng([simPos.lat,simPos.lng]);
+    if(watchId!==null)simEmit();
+    if(f===1)clearInterval(simAnim);
+  },50);
+}
+function simInit(){
+  simPos={lat:map.getCenter().lat,lng:map.getCenter().lng};
+  simMk=L.marker([simPos.lat,simPos.lng],{draggable:true,zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="walker"></div>',iconSize:[24,24]})}).addTo(map);
+  simMk.on('drag',()=>{const p=simMk.getLatLng();simPos={lat:p.lat,lng:p.lng};if(watchId!==null)simEmit()});
+}
+
+map.on('click',e=>{
+  if(SIM&&mode==='run'){simTo(e.latlng);return}
+  if(mode!=='set')return;
+  if(sel>=0){sel=-1;draw();panel();return}
+  C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng});save();draw();panel();
+});
+
+// ---- audio / wake ----
+function unlock(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();beep([[880,.05]],.001)}catch(e){}
+}
+function beep(seq,vol=.3){if(!ac)return;let t=ac.currentTime+.02;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);t+=d+.05}}
+async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done)wake()});
+
+// ---- GPS ----
+function startWatch(){
+  if(SIM){watchId=1;simEmit();return}
+  if(watchId!==null||!navigator.geolocation)return;
+  watchId=navigator.geolocation.watchPosition(onPos,e=>{status='GPS error: '+e.message;panel()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function stopWatch(){if(SIM){watchId=null;clearInterval(simAnim);return}if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null}
+let status='Waiting for GPS…';
+function onPos(p){
+  const {latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
+  last={lat,lng,acc:accuracy,t};
+  showMe();
+  if(!running()){panel();return}
+  const lt=R.track[R.track.length-1];
+  if(!lt||dist(lt[0],lt[1],lat,lng)>4)R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
+  const lim=Math.max(40,C.radius*2);
+  if(accuracy>lim){status=`Weak GPS (±${Math.round(accuracy)} m) — punches paused`;saveRun();panel();return}
+  status=`GPS ±${Math.round(accuracy)} m`;
+  const done=punched();
+  const cand=C.ordered?[nextIdx()]:C.cps.map((_,i)=>i).filter(i=>!done.has(i));
+  for(const i of cand){if(i<0||i>=C.cps.length)continue;const c=C.cps[i];if(dist(lat,lng,c.lat,c.lng)<=C.radius){punch(i,t);break}}
+  saveRun();panel();
+  if(cfg.showPos)draw();
+}
+const nextIdx=()=>{const d=punched();for(let i=0;i<C.cps.length;i++)if(!d.has(i)&&!(R.skips||[]).includes(i))return i;return -1};
+function punch(i,t){
+  R.punches.push({i,t});
+  const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length;
+  try{navigator.vibrate?.([200,100,200])}catch(e){}
+  if(n>=tot){beep([[880,.12],[1175,.12],[1568,.35]]);flash('Finished!',fmt(t-R.start));finish()}
+  else{beep([[1046,.1],[1568,.25]]);flash('Checkpoint '+(i+1),fmt(t-R.start)+' · '+n+' of '+tot)}
+  draw();
+}
+function flash(a,b){const f=$('#flash');f.innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`;f.className='show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',2600)}
+
+function finish(){R.done=true;R.end=Date.now();stopWatch();try{wl?.release()}catch(e){};saveRun();draw();panel();setTimeout(results,2700)}
+function trackLen(){let d=0;for(let i=1;i<R.track.length;i++)d+=dist(R.track[i-1][0],R.track[i-1][1],R.track[i][0],R.track[i][1]);return d}
+function straightLen(){const pts=C.cps;let d=0;for(let i=1;i<pts.length;i++)d+=dist(pts[i-1].lat,pts[i-1].lng,pts[i].lat,pts[i].lng);return d}
+
+// ---- panel ----
+function panel(){
+  _panel();
+  if(SIM)$('#panel').insertAdjacentHTML('afterbegin',`<div class="simnote">Simulator: no GPS or map here. ${mode==='run'?'Tap the map to walk the orange dot there, or drag it.':'Tap the grid to place checkpoints.'}</div>`);
+}
+function _panel(){
+  $('#tSet').classList.toggle('on',mode==='set');$('#tRun').classList.toggle('on',mode==='run');
+  const P=$('#panel'), n=C.cps.length, sum=`${n} checkpoint${n===1?'':'s'} · ${C.ordered?'in order':'any order'} · ${C.radius} m radius`;
+  if(mode==='set'){
+    if(sel>=0&&sel<n){
+      P.innerHTML=`<div class="stat"><div><div class="big">#${sel+1}</div><div class="mut">Drag the circle to move it</div></div><div class="mut">${C.cps[sel].lat.toFixed(5)}, ${C.cps[sel].lng.toFixed(5)}</div></div>
+      <div class="row"><button class="b" data-a="earlier" ${sel?'':'disabled'}>Move earlier</button><button class="b" data-a="del">Delete</button><button class="b p w" data-a="desel">Done</button></div>`;
+    }else{
+      P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Tap the map to drop a checkpoint. Drag to move, tap to edit.</div></div>
+      <div class="row"><button class="b" data-a="addHere">Add at my spot</button><button class="b" data-a="settings">Course</button><button class="b p w" data-a="share" ${n?'':'disabled'}>Share</button></div>`;
+    }
+    return;
+  }
+  if(!n){P.innerHTML=`<div class="mut">This course has no checkpoints yet. Switch to Set to add some, or open a shared course link.</div>`;return}
+  if(R&&R.cid===C.id&&R.done){
+    P.innerHTML=`<div class="stat"><div><div class="big">${fmt(R.end-R.start)}</div><div class="mut">${R.punches.length} of ${n} found · ${km(trackLen())} travelled · ${R.peeks} peek${R.peeks===1?'':'s'}</div></div></div>
+    <div class="row"><button class="b w" data-a="results">Results</button><button class="b p w" data-a="start">Run again</button></div>`;return;
+  }
+  if(running()){
+    const tot=n-(R.skips||[]).length, ni=C.ordered?nextIdx():-1;
+    let hint='';
+    if(cfg.hint&&last){const tg=C.ordered?[ni]:C.cps.map((_,i)=>i).filter(i=>!punched().has(i));const ds=tg.filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=` · ~${km(Math.min(...ds))} to ${C.ordered?'next':'nearest'}`}
+    P.innerHTML=`<div class="stat"><div><div class="big" id="tm">${fmt(Date.now()-R.start)}</div><div class="mut">${esc(status)}${hint}</div></div>
+      <div style="text-align:right"><div class="big">${C.ordered&&ni>=0?'#'+(ni+1):R.punches.length+'/'+tot}</div><div class="mut">${C.ordered?'next control':'found'}</div></div></div>
+      ${watchId===null?`<button class="b p" data-a="resume">Resume run (tap to re-enable GPS and sound)</button>`:''}
+      <div class="row"><button class="b w" data-a="peek">Peek${R.peeks?' ('+R.peeks+')':''}</button>${C.ordered?`<button class="b w" data-a="skip">Skip #${ni+1}</button>`:''}<button class="b w" data-a="finish">Finish</button></div>`;
+    return;
+  }
+  P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Your position stays hidden${cfg.showPos?' — except you’ve turned on easy mode':''}. Keep the screen on; it beeps and flashes at each checkpoint.</div></div>
+  <button class="b g" data-a="start">Start run</button>`;
+}
+setInterval(()=>{const t=$('#tm');if(t&&running())t.textContent=fmt(Date.now()-R.start);if(running()&&!cfg.showPos)showMe()},1000);
+
+// ---- sheets ----
+const sheet=h=>{$('#sheet').innerHTML=`<div class="card">${h}</div>`;$('#sheet').hidden=false};
+const closeSheet=()=>{$('#sheet').hidden=true};
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+
+function settings(){
+  sheet(`<h2>Course</h2>
+  <label>Name<input type="text" id="sName" value="${esc(C.name)}"></label>
+  <label class="ck"><input type="checkbox" id="sOrd" ${C.ordered?'checked':''}> Visit checkpoints in order (untick for rogaine / score style)</label>
+  <label>Punch radius<select id="sRad">${[10,15,20,25,30,40,50,75].map(r=>`<option ${r===C.radius?'selected':''} value="${r}">${r} m</option>`).join('')}</select></label>
+  <div class="mut">Phone GPS is typically ±5–15 m in the open and worse under bush. 20–30 m is a fair default.</div>
+  <h2>Training options</h2>
+  <label class="ck"><input type="checkbox" id="sHint" ${cfg.hint?'checked':''}> Show distance to the next checkpoint</label>
+  <label class="ck"><input type="checkbox" id="sPos" ${cfg.showPos?'checked':''}> Easy mode: always show my position</label>
+  <label>LINZ Basemaps API key (for NZ Topo50)<input type="text" id="sLinz" value="${esc(cfg.linz)}" placeholder="Optional" autocomplete="off"></label>
+  <div class="mut">Get a free key at <a href="https://basemaps.linz.govt.nz" target="_blank" rel="noopener">basemaps.linz.govt.nz</a>. Reloads the page to add the layer.</div>
+  <h2>Saved courses</h2>
+  <div class="list">${lib.map(c=>`<div class="li"><span class="n">${esc(c.name)}<br><span class="mut">${c.cps.length} checkpoints</span></span>${c.id===C.id?'<span class="mut">open</span>':`<button class="b" data-a="open" data-id="${esc(c.id)}">Open</button>`}<button class="b" data-a="rm" data-id="${esc(c.id)}">Delete</button></div>`).join('')}</div>
+  <div class="row"><button class="b w" data-a="newc">New course</button><button class="b p w" data-a="close">Done</button></div>`);
+}
+function share(){
+  const url=location.origin+location.pathname+'#'+enc(C);
+  sheet(`<h2>Share “${esc(C.name)}”</h2>
+  <div class="mut">Send this link to whoever is running the course. Opening it loads the checkpoints straight into Run mode.${SIM?' (Share links only work in the hosted version, not this simulator.)':''}</div>
+  <textarea id="shUrl" rows="3" readonly>${esc(url)}</textarea>
+  <div class="row">${navigator.share&&!SIM?'<button class="b p w" data-a="nshare">Share…</button>':''}<button class="b w" data-a="copy">Copy link</button><button class="b w" data-a="close">Close</button></div>`);
+}
+function results(){
+  if(!R)return;
+  const rows=[];let prev=R.start;
+  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push([`#${p.i+1}`,fmt(p.t-R.start),fmt(p.t-prev)]);prev=p.t});
+  const missed=C.cps.map((_,i)=>i).filter(i=>!R.punches.some(p=>p.i===i));
+  const tl=trackLen(),sl=C.ordered?straightLen():0;
+  sheet(`<h2>${esc(C.name)}</h2>
+  <div class="stat"><div><div class="big">${fmt((R.end||Date.now())-R.start)}</div><div class="mut">${R.punches.length} of ${C.cps.length} found${missed.length?' · missed '+missed.map(i=>'#'+(i+1)).join(', '):''}</div></div>
+  <div style="text-align:right"><div class="big">${km(tl)}</div><div class="mut">${sl?'vs '+km(sl)+' straight-line':'travelled'}</div></div></div>
+  <div class="mut">${R.peeks} peek${R.peeks===1?'':'s'} at position${cfg.showPos?' · easy mode on':''}</div>
+  <table><thead><tr><th>Control</th><th>Elapsed</th><th>Split</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
+  <div class="mut">Your route is drawn in blue on the map.</div>
+  <div class="row">${SIM?'':'<button class="b w" data-a="gpx">Save GPX</button>'}<button class="b w" data-a="copyres">Copy results</button><button class="b p w" data-a="close">Close</button></div>`);
+}
+function resultText(){
+  let s=`${C.name} — ${fmt(R.end-R.start)}, ${R.punches.length}/${C.cps.length} checkpoints, ${km(trackLen())}, ${R.peeks} peeks\n`;let prev=R.start;
+  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`#${p.i+1}  ${fmt(p.t-R.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s;
+}
+function gpx(){
+  const x=s=>esc(s);
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+
+    C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>CP${i+1}</name></wpt>`).join('\n')+
+    `\n<trk><name>${x(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));a.download=(C.name.replace(/[^\w\- ]+/g,'').trim()||'course')+'.gpx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+async function copy(t,btn){try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){btn.textContent='Copy failed — select the text'}}
+
+// ---- actions ----
+const A={
+  tabSet(){if(running()){flash('Run in progress','Finish it before editing');return}mode='set';sel=-1;draw();panel()},
+  tabRun(){mode='run';sel=-1;draw();panel();fit()},
+  addHere(b){if(SIM){C.cps.push({lat:simPos.lat,lng:simPos.lng});save();draw();panel();flash('Added #'+C.cps.length,'at the orange walker');return}if(!navigator.geolocation)return;b.textContent='Locating…';navigator.geolocation.getCurrentPosition(p=>{const {latitude:lat,longitude:lng,accuracy}=p.coords;last={lat,lng,acc:accuracy,t:Date.now()};C.cps.push({lat,lng});save();map.setView([lat,lng],Math.max(map.getZoom(),15));draw();panel();flash('Added #'+C.cps.length,'±'+Math.round(accuracy)+' m')},e=>{b.textContent='Location failed';},{enableHighAccuracy:true,timeout:20000})},
+  settings, share, results,
+  del(){C.cps.splice(sel,1);sel=-1;save();draw();panel()},
+  earlier(){const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);save();draw();panel()},
+  desel(){sel=-1;draw();panel()},
+  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,done:false};saveRun();status='Waiting for GPS…';startWatch();wake();draw();panel();fit()},
+  resume(){unlock();startWatch();wake();panel()},
+  peek(){R.peeks++;saveRun();peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else flash('No GPS fix yet','');panel()},
+  skip(){const i=nextIdx();if(i<0)return;R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finish();else{draw();panel()}},
+  finish(){finish();results()},
+  close:closeSheet,
+  newc(){C=newCourse();save();sel=-1;mode='set';closeSheet();draw();panel()},
+  open(b){const c=lib.find(x=>x.id===b.dataset.id);if(!c)return;C=c;save();sel=-1;closeSheet();draw();panel();fit()},
+  rm(b){lib=lib.filter(x=>x.id!==b.dataset.id);LS.set('nt.courses',lib);if(C.id===b.dataset.id){C=lib[0]||newCourse();save()}settings();draw();panel()},
+  copy(b){copy($('#shUrl').value,b)},
+  nshare(){navigator.share({title:C.name,text:'Nav training course: '+C.name,url:$('#shUrl').value}).catch(()=>{})},
+  copyres(b){copy(resultText(),b)},
+  gpx
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b)}});
+document.addEventListener('input',e=>{if(e.target.id==='sName'){C.name=e.target.value||'Untitled';save()}});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='sOrd'){C.ordered=t.checked;save();draw()}
+  else if(t.id==='sRad'){C.radius=+t.value;save();draw()}
+  else if(t.id==='sHint'){cfg.hint=t.checked;saveCfg()}
+  else if(t.id==='sPos'){cfg.showPos=t.checked;saveCfg();draw()}
+  else if(t.id==='sLinz'){cfg.linz=t.value.trim();saveCfg();location.reload()}
+  panel();
+});
+
+// ---- boot ----
+if(SIM){
+  map.setZoom(16);simInit();
+  if(!lib.length){const c=map.getCenter(),o=[[.0016,-.0021],[.0031,.0004],[.0012,.0029],[-.0014,.0018],[-.0019,-.0012]];lib=[{id:'demo',name:'Demo course',ordered:true,radius:25,cps:o.map(([a,b])=>({lat:c.lat+a,lng:c.lng+b}))}];LS.set('nt.cur','demo')}
+}
+const h=location.hash.match(/^#c=(.+)$/);
+if(h){C=dec(h[1]);save();history.replaceState(null,'',location.pathname);mode='run'}
+else{C=lib.find(x=>x.id===LS.get('nt.cur',''))||lib[0]||newCourse();save()}
+if(R&&!R.done){const rc=lib.find(x=>x.id===R.cid);if(rc){C=rc;mode='run'}}
+$('#ttl').textContent=C.name;
+draw();panel();
+if(C.cps.length)fit();
+else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000});
+}
+</script>
+</body>
+</html>
