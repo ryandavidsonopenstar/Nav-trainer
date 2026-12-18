@@ -29,6 +29,7 @@ h1{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0;flex:1;overflow:hidd
 .b.p{background:var(--mag);border-color:var(--mag);color:#fff}
 .b.g{background:var(--ok);border-color:var(--ok);color:#fff}
 .b.w{flex:1}
+.big-btn{min-height:64px;font-size:22px}
 .b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--org);outline-offset:2px}
 .big{font:700 44px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
 .mut{color:var(--mut);font-size:14px}
@@ -41,6 +42,7 @@ h1{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0;flex:1;overflow:hidd
 .me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
 #flash{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:6px;background:var(--ok);color:#fff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2000}
 #flash.show{opacity:.96}
+#flash.bad{background:#b3261e}
 #flash b{font:700 64px/1 'Barlow Condensed',sans-serif}#flash span{font-size:22px}
 #sheet{position:fixed;inset:0;background:rgba(20,15,10,.45);z-index:1500;display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
@@ -59,6 +61,7 @@ td:not(:first-child),th:not(:first-child){text-align:right}
 body.sim #map{background-color:#f3efe3;background-image:linear-gradient(rgba(23,19,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(23,19,15,.07) 1px,transparent 1px);background-size:40px 40px}
 .walker{width:24px;height:24px;border-radius:50%;background:var(--org);border:3px solid #fff;box-shadow:0 0 0 2px var(--org),0 2px 6px rgba(0,0,0,.3)}
 .simnote{font-size:14px;background:#fff1e6;border:1px solid #f6c39f;border-radius:10px;padding:8px 10px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--mag);transition:width .2s}
 .leaflet-container{font:14px Barlow,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -90,7 +93,7 @@ const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Ma
 const km=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
 
 let lib=LS.get('nt.courses',[]);
-let cfg=Object.assign({linz:'',hint:false,showPos:false},LS.get('nt.cfg',{}));
+let cfg=Object.assign({linz:'',hint:false,showPos:false,punch:'auto'},LS.get('nt.cfg',{}));
 let R=LS.get('nt.run',null);
 const SIM=false;
 let simPos=null, simMk=null, simAnim=null;
@@ -109,14 +112,20 @@ function dec(s){const [n,o,r,p]=decodeURIComponent(s).split('|');return{id:uid()
 const map=L.map('map',{zoomControl:false}).setView([-41.29,174.78],13);
 L.control.zoom({position:'topright'}).addTo(map);
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq'; // paste a LINZ Basemaps developer key here to make NZ Topo50 the default map
+const KEY=TOPO_KEY||cfg.linz;
+const LAYERS=[];
+if(KEY)LAYERS.push({name:'NZ Topo50',url:'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+encodeURIComponent(KEY),nat:16,attr:'© LINZ CC BY 4.0'});
+LAYERS.push(
+  {name:'Topo (OpenTopoMap)',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
+  {name:'Satellite (Esri)',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'});
+let curLayer=LAYERS[0];
 if(!SIM){
-const base={
-  'Topo (OpenTopoMap)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,subdomains:'abc',attribution:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'}),
-  'Satellite (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri'})
-};
-if(cfg.linz) base['NZ Topo50 (LINZ)']=L.tileLayer('https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+encodeURIComponent(cfg.linz),{maxZoom:18,attribution:'© LINZ CC BY 4.0'});
-(base['NZ Topo50 (LINZ)']||base['Topo (OpenTopoMap)']).addTo(map);
+const base={};
+LAYERS.forEach(l=>{l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr});base[l.name]=l.tl});
+LAYERS[0].tl.addTo(map);
 L.control.layers(base,null,{position:'topright'}).addTo(map);
+map.on('baselayerchange',e=>{curLayer=LAYERS.find(l=>l.name===e.name)||curLayer});
 }else document.body.classList.add('sim');
 const cpLayer=L.layerGroup().addTo(map), trackLayer=L.layerGroup().addTo(map);
 const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
@@ -179,7 +188,7 @@ function unlock(){
 }
 function beep(seq,vol=.3){if(!ac)return;let t=ac.currentTime+.02;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);t+=d+.05}}
 async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done)wake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done&&!isCheck())wake()});
 
 // ---- GPS ----
 function startWatch(){
@@ -205,6 +214,35 @@ function onPos(p){
   saveRun();panel();
   if(cfg.showPos)draw();
 }
+// ---- check-button mode ----
+const isCheck=()=>R&&R.mode==='check';
+function getFix(maxMs=12000,good=12){
+  if(SIM)return Promise.resolve({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});
+  return new Promise((res,rej)=>{let best=null,fin=false,id=null;
+    const done=()=>{if(fin)return;fin=true;clearTimeout(t);if(id!==null)navigator.geolocation.clearWatch(id);best?res(best):rej(new Error('No GPS fix — try again in the open'))};
+    const t=setTimeout(done,maxMs);
+    id=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.coords.accuracy)best=p;if(p.coords.accuracy<=good)done()},e=>{if(e.code===1){fin=true;clearTimeout(t);navigator.geolocation.clearWatch(id);rej(new Error('Location permission is off'))}},{enableHighAccuracy:true,maximumAge:0,timeout:maxMs});
+  });
+}
+let checking=false;
+async function checkHere(){
+  if(checking||!running())return;checking=true;status='Getting a GPS fix…';panel();
+  try{
+    const p=await getFix(),{latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
+    last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
+    if(accuracy>Math.max(40,C.radius*2)){status=`Weak GPS (±${Math.round(accuracy)} m)`;beep([[330,.25]]);flash('GPS too weak',`±${Math.round(accuracy)} m — move into the open and try again`,true)}
+    else{
+      status=`Last check ±${Math.round(accuracy)} m`;
+      const done=punched(),cand=C.ordered?[nextIdx()]:C.cps.map((_,i)=>i).filter(i=>!done.has(i));
+      let hit=-1,near=Infinity;
+      for(const i of cand){if(i<0)continue;const d=dist(lat,lng,C.cps[i].lat,C.cps[i].lng);if(d<=C.radius){hit=i;break}near=Math.min(near,d)}
+      if(hit>=0)punch(hit,t);
+      else{R.misses=(R.misses||0)+1;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',cfg.hint&&isFinite(near)?`About ${km(near)} away`:'Keep looking',true)}
+    }
+    saveRun();
+  }catch(e){status=e.message;flash('No GPS fix',e.message,true)}
+  checking=false;panel();
+}
 const nextIdx=()=>{const d=punched();for(let i=0;i<C.cps.length;i++)if(!d.has(i)&&!(R.skips||[]).includes(i))return i;return -1};
 function punch(i,t){
   R.punches.push({i,t});
@@ -214,7 +252,7 @@ function punch(i,t){
   else{beep([[1046,.1],[1568,.25]]);flash('Checkpoint '+(i+1),fmt(t-R.start)+' · '+n+' of '+tot)}
   draw();
 }
-function flash(a,b){const f=$('#flash');f.innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`;f.className='show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',2600)}
+function flash(a,b,bad){const f=$('#flash');f.innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`;f.className=bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',2600)}
 
 function finish(){R.done=true;R.end=Date.now();stopWatch();try{wl?.release()}catch(e){};saveRun();draw();panel();setTimeout(results,2700)}
 function trackLen(){let d=0;for(let i=1;i<R.track.length;i++)d+=dist(R.track[i-1][0],R.track[i-1][1],R.track[i][0],R.track[i][1]);return d}
@@ -234,13 +272,13 @@ function _panel(){
       <div class="row"><button class="b" data-a="earlier" ${sel?'':'disabled'}>Move earlier</button><button class="b" data-a="del">Delete</button><button class="b p w" data-a="desel">Done</button></div>`;
     }else{
       P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Tap the map to drop a checkpoint. Drag to move, tap to edit.</div></div>
-      <div class="row"><button class="b" data-a="addHere">Add at my spot</button><button class="b" data-a="settings">Course</button><button class="b p w" data-a="share" ${n?'':'disabled'}>Share</button></div>`;
+      <div class="row"><button class="b" data-a="addHere">Add at my spot</button><button class="b" data-a="settings">Course</button><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print" ${n?'':'disabled'}>Print map</button><button class="b p w" data-a="share" ${n?'':'disabled'}>Share</button></div>`;
     }
     return;
   }
   if(!n){P.innerHTML=`<div class="mut">This course has no checkpoints yet. Switch to Set to add some, or open a shared course link.</div>`;return}
   if(R&&R.cid===C.id&&R.done){
-    P.innerHTML=`<div class="stat"><div><div class="big">${fmt(R.end-R.start)}</div><div class="mut">${R.punches.length} of ${n} found · ${km(trackLen())} travelled · ${R.peeks} peek${R.peeks===1?'':'s'}</div></div></div>
+    P.innerHTML=`<div class="stat"><div><div class="big">${fmt(R.end-R.start)}</div><div class="mut">${R.punches.length} of ${n} found · ${R.mode==='check'?(R.misses||0)+' wrong check'+(R.misses===1?'':'s'):km(trackLen())+' travelled'} · ${R.peeks} peek${R.peeks===1?'':'s'}</div></div></div>
     <div class="row"><button class="b w" data-a="results">Results</button><button class="b p w" data-a="start">Run again</button></div>`;return;
   }
   if(running()){
@@ -249,12 +287,12 @@ function _panel(){
     if(cfg.hint&&last){const tg=C.ordered?[ni]:C.cps.map((_,i)=>i).filter(i=>!punched().has(i));const ds=tg.filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=` · ~${km(Math.min(...ds))} to ${C.ordered?'next':'nearest'}`}
     P.innerHTML=`<div class="stat"><div><div class="big" id="tm">${fmt(Date.now()-R.start)}</div><div class="mut">${esc(status)}${hint}</div></div>
       <div style="text-align:right"><div class="big">${C.ordered&&ni>=0?'#'+(ni+1):R.punches.length+'/'+tot}</div><div class="mut">${C.ordered?'next control':'found'}</div></div></div>
-      ${watchId===null?`<button class="b p" data-a="resume">Resume run (tap to re-enable GPS and sound)</button>`:''}
+      ${isCheck()?`<button class="b g big-btn" data-a="check" ${checking?'disabled':''}>${checking?'Checking…':'Check here'}</button>`:watchId===null?`<button class="b p" data-a="resume">Resume run (tap to re-enable GPS and sound)</button>`:''}
       <div class="row"><button class="b w" data-a="peek">Peek${R.peeks?' ('+R.peeks+')':''}</button>${C.ordered?`<button class="b w" data-a="skip">Skip #${ni+1}</button>`:''}<button class="b w" data-a="finish">Finish</button></div>`;
     return;
   }
-  P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Your position stays hidden${cfg.showPos?' — except you’ve turned on easy mode':''}. Keep the screen on; it beeps and flashes at each checkpoint.</div></div>
-  <button class="b g" data-a="start">Start run</button>`;
+  P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Your position stays hidden${cfg.showPos?' — except you’ve turned on easy mode':''}. ${cfg.punch==='check'?'Check-button mode: lock your phone and tap <b>Check here</b> when you think you’re at a checkpoint.':'Automatic mode: keep the screen on; it beeps and flashes at each checkpoint.'} Change this under Course.</div></div>
+  <div class="row"><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print">Print map</button><button class="b g w" data-a="start">Start run</button></div>`;
 }
 setInterval(()=>{const t=$('#tm');if(t&&running())t.textContent=fmt(Date.now()-R.start);if(running()&&!cfg.showPos)showMe()},1000);
 
@@ -270,10 +308,10 @@ function settings(){
   <label>Punch radius<select id="sRad">${[10,15,20,25,30,40,50,75].map(r=>`<option ${r===C.radius?'selected':''} value="${r}">${r} m</option>`).join('')}</select></label>
   <div class="mut">Phone GPS is typically ±5–15 m in the open and worse under bush. 20–30 m is a fair default.</div>
   <h2>Training options</h2>
-  <label class="ck"><input type="checkbox" id="sHint" ${cfg.hint?'checked':''}> Show distance to the next checkpoint</label>
+  <label>Checkpoint detection<select id="sPunch"><option value="auto" ${cfg.punch!=='check'?'selected':''}>Automatic — tracks you, screen must stay on</option><option value="check" ${cfg.punch==='check'?'selected':''}>Check button — screen can be off</option></select></label>
+  <div class="mut">Check button: when you think you’re there, tap Check here. It takes a GPS fix and tells you yes or no. Wrong checks are counted in your results.</div>
+  <label class="ck"><input type="checkbox" id="sHint" ${cfg.hint?'checked':''}> Show distance to the checkpoint (live in Automatic, after a wrong check in Check button)</label>
   <label class="ck"><input type="checkbox" id="sPos" ${cfg.showPos?'checked':''}> Easy mode: always show my position</label>
-  <label>LINZ Basemaps API key (for NZ Topo50)<input type="text" id="sLinz" value="${esc(cfg.linz)}" placeholder="Optional" autocomplete="off"></label>
-  <div class="mut">Get a free key at <a href="https://basemaps.linz.govt.nz" target="_blank" rel="noopener">basemaps.linz.govt.nz</a>. Reloads the page to add the layer.</div>
   <h2>Saved courses</h2>
   <div class="list">${lib.map(c=>`<div class="li"><span class="n">${esc(c.name)}<br><span class="mut">${c.cps.length} checkpoints</span></span>${c.id===C.id?'<span class="mut">open</span>':`<button class="b" data-a="open" data-id="${esc(c.id)}">Open</button>`}<button class="b" data-a="rm" data-id="${esc(c.id)}">Delete</button></div>`).join('')}</div>
   <div class="row"><button class="b w" data-a="newc">New course</button><button class="b p w" data-a="close">Done</button></div>`);
@@ -293,14 +331,14 @@ function results(){
   const tl=trackLen(),sl=C.ordered?straightLen():0;
   sheet(`<h2>${esc(C.name)}</h2>
   <div class="stat"><div><div class="big">${fmt((R.end||Date.now())-R.start)}</div><div class="mut">${R.punches.length} of ${C.cps.length} found${missed.length?' · missed '+missed.map(i=>'#'+(i+1)).join(', '):''}</div></div>
-  <div style="text-align:right"><div class="big">${km(tl)}</div><div class="mut">${sl?'vs '+km(sl)+' straight-line':'travelled'}</div></div></div>
+  ${R.mode==='check'?`<div style="text-align:right"><div class="big">${R.misses||0}</div><div class="mut">wrong checks</div></div></div>`:`<div style="text-align:right"><div class="big">${km(tl)}</div><div class="mut">${sl?'vs '+km(sl)+' straight-line':'travelled'}</div></div></div>`}
   <div class="mut">${R.peeks} peek${R.peeks===1?'':'s'} at position${cfg.showPos?' · easy mode on':''}</div>
   <table><thead><tr><th>Control</th><th>Elapsed</th><th>Split</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
-  <div class="mut">Your route is drawn in blue on the map.</div>
+  <div class="mut">${R.mode==='check'?'Check-button mode: the blue line joins the places you checked, not your full route.':'Your route is drawn in blue on the map.'}</div>
   <div class="row">${SIM?'':'<button class="b w" data-a="gpx">Save GPX</button>'}<button class="b w" data-a="copyres">Copy results</button><button class="b p w" data-a="close">Close</button></div>`);
 }
 function resultText(){
-  let s=`${C.name} — ${fmt(R.end-R.start)}, ${R.punches.length}/${C.cps.length} checkpoints, ${km(trackLen())}, ${R.peeks} peeks\n`;let prev=R.start;
+  let s=`${C.name} — ${fmt(R.end-R.start)}, ${R.punches.length}/${C.cps.length} checkpoints, ${km(trackLen())}, ${R.peeks} peeks${R.mode==='check'?', '+(R.misses||0)+' wrong checks':''}\n`;let prev=R.start;
   [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`#${p.i+1}  ${fmt(p.t-R.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s;
 }
 function gpx(){
@@ -312,6 +350,188 @@ function gpx(){
 }
 async function copy(t,btn){try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){btn.textContent='Copy failed — select the text'}}
 
+// ---- offline maps ----
+const OFF='caches' in window&&'serviceWorker' in navigator&&window.isSecureContext;
+if(OFF){navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
+const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
+const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
+function dlBounds(){
+  let b=C.cps.length?L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])):map.getBounds();
+  const m=C.cps.length?1500:0,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));
+  return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng]);
+}
+function tileUrls(b,l,zmax){
+  const out=[];
+  for(let z=10;z<=Math.min(zmax,l.nat);z++){
+    const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}
+  }
+  return out;
+}
+let dl=null;
+const MAXT=6000;
+function offSheet(){
+  if(!OFF){sheet(`<h2>Offline maps</h2><div class="mut">Offline maps only work in the hosted app (navtrainer.vercel.app), not in this preview.</div><button class="b" data-a="close">Close</button>`);return}
+  const areas=LS.get('nt.areas',[]);
+  sheet(`<h2>Offline maps</h2>
+  <div class="mut">Saves the <b>${esc(curLayer.name)}</b> map ${C.cps.length?'around “'+esc(C.name)+'” plus a 1.5 km margin':'for the area on screen'} so it works with no signal. GPS works offline. Switch map layer first if you want a different one.</div>
+  <label>Detail<select id="dz"><option value="15">Good (zoom 15)</option><option value="16" selected>Best for navigation (zoom 16)</option><option value="17">Maximum (zoom 17)</option></select></label>
+  <div class="mut" id="dlinfo"></div>
+  <div class="bar"><i id="dlbar"></i></div>
+  <div class="row"><button class="b p w" data-a="dlgo" id="dlgo">Download</button><button class="b w" data-a="dlstop">Stop</button><button class="b w" data-a="close">Close</button></div>
+  <h2>Saved on this phone</h2>
+  <div class="list">${areas.length?areas.map(a=>`<div class="li"><span class="n">${esc(a.name)}<br><span class="mut">${esc(a.layer)} · zoom ${a.z} · ${a.n} tiles · ${new Date(a.t).toLocaleDateString()}</span></span></div>`).join(''):'<div class="mut">Nothing saved yet.</div>'}</div>
+  <div class="mut" id="dlstore"></div>
+  <button class="b" data-a="dlclear">Delete all offline maps</button>
+  <div class="mut">Tip: on iPhone, the Home Screen app keeps its own storage, separate from Safari. Download maps from inside the Home Screen app, while you have signal, before heading out.</div>`);
+  dlInfo();
+  navigator.storage?.estimate?.().then(e=>{const el=$('#dlstore');if(el)el.textContent=`Using ${(e.usage/1048576).toFixed(0)} MB of storage.`});
+  if(!navigator.serviceWorker.controller)$('#dlinfo').textContent+=' Reload the app once while online to finish setting up offline mode.';
+}
+function dlInfo(){
+  const el=$('#dlinfo');if(!el)return;
+  const n=tileUrls(dlBounds(),curLayer,+$('#dz').value).length;
+  el.textContent=n>MAXT?`${n} tiles — too big. Pick less detail or a smaller area.`:`${n} tiles, about ${Math.max(1,Math.round(n*0.02))} MB.`;
+  $('#dlgo').disabled=n>MAXT||!!dl;
+}
+async function dlGo(){
+  const z=+$('#dz').value,urls=tileUrls(dlBounds(),curLayer,z);
+  if(urls.length>MAXT||dl)return;
+  dl={n:0,fail:0,stop:false};$('#dlgo').disabled=true;
+  const cache=await caches.open('nt-tiles');let i=0;
+  const upd=()=>{const b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=(100*(dl.n+dl.fail)/urls.length)+'%';if(t)t.textContent=`Downloading… ${dl.n+dl.fail} of ${urls.length}${dl.fail?' ('+dl.fail+' failed)':''}`};
+  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(u,{ignoreVary:true})){dl.n++}else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(u,r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
+  await Promise.all(Array.from({length:6},work));
+  const stopped=dl.stop,res=dl;dl=null;
+  if(res.n){const a=LS.get('nt.areas',[]);a.unshift({name:C.cps.length?C.name:'Map area',layer:curLayer.name,z,n:res.n,t:Date.now()});LS.set('nt.areas',a.slice(0,30))}
+  offSheet();
+  $('#dlinfo').textContent=stopped?`Stopped — ${res.n} tiles saved.`:res.fail?`Saved ${res.n} tiles; ${res.fail} failed. Run it again to retry the gaps.`:`Done — ${res.n} tiles saved. This area now works offline.`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='dz')dlInfo()});
+
+// ---- print map ----
+const PAPER={A4:[210,297],A3:[297,420]};
+const SCALES=[5000,7500,10000,15000,20000,25000,40000,50000];
+const DPI=200,px=mm=>Math.round(mm/25.4*DPI);
+const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
+function nztm(lat,lng){
+  const a=6378137,f=1/298.257222101,k0=0.9996,e2=2*f-f*f,ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2;
+  const p=lat*Math.PI/180,A=(lng-173)*Math.PI/180*Math.cos(p),N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,Cc=ep2*Math.cos(p)**2;
+  const M=a*((1-e2/4-3*e4/64-5*e6/256)*p-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*p)+(15*e4/256+45*e6/1024)*Math.sin(4*p)-(35*e6/3072)*Math.sin(6*p));
+  const x=k0*N*(A+(1-T+Cc)*A**3/6+(5-18*T+T*T+72*Cc-58*ep2)*A**5/120);
+  const y=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*Cc+4*Cc*Cc)*A**4/24+(61-58*T+T*T+600*Cc-330*ep2)*A**6/720));
+  return[Math.round((1600000+x)/10)*10,Math.round((10000000+y)/10)*10];
+}
+function printPlan(o){
+  const pts=C.cps.length?C.cps:[map.getBounds().getSouthWest(),map.getBounds().getNorthEast()].map(p=>({lat:p.lat,lng:p.lng}));
+  const la=pts.map(p=>p.lat),ln=pts.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
+  const clat=(S_+N_)/2,clng=(W_+E_)/2,wM=dist(clat,W_,clat,E_),hM=dist(S_,clng,N_,clng);
+  const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';
+  let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
+  const MG=8,FOOT=40,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=C.cps.length?600:0;
+  let S=+o.scale,fits=true;
+  if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}
+  else fits=(wM+pad*.5)*1000/S<=mw&&(hM+pad*.5)*1000/S<=mh;
+  return{pw,ph,MG,FOOT,mw,mh,S,fits,clat,clng,land};
+}
+async function renderPrint(o,prog){
+  const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180);
+  const z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp))));
+  const k=(156543.03392*cosl/2**z)/mpp;
+  const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh);
+  const [cx,cy]=merc(P.clat,P.clng,z),left=cx-mwp/2/k,top=cy-mhp/2/k;
+  const jobs=[];
+  for(let tx=Math.floor(left/256);tx<=Math.floor((left+mwp/k)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+mhp/k)/256);ty++)jobs.push([tx,ty]);
+  g.save();g.beginPath();g.rect(x0,y0,mwp,mhp);g.clip();g.fillStyle='#eeeae0';g.fillRect(x0,y0,mwp,mhp);
+  let done=0,fail=0,i=0;
+  const work=async()=>{while(i<jobs.length){const [tx,ty]=jobs[i++];const sd=curLayer.sub?curLayer.sub[Math.abs(tx+ty)%curLayer.sub.length]:'';
+    const u=curLayer.url.replace('{s}',sd).replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
+    try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}
+    done++;prog(done,jobs.length)}};
+  await Promise.all(Array.from({length:6},work));
+  // overprint
+  const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
+  const pur='#b0187a',r=px(3),lw=px(.4),xy=C.cps.map(c=>P2(c.lat,c.lng));
+  g.strokeStyle=pur;g.lineWidth=lw;g.lineCap='round';
+  if(C.ordered)for(let j=1;j<xy.length;j++){const [a,b]=[xy[j-1],xy[j]],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;g.beginPath();g.moveTo(a[0]+ux*r*1.1,a[1]+uy*r*1.1);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
+  xy.forEach(([x,y],j)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke();if(C.ordered&&j===xy.length-1&&xy.length>1){g.beginPath();g.arc(x,y,r*.7,0,7);g.stroke()}});
+  g.font=`700 ${px(4.2)}px Barlow, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
+  xy.forEach(([x,y],j)=>{const t=String(j+1),tx=x+r*1.1,ty=y-r*1.1;g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,tx,ty);g.fillStyle=pur;g.fillText(t,tx,ty)});
+  g.restore();
+  g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
+  // north arrow
+  const nx=x0+mwp-px(9),ny=y0+px(5);g.fillStyle='#000';g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.stroke();g.fill();g.stroke();
+  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Barlow, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(9.5));g.textAlign='left';
+  // footer
+  const fy=y0+mhp+px(5);g.fillStyle='#000';g.textBaseline='top';
+  g.font=`700 ${px(6.5)}px 'Barlow Condensed', Helvetica, Arial, sans-serif`;g.fillText(C.name,x0,fy);
+  g.font=`400 ${px(3.1)}px Barlow, Helvetica, Arial, sans-serif`;
+  const meta=[`Scale 1:${P.S.toLocaleString('en-NZ').replace(/,/g,' ')} · ${o.paper} · print at 100% (actual size)`,
+    `${C.cps.length} checkpoints · ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?' · contour interval 20 m':''}`,
+    `Grid refs NZTM2000 · ${curLayer.attr.replace(/©/g,'(c)')}`];
+  meta.forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3)));
+  // scale bar
+  const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(23);
+  for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
+  g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));
+  g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
+  // checkpoint list with grid refs
+  const lx=x0+Math.max(px(95),bl+px(20)),colw=px(46),rows=8,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
+  g.font=`700 ${px(3)}px Barlow, Helvetica, Arial, sans-serif`;g.fillText('Checkpoints (E, N)',lx,fy);
+  g.font=`400 ${px(2.9)}px Barlow, Helvetica, Arial, sans-serif`;
+  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);g.fillText(`${j+1}.  ${E}  ${N}`,lx+Math.floor(j/rows)*colw,fy+px(4.5+(j%rows)*3.9))});
+  if(C.cps.length>rows*cols)g.fillText(`+${C.cps.length-rows*cols} more`,lx,fy+px(4.5+rows*3.9));
+  const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
+  const jpg=new Uint8Array(await blob.arrayBuffer());
+  return{pdf:pdfJpeg(jpg,P.pw/25.4*72,P.ph/25.4*72,W,H),P,fail,total:jobs.length};
+}
+function pdfJpeg(jpg,wPt,hPt,pw,ph){
+  const te=new TextEncoder(),parts=[],xr=[];let off=0;
+  const put=x=>{const b=typeof x==='string'?te.encode(x):x;parts.push(b);off+=b.length};
+  const obj=(n,f)=>{xr[n]=off;put(n+' 0 obj\n');f();put('\nendobj\n')};
+  wPt=wPt.toFixed(2);hPt=hPt.toFixed(2);
+  put('%PDF-1.4\n');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3,()=>put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4,()=>{put(`<< /Type /XObject /Subtype /Image /Width ${pw} /Height ${ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);put(jpg);put('\nendstream')});
+  const cs=`q ${wPt} 0 0 ${hPt} 0 0 cm /Im0 Do Q`;
+  obj(5,()=>put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const xo=off;
+  put('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(n=>String(xr[n]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+let printOut=null;
+function printSheet(){
+  sheet(`<h2>Print map</h2>
+  <div class="mut">Makes a PDF of the <b>${esc(curLayer.name)}</b> map with the course overprinted, for the runner to navigate from. Switch map layer first if you want a different one.</div>
+  <div class="row"><label style="flex:1">Paper<select id="pPaper"><option>A4</option><option>A3</option></select></label>
+  <label style="flex:1">Orientation<select id="pOri"><option value="auto">Auto</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
+  <label>Scale<select id="pScale"><option value="">Auto (best fit)</option>${SCALES.map(s=>`<option value="${s}">1:${s.toLocaleString('en-NZ').replace(/,/g,' ')}</option>`).join('')}</select></label>
+  <div class="mut" id="pInfo"></div>
+  <div class="bar"><i id="pBar"></i></div>
+  <div class="row"><button class="b p w" data-a="pgo" id="pGo">Make PDF</button><button class="b w" data-a="close">Close</button></div>
+  <div class="row" id="pOut"></div>`);
+  pInfo();
+}
+const popts=()=>({paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
+function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${P.S.toLocaleString('en-NZ').replace(/,/g,' ')} on ${popts().paper} ${P.land?'landscape':'portrait'} — map area covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fully fit at this scale — try A3 or a smaller scale.'}`}
+document.addEventListener('change',e=>{if(/^p(Paper|Ori|Scale)$/.test(e.target.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}});
+async function pGo(){
+  if(!C.cps.length){$('#pInfo').textContent='Add some checkpoints first.';return}
+  const b=$('#pGo');b.disabled=true;b.textContent='Making…';
+  try{
+    const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
+    const fn=(C.name.replace(/[^\w\- ]+/g,'').trim()||'course')+' '+popts().paper+'.pdf';
+    printOut=new File([r.pdf],fn,{type:'application/pdf'});
+    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load (no signal?). Gaps show as blank.`:`PDF ready — print at 100% / actual size so the scale is right.`;
+    $('#pOut').innerHTML=(navigator.canShare&&navigator.canShare({files:[printOut]})?'<button class="b g w" data-a="pshare">Share / Print</button>':'')+'<button class="b w" data-a="psave">Save PDF</button>';
+  }catch(e){$('#pInfo').textContent='Couldn’t make the PDF: '+e.message}
+  b.disabled=false;b.textContent='Make PDF';
+}
+
 // ---- actions ----
 const A={
   tabSet(){if(running()){flash('Run in progress','Finish it before editing');return}mode='set';sel=-1;draw();panel()},
@@ -321,9 +541,10 @@ const A={
   del(){C.cps.splice(sel,1);sel=-1;save();draw();panel()},
   earlier(){const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);save();draw();panel()},
   desel(){sel=-1;draw();panel()},
-  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,done:false};saveRun();status='Waiting for GPS…';startWatch();wake();draw();panel();fit()},
+  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:cfg.punch,done:false};saveRun();if(R.mode==='check'){status='Tap Check here when you think you’re at a checkpoint';}else{status='Waiting for GPS…';startWatch();wake()}draw();panel();fit()},
   resume(){unlock();startWatch();wake();panel()},
-  peek(){R.peeks++;saveRun();peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else flash('No GPS fix yet','');panel()},
+  check:checkHere,
+  async peek(){R.peeks++;saveRun();if(isCheck()){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else flash('No GPS fix yet','',true);panel()},
   skip(){const i=nextIdx();if(i<0)return;R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finish();else{draw();panel()}},
   finish(){finish();results()},
   close:closeSheet,
@@ -333,7 +554,15 @@ const A={
   copy(b){copy($('#shUrl').value,b)},
   nshare(){navigator.share({title:C.name,text:'Nav training course: '+C.name,url:$('#shUrl').value}).catch(()=>{})},
   copyres(b){copy(resultText(),b)},
-  gpx
+  gpx,
+  offline:offSheet,
+  print:printSheet,
+  pgo:pGo,
+  pshare(){navigator.share({files:[printOut],title:C.name}).catch(()=>{})},
+  psave(){const a=document.createElement('a');a.href=URL.createObjectURL(printOut);a.download=printOut.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},
+  dlgo:dlGo,
+  dlstop(){if(dl)dl.stop=true},
+  async dlclear(b){if(dl)return;try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);offSheet()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b)}});
 document.addEventListener('input',e=>{if(e.target.id==='sName'){C.name=e.target.value||'Untitled';save()}});
@@ -342,6 +571,7 @@ document.addEventListener('change',e=>{
   if(t.id==='sOrd'){C.ordered=t.checked;save();draw()}
   else if(t.id==='sRad'){C.radius=+t.value;save();draw()}
   else if(t.id==='sHint'){cfg.hint=t.checked;saveCfg()}
+  else if(t.id==='sPunch'){cfg.punch=t.value;saveCfg()}
   else if(t.id==='sPos'){cfg.showPos=t.checked;saveCfg();draw()}
   else if(t.id==='sLinz'){cfg.linz=t.value.trim();saveCfg();location.reload()}
   panel();
