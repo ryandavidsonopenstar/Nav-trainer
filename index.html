@@ -279,7 +279,7 @@ function _panel(){
   if(!n){P.innerHTML=`<div class="mut">This course has no checkpoints yet. Switch to Set to add some, or open a shared course link.</div>`;return}
   if(R&&R.cid===C.id&&R.done){
     P.innerHTML=`<div class="stat"><div><div class="big">${fmt(R.end-R.start)}</div><div class="mut">${R.punches.length} of ${n} found · ${R.mode==='check'?(R.misses||0)+' wrong check'+(R.misses===1?'':'s'):km(trackLen())+' travelled'} · ${R.peeks} peek${R.peeks===1?'':'s'}</div></div></div>
-    <div class="row"><button class="b w" data-a="results">Results</button><button class="b p w" data-a="start">Run again</button></div>`;return;
+    <div class="row"><button class="b w" data-a="results">Results</button><button class="b w" data-a="board">Leaderboard</button><button class="b p w" data-a="start">Run again</button></div>`;return;
   }
   if(running()){
     const tot=n-(R.skips||[]).length, ni=C.ordered?nextIdx():-1;
@@ -292,7 +292,7 @@ function _panel(){
     return;
   }
   P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Your position stays hidden${cfg.showPos?' — except you’ve turned on easy mode':''}. ${cfg.punch==='check'?'Check-button mode: lock your phone and tap <b>Check here</b> when you think you’re at a checkpoint.':'Automatic mode: keep the screen on; it beeps and flashes at each checkpoint.'} Change this under Course.</div></div>
-  <div class="row"><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print">Print map</button><button class="b g w" data-a="start">Start run</button></div>`;
+  <div class="row"><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print">Print map</button><button class="b" data-a="board">Leaderboard</button></div><button class="b g big-btn" data-a="start">Start run</button>`;
 }
 setInterval(()=>{const t=$('#tm');if(t&&running())t.textContent=fmt(Date.now()-R.start);if(running()&&!cfg.showPos)showMe()},1000);
 
@@ -335,6 +335,7 @@ function results(){
   <div class="mut">${R.peeks} peek${R.peeks===1?'':'s'} at position${cfg.showPos?' · easy mode on':''}</div>
   <table><thead><tr><th>Control</th><th>Elapsed</th><th>Split</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
   <div class="mut">${R.mode==='check'?'Check-button mode: the blue line joins the places you checked, not your full route.':'Your route is drawn in blue on the map.'}</div>
+  ${R.done?(R.posted?'<div class="row"><span class="mut" style="flex:1">Posted to the leaderboard.</span><button class="b w" data-a="board">Leaderboard</button></div>':`<label>Your name for the leaderboard<input type="text" id="lbName" maxlength="40" autocomplete="name" value="${esc(cfg.runner||'')}"></label><div class="row"><button class="b p w" data-a="post">Post to leaderboard</button><button class="b w" data-a="board">Leaderboard</button></div>`):''}
   <div class="row">${SIM?'':'<button class="b w" data-a="gpx">Save GPX</button>'}<button class="b w" data-a="copyres">Copy results</button><button class="b p w" data-a="close">Close</button></div>`);
 }
 function resultText(){
@@ -532,6 +533,36 @@ async function pGo(){
   b.disabled=false;b.textContent='Make PDF';
 }
 
+// ---- leaderboard ----
+const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x',sbH={apikey:SBK,'Content-Type':'application/json'};
+async function courseKey(c){
+  const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|');
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function boardSheet(){
+  sheet(`<h2>Leaderboard</h2><div class="mut">${esc(C.name)} · ${C.cps.length} checkpoints · best run per person</div><div id="lb" class="mut">Loading…</div><div class="row"><button class="b w" data-a="close">Close</button></div>`);
+  try{
+    const k=await courseKey(C);
+    const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${k}&select=runner,time_ms,found,total,mode,misses,peeks,assisted&order=found.desc,time_ms.asc&limit=500`,{headers:sbH});
+    if(!r.ok)throw new Error('Leaderboard unavailable (error '+r.status+')');
+    const rows=await r.json(),seen=new Set(),best=rows.filter(x=>{const n=String(x.runner).trim().toLowerCase();if(seen.has(n))return false;seen.add(n);return true});
+    const el=$('#lb');if(!el)return;
+    el.innerHTML=best.length?`<table><thead><tr><th>#</th><th style="text-align:left">Name</th><th>Time</th><th>Found</th></tr></thead><tbody>${best.map((x,i)=>`<tr><td>${i+1}</td><td style="text-align:left"><b>${esc(x.runner)}</b><br><span class="mut">${x.mode==='check'?'Check button · '+esc(x.misses)+' wrong':'Automatic'}${x.peeks?' · '+esc(x.peeks)+' peeks':''}${x.assisted?' · assisted':''}</span></td><td>${fmt(+x.time_ms)}</td><td>${esc(x.found)}/${esc(x.total)}</td></tr>`).join('')}</tbody></table><div class="mut" style="margin-top:8px">Ranked by checkpoints found, then time. “Assisted” means distance hints or easy mode were on.</div>`:'No results yet — be the first.';
+  }catch(e){const el=$('#lb');if(el)el.textContent=/fetch|network|Load failed/i.test(e.message)?'Can’t reach the leaderboard — no signal? Try again later.':e.message}
+}
+async function postResult(b){
+  const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
+  if(!name){inp.focus();return}
+  cfg.runner=name;saveCfg();b.disabled=true;b.textContent='Posting…';
+  try{
+    const body={course_key:await courseKey(C),course_name:C.name.slice(0,80),runner:name,time_ms:Math.max(1,(R.end||Date.now())-R.start),found:R.punches.length,total:C.cps.length,mode:R.mode||'auto',misses:Math.min(999,R.misses||0),peeks:Math.min(999,R.peeks||0),assisted:!!R.assisted};
+    const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    R.posted=true;saveRun();boardSheet();
+  }catch(e){b.disabled=false;b.textContent='Couldn’t post — try again with signal'}
+}
+
 // ---- actions ----
 const A={
   tabSet(){if(running()){flash('Run in progress','Finish it before editing');return}mode='set';sel=-1;draw();panel()},
@@ -541,7 +572,7 @@ const A={
   del(){C.cps.splice(sel,1);sel=-1;save();draw();panel()},
   earlier(){const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);save();draw();panel()},
   desel(){sel=-1;draw();panel()},
-  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:cfg.punch,done:false};saveRun();if(R.mode==='check'){status='Tap Check here when you think you’re at a checkpoint';}else{status='Waiting for GPS…';startWatch();wake()}draw();panel();fit()},
+  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:cfg.punch,assisted:!!(cfg.hint||cfg.showPos),done:false};saveRun();if(R.mode==='check'){status='Tap Check here when you think you’re at a checkpoint';}else{status='Waiting for GPS…';startWatch();wake()}draw();panel();fit()},
   resume(){unlock();startWatch();wake();panel()},
   check:checkHere,
   async peek(){R.peeks++;saveRun();if(isCheck()){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else flash('No GPS fix yet','',true);panel()},
@@ -557,6 +588,8 @@ const A={
   gpx,
   offline:offSheet,
   print:printSheet,
+  board:boardSheet,
+  post:postResult,
   pgo:pGo,
   pshare(){navigator.share({files:[printOut],title:C.name}).catch(()=>{})},
   psave(){const a=document.createElement('a');a.href=URL.createObjectURL(printOut);a.download=printOut.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},
