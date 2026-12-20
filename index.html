@@ -5,416 +5,229 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Nav Trainer">
-<meta name="theme-color" content="#f26b1d">
+<meta name="theme-color" content="#ffffff">
 <title>Nav trainer</title>
+<meta name="claude:search" content="A navigation training app for orienteering and adventure racing. Set a course of controls on a topo map, share it, print it, then run it with GPS punching or a check button, and compare times on a leaderboard. Like MapRun or virtual orienteering.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' fill='%23fff' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M22.5 1.5v21h-21z' fill='%23ff6a00'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{--mag:#c2187a;--org:#f26b1d;--ink:#17130f;--bg:#fffdf8;--mut:#6b645c;--ok:#1d8a4a;--line:#e6dfd3;--card:#fff}
+/* Palette from orienteering maps: overprint magenta, control-flag orange, map black, forest-tint wash */
+:root{--ink:#000;--ink2:#545b54;--rule:#d8ddd5;--paper:#fff;--wash:#eff3ed;--flag:#ff6a00;--course:#a3238e;--ok:#14803a;--bad:#c8102e;--me:#1565d8;--f:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;font:16px/1.4 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto}
-header{display:flex;gap:10px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--org);color:#fff}
-h1{font:700 22px/1.1 'Barlow Condensed',sans-serif;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tabs{display:flex;background:rgba(0,0,0,.2);border-radius:11px;padding:3px}
-.tabs button{border:0;background:none;color:#fff;font:600 16px Barlow,sans-serif;padding:0 16px;border-radius:8px;min-height:38px}
-.tabs button.on{background:#fff;color:var(--org)}
-#map{background:#e9e4d8}
-#panel{background:var(--bg);border-top:1px solid var(--line);padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.b{min-height:46px;padding:0 14px;border-radius:11px;border:1.5px solid var(--ink);background:var(--card);font:600 16px Barlow,sans-serif;color:var(--ink);cursor:pointer}
-.b.p{background:var(--mag);border-color:var(--mag);color:#fff}
-.b.g{background:var(--ok);border-color:var(--ok);color:#fff}
-.b.w{flex:1}
-.big-btn{min-height:64px;font-size:22px}
-.b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--org);outline-offset:2px}
-.big{font:700 44px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
-.mut{color:var(--mut);font-size:14px}
-.stat{display:flex;justify-content:space-between;align-items:end;gap:10px}
-.cpi{width:36px;height:36px;border:3.5px solid var(--mag);border-radius:50%;position:relative;background:rgba(194,24,122,.06)}
-.cpi::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--mag);border-radius:50%}
-.cpi span{position:absolute;left:30px;top:-16px;font:700 19px/1 'Barlow Condensed',sans-serif;color:var(--mag);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
-.cpi.done{border-color:var(--ok);background:rgba(29,138,74,.35)}.cpi.done span{color:var(--ok)}
-.cpi.sel{border-color:var(--org);border-width:5px}
-.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
-#flash{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:6px;background:var(--ok);color:#fff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2000}
-#flash.show{opacity:.96}
-#flash.bad{background:#b3261e}
-#flash b{font:700 64px/1 'Barlow Condensed',sans-serif}#flash span{font-size:22px}
-#sheet{position:fixed;inset:0;background:rgba(20,15,10,.45);z-index:1500;display:flex;align-items:flex-end;justify-content:center}
-#sheet[hidden]{display:none}
-.card{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px);display:grid;gap:14px}
-.card h2{font:700 28px/1.1 'Barlow Condensed',sans-serif;margin:0}
-label{display:grid;gap:4px;font-weight:600}
-label.ck{display:flex;gap:10px;align-items:center;font-weight:400}
-input[type=text],select,textarea{font:16px Barlow,sans-serif;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
-input[type=checkbox]{width:24px;height:24px;accent-color:var(--mag)}
-.list{display:grid;gap:6px}
-.li{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.li .n{flex:1;font-weight:600}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mut);font-weight:600}
-td:not(:first-child),th:not(:first-child){text-align:right}
-body.sim #map{background-color:#f3efe3;background-image:linear-gradient(rgba(23,19,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(23,19,15,.07) 1px,transparent 1px);background-size:40px 40px}
-.walker{width:24px;height:24px;border-radius:50%;background:var(--org);border:3px solid #fff;box-shadow:0 0 0 2px var(--org),0 2px 6px rgba(0,0,0,.3)}
-.simnote{font-size:14px;background:#fff1e6;border:1px solid #f6c39f;border-radius:10px;padding:8px 10px}
-.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--mag);transition:width .2s}
-.leaflet-container{font:14px Barlow,sans-serif}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 var(--f);-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+h1,h2{margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em;line-height:1.1}
+:focus-visible{outline:3px solid var(--course);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
-<div id="app">
-  <header>
-    <h1 id="ttl">Nav trainer</h1>
-    <div class="tabs" role="tablist">
-      <button id="tSet" data-a="tabSet" class="on">Set</button>
-      <button id="tRun" data-a="tabRun">Run</button>
-    </div>
-  </header>
-  <div id="map"></div>
-  <div id="panel"></div>
-</div>
-<div id="flash"></div>
+<body data-view="home">
+
+<style>
+#map{position:fixed;left:0;right:0;top:0;bottom:0;background:#e8ebe4;z-index:0}
+body[data-view=home] #map{visibility:hidden}
+body[data-view=course] #map,body[data-view=result] #map{bottom:auto;height:46vh}
+#screen{position:fixed;inset:0;z-index:500;pointer-events:none}
+#screen>*{pointer-events:auto}
+.leaflet-container{font-family:var(--f)}
+.leaflet-control-attribution{font-size:10px}
+.page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 120px);max-width:640px;margin:0 auto}
+.sheetpage{position:absolute;left:0;right:0;top:46vh;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-top:1px solid var(--rule);padding:20px 20px calc(env(safe-area-inset-bottom) + 28px)}
+.sheetpage>*{max-width:600px;margin-left:auto;margin-right:auto}
+.topfloat{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.topfloat>*{pointer-events:auto}
+.ibtn{height:44px;min-width:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.18);cursor:pointer}
+.layerfab{position:absolute;right:12px;top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:6px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
+.btn.go{background:var(--flag);border-color:var(--flag);color:#000}
+.btn.quiet{border-color:var(--rule)}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.wide{width:100%}
+.btn.huge{width:100%;min-height:76px;font-size:26px;font-weight:800;font-stretch:115%}
+.btn.sm{min-height:42px;padding:0 12px}
+.btn:disabled{opacity:.4;cursor:default}
+.link{background:none;border:0;padding:10px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.field{width:100%;font-size:16px;padding:12px;border:2px solid var(--rule);border-radius:6px;background:#fff}
+.field:focus{border-color:var(--ink);outline:none}
+.lbl{display:grid;gap:6px;font-weight:700}
+.note{margin:0;font-size:14px;color:var(--ink2)}
+.warn{margin:0;background:#fff3e8;border-left:4px solid var(--flag);padding:10px 12px;font-size:14px}
+h2.sec{font-size:20px;margin:28px 0 8px}
+</style>
+
+<style>
+/* Courses list */
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.brand h1{font-size:30px;font-stretch:125%}
+.resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;background:var(--flag);border:0;border-radius:6px;font-weight:700;text-align:left;cursor:pointer}
+.courses{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:14px 0;cursor:pointer}
+.glyph{width:64px;height:64px;flex:none;background:var(--wash);border-radius:6px}
+.cinfo{display:grid;gap:3px}
+.cinfo b{font-size:18px;font-stretch:108%;line-height:1.2}
+.cmeta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink2);font-size:14px}
+.cbest{font-size:14px;color:var(--ok);font-weight:700}
+.empty{padding:8px 0 0;display:grid;gap:16px}
+.empty p{margin:0;color:var(--ink2);max-width:36ch;font-size:17px}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(env(safe-area-inset-bottom) + 12px);background:#fff;border-top:1px solid var(--rule)}
+.dock .btn{max-width:600px;margin:0 auto;display:flex}
+</style>
+
+<style>
+/* Course + results */
+.ctitle{font-size:30px;font-stretch:118%;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0 16px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.stats div{padding:10px 8px 10px 0}
+.stats dt{font-size:13px;color:var(--ink2)}
+.stats dd{margin:0;font-size:clamp(16px,4.7vw,21px);white-space:nowrap;font-weight:800;font-stretch:110%;font-variant-numeric:tabular-nums;line-height:1.2}
+@media (max-width:370px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.acts .btn{padding:0 6px;font-size:15px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--wash);color:var(--ink)}
+.badge.ok{background:#e3f2e7;color:var(--ok)}
+.clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.clist li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
+.clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;font-stretch:112%}
+.clist .d{flex:1}.clist .d.none{color:var(--ink2)}
+.clist .g{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{font-size:13px;color:var(--ink2);font-weight:600;text-align:right;padding:6px 4px;border-bottom:2px solid var(--ink)}
+.tbl td{padding:10px 4px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}
+.tbl .l{text-align:left}
+.tbl small{display:block;color:var(--ink2);font-size:13px;font-weight:400}
+.tbl tr.mine td{background:#fff3e8}
+.tbl tr.miss td{color:var(--ink2)}
+.rlabel{margin:0 0 6px;font-weight:800;color:var(--ok);font-size:18px}
+.rlabel.part{color:var(--ink2)}
+.bigtime{font-size:68px;font-weight:800;font-stretch:122%;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.runs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.runs li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.runs b{font-size:18px}
+.runs span{color:var(--ink2);font-size:14px}
+.credit{margin-top:28px;font-size:12px;color:var(--ink2)}
+</style>
+
+<style>
+/* Run + edit */
+.hud{position:absolute;top:0;left:0;right:0;background:#fff;border-bottom:1px solid var(--rule);padding:calc(env(safe-area-inset-top) + 8px) 16px 10px}
+.hudrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.timer{font-size:56px;font-weight:800;font-stretch:118%;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.prog{text-align:right;line-height:1}
+.prog b{display:block;font-size:36px;font-weight:800;font-stretch:112%}
+.prog span{font-size:13px;color:var(--ink2)}
+.next{margin-top:8px;font-size:18px;font-weight:700}
+.next .cn{color:var(--course)}
+.gps{margin-top:2px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-height:20px}
+.dot{width:10px;height:10px;border-radius:50%;background:#aaa;flex:none}
+.dot.ok{background:var(--ok)}.dot.mid{background:#e0a100}.dot.bad{background:var(--bad)}
+.simnote{font-size:13px;background:#fff3e8;padding:4px 8px;border-radius:4px;margin-bottom:6px}
+.bar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--rule);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
+.barrow{display:flex;gap:8px}
+.barrow .btn{flex:1}
+.hud.edit{display:flex;gap:8px;align-items:center}
+.namein{flex:1;font-size:19px;font-weight:800;font-stretch:108%;border:0;border-bottom:2px solid var(--rule);padding:8px 2px;border-radius:0;background:transparent}
+.namein:focus{outline:none;border-color:var(--ink)}
+.tip{margin:0;font-size:16px}
+.meta{font-size:14px;color:var(--ink2)}
+.selhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.selhead b{font-size:22px;font-stretch:112%;color:var(--course)}
+.ctl{width:34px;height:34px;border:3px solid var(--course);border-radius:50%;position:relative}
+.ctl.fin::before{content:'';position:absolute;inset:3px;border:2.5px solid var(--course);border-radius:50%}
+.ctl i{position:absolute;left:29px;top:-19px;font:800 19px/1 var(--f);font-style:normal;color:var(--course);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
+.ctl.done{border-color:var(--ok);background:rgba(20,128,58,.28)}.ctl.done i{color:var(--ok)}.ctl.done::before{border-color:var(--ok)}
+.ctl.sel{border-color:var(--flag);border-width:5px;box-shadow:0 0 0 4px rgba(255,106,0,.3)}.ctl.sel i{color:#000}
+.me{width:18px;height:18px;border-radius:50%;background:var(--me);border:3px solid #fff;box-shadow:0 0 0 2px rgba(21,101,216,.35)}
+.walker{width:24px;height:24px;border-radius:50%;background:var(--flag);border:3px solid #fff;box-shadow:0 0 0 2px var(--flag),0 2px 6px rgba(0,0,0,.3)}
+</style>
+
+<style>
+/* Sheets, flash, toast */
+#sheet{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.card{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:14px 14px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:14px}
+.card h2{font-size:25px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
+legend{font-weight:700;padding:0;margin-bottom:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px;border:2px solid var(--rule);border-radius:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--ink)}
+.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:#000;flex:none}
+.opt b{display:block;font-size:17px}
+.opt small{display:block;color:var(--ink2);font-size:14px;line-height:1.35}
+.tog{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.tog input{width:24px;height:24px;accent-color:#000;flex:none}
+.prog-bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
+.prog-bar i{display:block;height:100%;width:0;background:var(--course);transition:width .2s}
+.list{display:grid;gap:0;border-top:1px solid var(--rule)}
+.list div{padding:10px 0;border-bottom:1px solid var(--rule)}
+#flash{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s;text-align:center}
+#flash.show{opacity:1}
+#flash svg{width:44vmin;height:44vmin;max-width:260px;max-height:260px;margin-bottom:12px}
+#flash b{font-size:46px;font-weight:800;font-stretch:120%;line-height:1}
+#flash span{font-size:21px;color:var(--ink2)}
+#flash.bad{background:var(--bad);color:#fff}
+#flash.bad span{color:#fff}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:#000;color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+
+<div id="map"></div>
+<div id="screen"></div>
 <div id="sheet" hidden></div>
+<div id="flash" aria-live="assertive"></div>
+<div id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
+// ================= basics =================
 const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const dist=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*6371000*Math.asin(Math.sqrt(x))};
 const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
-const km=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
-
-let lib=LS.get('nt.courses',[]);
-let cfg=Object.assign({linz:'',hint:false,showPos:false,punch:'auto'},LS.get('nt.cfg',{}));
-let R=LS.get('nt.run',null);
+const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
+const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
-let simPos=null, simMk=null, simAnim=null;
-let C=null, mode='set', sel=-1, watchId=null, last=null, peekUntil=0, wl=null, ac=null;
+const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
+const FLAG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M22.5 1.5v21h-21z" fill="#ff6a00"/></svg>`;
 
-const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[]});
-const saveCfg=()=>LS.set('nt.cfg',cfg);
-const saveRun=()=>LS.set('nt.run',R);
-function save(){const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;LS.set('nt.courses',lib);LS.set('nt.cur',C.id);$('#ttl').textContent=C.name}
+// ================= state =================
+let lib=LS.get('nt.courses',[]);
+let cfg=Object.assign({hint:false,showPos:false,punch:'auto',runner:'',layer:''},LS.get('nt.cfg',{}));
+let R=LS.get('nt.run',null);
+let hist=LS.get('nt.hist',[]);
+let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl=null,ac=null,status='',checking=false,barSig='';
+let simPos=null,simMk=null,simAnim=null;
+lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
+const saveLib=()=>LS.set('nt.courses',lib);
+function saveC(){C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
+const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R),saveHist=()=>LS.set('nt.hist',hist.slice(0,300));
+const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],created:Date.now()});
 
-// ---- share codes ----
-const enc=c=>'c='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|'));
-function dec(s){const [n,o,r,p]=decodeURIComponent(s).split('|');return{id:uid(),name:n||'Shared course',ordered:o==='1',radius:+r||25,cps:(p||'').split(';').filter(Boolean).map(x=>{const [lat,lng]=x.split(',').map(Number);return{lat,lng}}).filter(p=>isFinite(p.lat)&&isFinite(p.lng))}}
+// course identity: same controls, order type and radius = same course (and same leaderboard)
+const cyrb=(s,seed)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)};
+function keyOf(c){const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|');return cyrb(s,1).toString(16).padStart(14,'0')+cyrb(s,2).toString(16).padStart(14,'0')}
+function courseLen(c){let d=0;for(let i=1;i<c.cps.length;i++)d+=dist(c.cps[i-1].lat,c.cps[i-1].lng,c.cps[i].lat,c.cps[i].lng);return d}
+function spread(c){if(c.cps.length<2)return 0;const la=c.cps.map(p=>p.lat),ln=c.cps.map(p=>p.lng),m=(Math.min(...la)+Math.max(...la))/2;return Math.max(dist(Math.min(...la),ln[0],Math.max(...la),ln[0]),dist(m,Math.min(...ln),m,Math.max(...ln)))}
+const lenLabel=c=>c.ordered?km(courseLen(c)):km(spread(c))+' across';
+function bestOf(c){const k=keyOf(c),r=hist.filter(h=>h.cid===c.id&&h.key===k&&h.found===h.total);return r.length?Math.min(...r.map(h=>h.end-h.start)):null}
 
-// ---- map ----
-const map=L.map('map',{zoomControl:false}).setView([-41.29,174.78],13);
-L.control.zoom({position:'topright'}).addTo(map);
-L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
-const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq'; // paste a LINZ Basemaps developer key here to make NZ Topo50 the default map
-const KEY=TOPO_KEY||cfg.linz;
-const LAYERS=[];
-if(KEY)LAYERS.push({name:'NZ Topo50',url:'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+encodeURIComponent(KEY),nat:16,attr:'© LINZ CC BY 4.0'});
-LAYERS.push(
-  {name:'Topo (OpenTopoMap)',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
-  {name:'Satellite (Esri)',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'});
-let curLayer=LAYERS[0];
-if(!SIM){
-const base={};
-LAYERS.forEach(l=>{l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr});base[l.name]=l.tl});
-LAYERS[0].tl.addTo(map);
-L.control.layers(base,null,{position:'topright'}).addTo(map);
-map.on('baselayerchange',e=>{curLayer=LAYERS.find(l=>l.name===e.name)||curLayer});
-}else document.body.classList.add('sim');
-const cpLayer=L.layerGroup().addTo(map), trackLayer=L.layerGroup().addTo(map);
-const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
-const acc=L.circle([0,0],{radius:1,color:'#1a73e8',weight:1,fillOpacity:.1,interactive:false});
-
-const icon=(i,done,s)=>L.divIcon({className:'',html:`<div class="cpi${done?' done':''}${s?' sel':''}"><span>${i+1}</span></div>`,iconSize:[36,36],iconAnchor:[18,18]});
-const running=()=>R&&R.cid===C.id&&!R.done;
-const punched=()=>new Set(R&&R.cid===C.id?R.punches.map(p=>p.i):[]);
-
-function draw(){
-  cpLayer.clearLayers();trackLayer.clearLayers();
-  const done=punched();
-  if(C.ordered&&C.cps.length>1)L.polyline(C.cps.map(c=>[c.lat,c.lng]),{color:'#c2187a',weight:3,opacity:.75,interactive:false}).addTo(cpLayer);
-  C.cps.forEach((c,i)=>{
-    if(mode==='set')L.circle([c.lat,c.lng],{radius:C.radius,color:'#c2187a',weight:1,dashArray:'4 4',fillOpacity:.05,interactive:false}).addTo(cpLayer);
-    const m=L.marker([c.lat,c.lng],{icon:icon(i,mode==='run'&&done.has(i),mode==='set'&&i===sel),draggable:mode==='set'}).addTo(cpLayer);
-    m.on('click',e=>{L.DomEvent.stop(e);if(mode==='set'){sel=i;draw();panel()}else if(SIM)simTo(L.latLng(c.lat,c.lng))});
-    m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;save();draw();panel()});
-  });
-  if(R&&R.cid===C.id&&(R.done||cfg.showPos)&&R.track.length>1)L.polyline(R.track.map(t=>[t[0],t[1]]),{color:'#1a73e8',weight:3,opacity:.85,interactive:false}).addTo(trackLayer);
-  showMe();
-}
-function showMe(){
-  if(SIM)return;
-  const vis=last&&(mode==='set'||!running()||cfg.showPos||Date.now()<peekUntil);
-  if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);acc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}
-  else{me.remove();acc.remove()}
-}
-function fit(){if(C.cps.length)map.fitBounds(L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])).pad(.25),{maxZoom:16})}
-
-// ---- simulator (artifact preview: no GPS) ----
-const simEmit=()=>onPos({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});
-function simTo(ll){
-  clearInterval(simAnim);
-  simAnim=setInterval(()=>{
-    const d=dist(simPos.lat,simPos.lng,ll.lat,ll.lng),f=d<6?1:6/d;
-    simPos={lat:simPos.lat+(ll.lat-simPos.lat)*f,lng:simPos.lng+(ll.lng-simPos.lng)*f};
-    simMk.setLatLng([simPos.lat,simPos.lng]);
-    if(watchId!==null)simEmit();
-    if(f===1)clearInterval(simAnim);
-  },50);
-}
-function simInit(){
-  simPos={lat:map.getCenter().lat,lng:map.getCenter().lng};
-  simMk=L.marker([simPos.lat,simPos.lng],{draggable:true,zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="walker"></div>',iconSize:[24,24]})}).addTo(map);
-  simMk.on('drag',()=>{const p=simMk.getLatLng();simPos={lat:p.lat,lng:p.lng};if(watchId!==null)simEmit()});
+// share links: #c2=name|ordered|radius|lat,lng;...|note^note
+const enc=c=>'c2='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';'),c.cps.map(p=>encodeURIComponent(p.note||'')).join('^')].join('|'));
+function dec(s){
+  const [n,o,r,p,notes]=decodeURIComponent(s).split('|');const nt=(notes||'').split('^');
+  const cps=(p||'').split(';').filter(Boolean).map((x,i)=>{const [lat,lng]=x.split(',').map(Number);let note='';try{note=decodeURIComponent(nt[i]||'').slice(0,60)}catch(e){}return{lat,lng,note}}).filter(q=>isFinite(q.lat)&&isFinite(q.lng));
+  return{id:uid(),name:(n||'Shared course').slice(0,60),ordered:o!=='0',radius:Math.min(200,Math.max(5,+r||25)),cps,created:Date.now()};
 }
 
-map.on('click',e=>{
-  if(SIM&&mode==='run'){simTo(e.latlng);return}
-  if(mode!=='set')return;
-  if(sel>=0){sel=-1;draw();panel();return}
-  C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng});save();draw();panel();
-});
-
-// ---- audio / wake ----
-function unlock(){
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();beep([[880,.05]],.001)}catch(e){}
-}
-function beep(seq,vol=.3){if(!ac)return;let t=ac.currentTime+.02;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);t+=d+.05}}
-async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done&&!isCheck())wake()});
-
-// ---- GPS ----
-function startWatch(){
-  if(SIM){watchId=1;simEmit();return}
-  if(watchId!==null||!navigator.geolocation)return;
-  watchId=navigator.geolocation.watchPosition(onPos,e=>{status='GPS error: '+e.message;panel()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-}
-function stopWatch(){if(SIM){watchId=null;clearInterval(simAnim);return}if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null}
-let status='Waiting for GPS…';
-function onPos(p){
-  const {latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
-  last={lat,lng,acc:accuracy,t};
-  showMe();
-  if(!running()){panel();return}
-  const lt=R.track[R.track.length-1];
-  if(!lt||dist(lt[0],lt[1],lat,lng)>4)R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
-  const lim=Math.max(40,C.radius*2);
-  if(accuracy>lim){status=`Weak GPS (±${Math.round(accuracy)} m) — punches paused`;saveRun();panel();return}
-  status=`GPS ±${Math.round(accuracy)} m`;
-  const done=punched();
-  const cand=C.ordered?[nextIdx()]:C.cps.map((_,i)=>i).filter(i=>!done.has(i));
-  for(const i of cand){if(i<0||i>=C.cps.length)continue;const c=C.cps[i];if(dist(lat,lng,c.lat,c.lng)<=C.radius){punch(i,t);break}}
-  saveRun();panel();
-  if(cfg.showPos)draw();
-}
-// ---- check-button mode ----
-const isCheck=()=>R&&R.mode==='check';
-function getFix(maxMs=12000,good=12){
-  if(SIM)return Promise.resolve({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});
-  return new Promise((res,rej)=>{let best=null,fin=false,id=null;
-    const done=()=>{if(fin)return;fin=true;clearTimeout(t);if(id!==null)navigator.geolocation.clearWatch(id);best?res(best):rej(new Error('No GPS fix — try again in the open'))};
-    const t=setTimeout(done,maxMs);
-    id=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.coords.accuracy)best=p;if(p.coords.accuracy<=good)done()},e=>{if(e.code===1){fin=true;clearTimeout(t);navigator.geolocation.clearWatch(id);rej(new Error('Location permission is off'))}},{enableHighAccuracy:true,maximumAge:0,timeout:maxMs});
-  });
-}
-let checking=false;
-async function checkHere(){
-  if(checking||!running())return;checking=true;status='Getting a GPS fix…';panel();
-  try{
-    const p=await getFix(),{latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
-    last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
-    if(accuracy>Math.max(40,C.radius*2)){status=`Weak GPS (±${Math.round(accuracy)} m)`;beep([[330,.25]]);flash('GPS too weak',`±${Math.round(accuracy)} m — move into the open and try again`,true)}
-    else{
-      status=`Last check ±${Math.round(accuracy)} m`;
-      const done=punched(),cand=C.ordered?[nextIdx()]:C.cps.map((_,i)=>i).filter(i=>!done.has(i));
-      let hit=-1,near=Infinity;
-      for(const i of cand){if(i<0)continue;const d=dist(lat,lng,C.cps[i].lat,C.cps[i].lng);if(d<=C.radius){hit=i;break}near=Math.min(near,d)}
-      if(hit>=0)punch(hit,t);
-      else{R.misses=(R.misses||0)+1;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',cfg.hint&&isFinite(near)?`About ${km(near)} away`:'Keep looking',true)}
-    }
-    saveRun();
-  }catch(e){status=e.message;flash('No GPS fix',e.message,true)}
-  checking=false;panel();
-}
-const nextIdx=()=>{const d=punched();for(let i=0;i<C.cps.length;i++)if(!d.has(i)&&!(R.skips||[]).includes(i))return i;return -1};
-function punch(i,t){
-  R.punches.push({i,t});
-  const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length;
-  try{navigator.vibrate?.([200,100,200])}catch(e){}
-  if(n>=tot){beep([[880,.12],[1175,.12],[1568,.35]]);flash('Finished!',fmt(t-R.start));finish()}
-  else{beep([[1046,.1],[1568,.25]]);flash('Checkpoint '+(i+1),fmt(t-R.start)+' · '+n+' of '+tot)}
-  draw();
-}
-function flash(a,b,bad){const f=$('#flash');f.innerHTML=`<b>${esc(a)}</b><span>${esc(b)}</span>`;f.className=bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',2600)}
-
-function finish(){R.done=true;R.end=Date.now();stopWatch();try{wl?.release()}catch(e){};saveRun();draw();panel();setTimeout(results,2700)}
-function trackLen(){let d=0;for(let i=1;i<R.track.length;i++)d+=dist(R.track[i-1][0],R.track[i-1][1],R.track[i][0],R.track[i][1]);return d}
-function straightLen(){const pts=C.cps;let d=0;for(let i=1;i<pts.length;i++)d+=dist(pts[i-1].lat,pts[i-1].lng,pts[i].lat,pts[i].lng);return d}
-
-// ---- panel ----
-function panel(){
-  _panel();
-  if(SIM)$('#panel').insertAdjacentHTML('afterbegin',`<div class="simnote">Simulator: no GPS or map here. ${mode==='run'?'Tap the map to walk the orange dot there, or drag it.':'Tap the grid to place checkpoints.'}</div>`);
-}
-function _panel(){
-  $('#tSet').classList.toggle('on',mode==='set');$('#tRun').classList.toggle('on',mode==='run');
-  const P=$('#panel'), n=C.cps.length, sum=`${n} checkpoint${n===1?'':'s'} · ${C.ordered?'in order':'any order'} · ${C.radius} m radius`;
-  if(mode==='set'){
-    if(sel>=0&&sel<n){
-      P.innerHTML=`<div class="stat"><div><div class="big">#${sel+1}</div><div class="mut">Drag the circle to move it</div></div><div class="mut">${C.cps[sel].lat.toFixed(5)}, ${C.cps[sel].lng.toFixed(5)}</div></div>
-      <div class="row"><button class="b" data-a="earlier" ${sel?'':'disabled'}>Move earlier</button><button class="b" data-a="del">Delete</button><button class="b p w" data-a="desel">Done</button></div>`;
-    }else{
-      P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Tap the map to drop a checkpoint. Drag to move, tap to edit.</div></div>
-      <div class="row"><button class="b" data-a="addHere">Add at my spot</button><button class="b" data-a="settings">Course</button><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print" ${n?'':'disabled'}>Print map</button><button class="b p w" data-a="share" ${n?'':'disabled'}>Share</button></div>`;
-    }
-    return;
-  }
-  if(!n){P.innerHTML=`<div class="mut">This course has no checkpoints yet. Switch to Set to add some, or open a shared course link.</div>`;return}
-  if(R&&R.cid===C.id&&R.done){
-    P.innerHTML=`<div class="stat"><div><div class="big">${fmt(R.end-R.start)}</div><div class="mut">${R.punches.length} of ${n} found · ${R.mode==='check'?(R.misses||0)+' wrong check'+(R.misses===1?'':'s'):km(trackLen())+' travelled'} · ${R.peeks} peek${R.peeks===1?'':'s'}</div></div></div>
-    <div class="row"><button class="b w" data-a="results">Results</button><button class="b w" data-a="board">Leaderboard</button><button class="b p w" data-a="start">Run again</button></div>`;return;
-  }
-  if(running()){
-    const tot=n-(R.skips||[]).length, ni=C.ordered?nextIdx():-1;
-    let hint='';
-    if(cfg.hint&&last){const tg=C.ordered?[ni]:C.cps.map((_,i)=>i).filter(i=>!punched().has(i));const ds=tg.filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=` · ~${km(Math.min(...ds))} to ${C.ordered?'next':'nearest'}`}
-    P.innerHTML=`<div class="stat"><div><div class="big" id="tm">${fmt(Date.now()-R.start)}</div><div class="mut">${esc(status)}${hint}</div></div>
-      <div style="text-align:right"><div class="big">${C.ordered&&ni>=0?'#'+(ni+1):R.punches.length+'/'+tot}</div><div class="mut">${C.ordered?'next control':'found'}</div></div></div>
-      ${isCheck()?`<button class="b g big-btn" data-a="check" ${checking?'disabled':''}>${checking?'Checking…':'Check here'}</button>`:watchId===null?`<button class="b p" data-a="resume">Resume run (tap to re-enable GPS and sound)</button>`:''}
-      <div class="row"><button class="b w" data-a="peek">Peek${R.peeks?' ('+R.peeks+')':''}</button>${C.ordered?`<button class="b w" data-a="skip">Skip #${ni+1}</button>`:''}<button class="b w" data-a="finish">Finish</button></div>`;
-    return;
-  }
-  P.innerHTML=`<div><div style="font-weight:700">${esc(sum)}</div><div class="mut">Your position stays hidden${cfg.showPos?' — except you’ve turned on easy mode':''}. ${cfg.punch==='check'?'Check-button mode: lock your phone and tap <b>Check here</b> when you think you’re at a checkpoint.':'Automatic mode: keep the screen on; it beeps and flashes at each checkpoint.'} Change this under Course.</div></div>
-  <div class="row"><button class="b" data-a="offline">Offline map</button><button class="b" data-a="print">Print map</button><button class="b" data-a="board">Leaderboard</button></div><button class="b g big-btn" data-a="start">Start run</button>`;
-}
-setInterval(()=>{const t=$('#tm');if(t&&running())t.textContent=fmt(Date.now()-R.start);if(running()&&!cfg.showPos)showMe()},1000);
-
-// ---- sheets ----
-const sheet=h=>{$('#sheet').innerHTML=`<div class="card">${h}</div>`;$('#sheet').hidden=false};
-const closeSheet=()=>{$('#sheet').hidden=true};
-$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-
-function settings(){
-  sheet(`<h2>Course</h2>
-  <label>Name<input type="text" id="sName" value="${esc(C.name)}"></label>
-  <label class="ck"><input type="checkbox" id="sOrd" ${C.ordered?'checked':''}> Visit checkpoints in order (untick for rogaine / score style)</label>
-  <label>Punch radius<select id="sRad">${[10,15,20,25,30,40,50,75].map(r=>`<option ${r===C.radius?'selected':''} value="${r}">${r} m</option>`).join('')}</select></label>
-  <div class="mut">Phone GPS is typically ±5–15 m in the open and worse under bush. 20–30 m is a fair default.</div>
-  <h2>Training options</h2>
-  <label>Checkpoint detection<select id="sPunch"><option value="auto" ${cfg.punch!=='check'?'selected':''}>Automatic — tracks you, screen must stay on</option><option value="check" ${cfg.punch==='check'?'selected':''}>Check button — screen can be off</option></select></label>
-  <div class="mut">Check button: when you think you’re there, tap Check here. It takes a GPS fix and tells you yes or no. Wrong checks are counted in your results.</div>
-  <label class="ck"><input type="checkbox" id="sHint" ${cfg.hint?'checked':''}> Show distance to the checkpoint (live in Automatic, after a wrong check in Check button)</label>
-  <label class="ck"><input type="checkbox" id="sPos" ${cfg.showPos?'checked':''}> Easy mode: always show my position</label>
-  <h2>Saved courses</h2>
-  <div class="list">${lib.map(c=>`<div class="li"><span class="n">${esc(c.name)}<br><span class="mut">${c.cps.length} checkpoints</span></span>${c.id===C.id?'<span class="mut">open</span>':`<button class="b" data-a="open" data-id="${esc(c.id)}">Open</button>`}<button class="b" data-a="rm" data-id="${esc(c.id)}">Delete</button></div>`).join('')}</div>
-  <div class="row"><button class="b w" data-a="newc">New course</button><button class="b p w" data-a="close">Done</button></div>`);
-}
-function share(){
-  const url=location.origin+location.pathname+'#'+enc(C);
-  sheet(`<h2>Share “${esc(C.name)}”</h2>
-  <div class="mut">Send this link to whoever is running the course. Opening it loads the checkpoints straight into Run mode.${SIM?' (Share links only work in the hosted version, not this simulator.)':''}</div>
-  <textarea id="shUrl" rows="3" readonly>${esc(url)}</textarea>
-  <div class="row">${navigator.share&&!SIM?'<button class="b p w" data-a="nshare">Share…</button>':''}<button class="b w" data-a="copy">Copy link</button><button class="b w" data-a="close">Close</button></div>`);
-}
-function results(){
-  if(!R)return;
-  const rows=[];let prev=R.start;
-  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push([`#${p.i+1}`,fmt(p.t-R.start),fmt(p.t-prev)]);prev=p.t});
-  const missed=C.cps.map((_,i)=>i).filter(i=>!R.punches.some(p=>p.i===i));
-  const tl=trackLen(),sl=C.ordered?straightLen():0;
-  sheet(`<h2>${esc(C.name)}</h2>
-  <div class="stat"><div><div class="big">${fmt((R.end||Date.now())-R.start)}</div><div class="mut">${R.punches.length} of ${C.cps.length} found${missed.length?' · missed '+missed.map(i=>'#'+(i+1)).join(', '):''}</div></div>
-  ${R.mode==='check'?`<div style="text-align:right"><div class="big">${R.misses||0}</div><div class="mut">wrong checks</div></div></div>`:`<div style="text-align:right"><div class="big">${km(tl)}</div><div class="mut">${sl?'vs '+km(sl)+' straight-line':'travelled'}</div></div></div>`}
-  <div class="mut">${R.peeks} peek${R.peeks===1?'':'s'} at position${cfg.showPos?' · easy mode on':''}</div>
-  <table><thead><tr><th>Control</th><th>Elapsed</th><th>Split</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
-  <div class="mut">${R.mode==='check'?'Check-button mode: the blue line joins the places you checked, not your full route.':'Your route is drawn in blue on the map.'}</div>
-  ${R.done?(R.posted?'<div class="row"><span class="mut" style="flex:1">Posted to the leaderboard.</span><button class="b w" data-a="board">Leaderboard</button></div>':`<label>Your name for the leaderboard<input type="text" id="lbName" maxlength="40" autocomplete="name" value="${esc(cfg.runner||'')}"></label><div class="row"><button class="b p w" data-a="post">Post to leaderboard</button><button class="b w" data-a="board">Leaderboard</button></div>`):''}
-  <div class="row">${SIM?'':'<button class="b w" data-a="gpx">Save GPX</button>'}<button class="b w" data-a="copyres">Copy results</button><button class="b p w" data-a="close">Close</button></div>`);
-}
-function resultText(){
-  let s=`${C.name} — ${fmt(R.end-R.start)}, ${R.punches.length}/${C.cps.length} checkpoints, ${km(trackLen())}, ${R.peeks} peeks${R.mode==='check'?', '+(R.misses||0)+' wrong checks':''}\n`;let prev=R.start;
-  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`#${p.i+1}  ${fmt(p.t-R.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s;
-}
-function gpx(){
-  const x=s=>esc(s);
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+
-    C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>CP${i+1}</name></wpt>`).join('\n')+
-    `\n<trk><name>${x(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));a.download=(C.name.replace(/[^\w\- ]+/g,'').trim()||'course')+'.gpx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-}
-async function copy(t,btn){try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){btn.textContent='Copy failed — select the text'}}
-
-// ---- offline maps ----
-const OFF='caches' in window&&'serviceWorker' in navigator&&window.isSecureContext;
-if(OFF){navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
-const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
-const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
-function dlBounds(){
-  let b=C.cps.length?L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])):map.getBounds();
-  const m=C.cps.length?1500:0,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));
-  return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng]);
-}
-function tileUrls(b,l,zmax){
-  const out=[];
-  for(let z=10;z<=Math.min(zmax,l.nat);z++){
-    const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);
-    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}
-  }
-  return out;
-}
-let dl=null;
-const MAXT=6000;
-function offSheet(){
-  if(!OFF){sheet(`<h2>Offline maps</h2><div class="mut">Offline maps only work in the hosted app (navtrainer.vercel.app), not in this preview.</div><button class="b" data-a="close">Close</button>`);return}
-  const areas=LS.get('nt.areas',[]);
-  sheet(`<h2>Offline maps</h2>
-  <div class="mut">Saves the <b>${esc(curLayer.name)}</b> map ${C.cps.length?'around “'+esc(C.name)+'” plus a 1.5 km margin':'for the area on screen'} so it works with no signal. GPS works offline. Switch map layer first if you want a different one.</div>
-  <label>Detail<select id="dz"><option value="15">Good (zoom 15)</option><option value="16" selected>Best for navigation (zoom 16)</option><option value="17">Maximum (zoom 17)</option></select></label>
-  <div class="mut" id="dlinfo"></div>
-  <div class="bar"><i id="dlbar"></i></div>
-  <div class="row"><button class="b p w" data-a="dlgo" id="dlgo">Download</button><button class="b w" data-a="dlstop">Stop</button><button class="b w" data-a="close">Close</button></div>
-  <h2>Saved on this phone</h2>
-  <div class="list">${areas.length?areas.map(a=>`<div class="li"><span class="n">${esc(a.name)}<br><span class="mut">${esc(a.layer)} · zoom ${a.z} · ${a.n} tiles · ${new Date(a.t).toLocaleDateString()}</span></span></div>`).join(''):'<div class="mut">Nothing saved yet.</div>'}</div>
-  <div class="mut" id="dlstore"></div>
-  <button class="b" data-a="dlclear">Delete all offline maps</button>
-  <div class="mut">Tip: on iPhone, the Home Screen app keeps its own storage, separate from Safari. Download maps from inside the Home Screen app, while you have signal, before heading out.</div>`);
-  dlInfo();
-  navigator.storage?.estimate?.().then(e=>{const el=$('#dlstore');if(el)el.textContent=`Using ${(e.usage/1048576).toFixed(0)} MB of storage.`});
-  if(!navigator.serviceWorker.controller)$('#dlinfo').textContent+=' Reload the app once while online to finish setting up offline mode.';
-}
-function dlInfo(){
-  const el=$('#dlinfo');if(!el)return;
-  const n=tileUrls(dlBounds(),curLayer,+$('#dz').value).length;
-  el.textContent=n>MAXT?`${n} tiles — too big. Pick less detail or a smaller area.`:`${n} tiles, about ${Math.max(1,Math.round(n*0.02))} MB.`;
-  $('#dlgo').disabled=n>MAXT||!!dl;
-}
-async function dlGo(){
-  const z=+$('#dz').value,urls=tileUrls(dlBounds(),curLayer,z);
-  if(urls.length>MAXT||dl)return;
-  dl={n:0,fail:0,stop:false};$('#dlgo').disabled=true;
-  const cache=await caches.open('nt-tiles');let i=0;
-  const upd=()=>{const b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=(100*(dl.n+dl.fail)/urls.length)+'%';if(t)t.textContent=`Downloading… ${dl.n+dl.fail} of ${urls.length}${dl.fail?' ('+dl.fail+' failed)':''}`};
-  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(u,{ignoreVary:true})){dl.n++}else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(u,r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
-  await Promise.all(Array.from({length:6},work));
-  const stopped=dl.stop,res=dl;dl=null;
-  if(res.n){const a=LS.get('nt.areas',[]);a.unshift({name:C.cps.length?C.name:'Map area',layer:curLayer.name,z,n:res.n,t:Date.now()});LS.set('nt.areas',a.slice(0,30))}
-  offSheet();
-  $('#dlinfo').textContent=stopped?`Stopped — ${res.n} tiles saved.`:res.fail?`Saved ${res.n} tiles; ${res.fail} failed. Run it again to retry the gaps.`:`Done — ${res.n} tiles saved. This area now works offline.`;
-}
-document.addEventListener('change',e=>{if(e.target.id==='dz')dlInfo()});
-
-// ---- print map ----
-const PAPER={A4:[210,297],A3:[297,420]};
-const SCALES=[5000,7500,10000,15000,20000,25000,40000,50000];
-const DPI=200,px=mm=>Math.round(mm/25.4*DPI);
-const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
+// NZTM2000 grid reference
 function nztm(lat,lng){
   const a=6378137,f=1/298.257222101,k0=0.9996,e2=2*f-f*f,ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2;
   const p=lat*Math.PI/180,A=(lng-173)*Math.PI/180*Math.cos(p),N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,Cc=ep2*Math.cos(p)**2;
@@ -423,206 +236,560 @@ function nztm(lat,lng){
   const y=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*Cc+4*Cc*Cc)*A**4/24+(61-58*T+T*T+600*Cc-330*ep2)*A**6/720));
   return[Math.round((1600000+x)/10)*10,Math.round((10000000+y)/10)*10];
 }
+const gridRef=p=>{const [E,N]=nztm(p.lat,p.lng);return E+' '+N};
+
+// ================= map =================
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-41.29,174.775],14);
+map.attributionControl.setPrefix(false);
+const LAYERS=[
+  {name:'NZ Topo50',desc:'Official NZ 1:50 000 topographic map',url:'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+TOPO_KEY,nat:16,attr:'© LINZ CC BY 4.0'},
+  {name:'OpenTopoMap',desc:'Worldwide topo from OpenStreetMap data',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
+  {name:'Satellite',desc:'Aerial imagery from Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'}];
+let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
+if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));curLayer.tl.addTo(map)}
+else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
+function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg()}
+const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map);
+const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
+const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,interactive:false});
+
+function drawCourse(){
+  courseLayer.clearLayers();trackLayer.clearLayers();
+  if(!C||view==='home'){showMe();return}
+  const ed=view==='edit',mine=R&&R.cid===C.id&&(view==='run'||view==='result'),n=C.cps.length;
+  const done=new Set(mine?R.punches.map(p=>p.i):[]);
+  if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
+  if(C.ordered&&n>1){const rp=19;for(let i=1;i<n;i++){const a=map.latLngToLayerPoint([C.cps[i-1].lat,C.cps[i-1].lng]),b=map.latLngToLayerPoint([C.cps[i].lat,C.cps[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
+  C.cps.forEach((c,i)=>{
+    const cls='ctl'+(done.has(i)?' done':'')+(ed&&i===sel?' sel':'')+(C.ordered&&n>1&&i===n-1?' fin':'');
+    const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}"><i>${i+1}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),draggable:ed,keyboard:false}).addTo(courseLayer);
+    m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
+    if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
+  });
+  if(mine&&(view==='result'||R.showPos)&&R.track.length>1)L.polyline(R.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
+  showMe();
+}
+function showMe(){
+  if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
+  const vis=last&&(view==='edit'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
+  if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
+}
+function fitCourse(){
+  if(C&&C.cps.length){const b=L.latLngBounds(C.cps.map(c=>[c.lat,c.lng]));if(C.cps.length===1)map.setView(b.getCenter(),16);else map.fitBounds(b,{padding:[46,46],maxZoom:16})}
+  else if(last)map.setView([last.lat,last.lng],15);
+  drawCourse();
+}
+map.on('zoomend',()=>{if(view!=='home')drawCourse()});
+map.on('click',e=>{
+  if(view==='edit'){if(sel>=0){sel=-1;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});saveC();drawCourse();editBar()}
+  else if(view==='run'&&SIM)simTo(e.latlng);
+});
+function pushUndo(){undoStack.push(JSON.stringify(C.cps));if(undoStack.length>60)undoStack.shift()}
+
+// ================= small UI helpers =================
+const screen=$('#screen');
+const sheet=h=>{$('#sheet').innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;$('#sheet').hidden=false};
+const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+function toast(t){const el=$('#toast');el.textContent=t;el.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>el.className='',2600)}
+function flash(big,sub,bad){const f=$('#flash');f.innerHTML=`${bad?'':FLAG(200)}<b>${esc(big)}</b>${sub.map(s=>`<span>${esc(s)}</span>`).join('')}`;f.className=bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',bad?2200:2600)}
+let askFn=null;
+function ask(title,body,okLabel,fn,danger){askFn=fn;sheet(`<h2>${esc(title)}</h2><p class="note" style="font-size:16px">${esc(body)}</p><button class="btn wide ${danger?'danger':'go'}" data-a="askOk">${esc(okLabel)}</button><button class="btn wide quiet" data-a="close">Cancel</button>`)}
+function glyph(c){
+  if(!c.cps.length)return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"></svg>`;
+  const cl=Math.cos(c.cps[0].lat*Math.PI/180),xs=c.cps.map(p=>p.lng*cl),ys=c.cps.map(p=>-p.lat);
+  const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0||1e-6,h=Math.max(...ys)-y0||1e-6,s=44/Math.max(w,h),ox=(64-w*s)/2,oy=(64-h*s)/2;
+  const P=c.cps.map((p,i)=>[ox+(xs[i]-x0)*s,oy+(ys[i]-y0)*s]);
+  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">${c.ordered&&P.length>1?`<polyline points="${P.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#a3238e" stroke-width="1.6"/>`:''}${P.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.2" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8"/>`).join('')}</svg>`;
+}
+
+// ================= views =================
+function go(v,o={}){view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function render(){
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():resultHTML();
+  if(view==='edit')editBar();
+  if(view==='run')runUpdate(true);
+  sizeMap();drawCourse();
+  if(view==='course')loadBoard('#lbmini',5);
+  if(view==='result')loadBoard('#lbres',20);
+}
+function sizeMap(){
+  const mp=$('#map');
+  if(view==='edit'||view==='run'){const h=$('#hud'),b=$('#bar'),t=h?h.offsetHeight:0,bt=b?b.offsetHeight:0;if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=(t+12)+'px'}
+  else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
+}
+addEventListener('resize',()=>{if(view!=='home'){sizeMap();drawCourse()}});
+
+// ---------- Courses ----------
+function homeHTML(){
+  const rc=R&&!R.done?lib.find(c=>c.id===R.cid):null;
+  return `<div class="page">
+  <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1></header>
+  ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
+  ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
+  :`<div class="empty"><p>Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
+  </div>
+  <div class="dock"><button class="btn go wide" data-a="newCourse">New course</button></div>`;
+}
+
+// ---------- Course ----------
+function areasFor(c){const k=keyOf(c);return LS.get('nt.areas',[]).filter(a=>a.key===k)}
+function courseHTML(){
+  const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C);
+  const runs=hist.filter(h=>h.cid===C.id).slice(0,5);
+  return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
+  <div class="sheetpage">
+  <h1 class="ctitle">${esc(C.name)}</h1>
+  ${off.length?`<span class="badge ok">Offline map saved</span>`:''}
+  <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
+  ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:`<button class="btn go wide" data-a="startSheet" ${n?'':'disabled'}>Start run</button>`}
+  ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
+  <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>
+  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
+  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>`<li><span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span>${h.found} of ${h.total}${h.mode==='check'?`<br>${h.misses} wrong`:''}</span></li>`).join('')}</ul>`:''}
+  <h2 class="sec">Controls</h2>
+  <ol class="clist">${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
+  <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.</p>
+  </div>`;
+}
+
+// ---------- Edit ----------
+function editHTML(){
+  return `<div id="hud" class="hud edit"><button class="btn sm" data-a="editDone">Done</button><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn sm quiet" data-a="undo" id="undoB">Undo</button></div>
+  <button class="ibtn layerfab" data-a="layers">Map</button><div id="bar" class="bar"></div>`;
+}
+function editBar(){
+  const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;
+  if(sel>=0&&sel<n){const p=C.cps[sel];
+    b.innerHTML=`<div class="selhead"><b>Control ${sel+1}</b><span class="meta">${gridRef(p)}</span></div>
+    <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">
+    <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
+  }else{
+    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}</p>
+    <div class="barrow"><button class="btn quiet" data-a="addHere">Add where I am</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
+    <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m punch radius.</div>`;
+  }
+  const u=$('#undoB');if(u)u.disabled=!undoStack.length;
+  sizeMap();
+}
+function courseSettings(){
+  sheet(`<h2>Course settings</h2>
+  <fieldset><legend>Order</legend>
+  <label class="opt"><input type="radio" name="ord" value="1" ${C.ordered?'checked':''}><span><b>In order</b><small>Visit control 1, then 2, then 3, like a classic orienteering course.</small></span></label>
+  <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered?'':'checked'}><span><b>Any order</b><small>Find them in whatever order you like, like a rogaine.</small></span></label></fieldset>
+  <label class="lbl">Punch radius<select id="sRad" class="field">${[10,15,20,25,30,40,50,75,100].map(r=>`<option value="${r}" ${r===C.radius?'selected':''}>${r} m</option>`).join('')}</select></label>
+  <p class="note">Moving controls or changing these settings makes it a new course with a fresh leaderboard.</p>
+  <p class="note">How close you need to get for a control to count. Phone GPS is usually within 5–15 m in the open and worse under bush, so 20–30 m suits most courses.</p>
+  <button class="btn wide" data-a="close">Done</button>
+  <button class="btn wide danger" data-a="delCourseAsk">Delete course</button>`);
+}
+
+// ---------- Run ----------
+const running=()=>R&&!R.done&&C&&R.cid===C.id;
+const isCheck=()=>R&&R.mode==='check';
+const punched=()=>new Set(R?R.punches.map(p=>p.i):[]);
+const nextIdx=()=>{const d=punched(),s=R.skips||[];for(let i=0;i<C.cps.length;i++)if(!d.has(i)&&!s.includes(i))return i;return -1};
+const remaining=()=>{const d=punched(),s=R.skips||[];return C.cps.map((_,i)=>i).filter(i=>!d.has(i)&&!s.includes(i))};
+function startSheet(){
+  const off=areasFor(C).length,other=R&&!R.done&&R.cid!==C.id;
+  sheet(`<h2>Start run</h2>
+  <fieldset><legend>How controls are checked</legend>
+  <label class="opt"><input type="radio" name="pm" value="auto" ${cfg.punch!=='check'?'checked':''}><span><b>Automatic</b><small>Your phone beeps as you reach each control. The screen must stay on.</small></span></label>
+  <label class="opt"><input type="radio" name="pm" value="check" ${cfg.punch==='check'?'checked':''}><span><b>Check button</b><small>Lock your phone and put it away. Tap Check here when you think you’re at a control.</small></span></label></fieldset>
+  <fieldset><legend>Help</legend>
+  <label class="tog"><input type="checkbox" id="stHint" ${cfg.hint?'checked':''}><span>Show distance to the control</span></label>
+  <label class="tog"><input type="checkbox" id="stPos" ${cfg.showPos?'checked':''}><span>Show my position on the map</span></label>
+  <p class="note">Runs with help turned on are marked “assisted” on the leaderboard.</p></fieldset>
+  ${off?'':`<p class="warn">No offline map saved for this course. If you might lose signal, save one first. <button class="link" data-a="offline" style="padding:0">Save offline map</button></p>`}
+  ${other?`<p class="warn">This discards your unfinished run on another course.</p>`:''}
+  <button class="btn go wide" data-a="go">Go</button>`);
+}
+function startRun(){
+  const pm=(document.querySelector('input[name=pm]:checked')||{}).value||'auto';
+  cfg.punch=pm;cfg.hint=$('#stHint').checked;cfg.showPos=$('#stPos').checked;saveCfg();
+  stopWatch();unlock();
+  R={cid:C.id,key:keyOf(C),start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
+  saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':'Waiting for GPS…';
+  if(pm==='auto'){startWatch();wake()}
+  go('run',{fit:true});
+}
+function runHTML(){
+  return `<div id="hud" class="hud">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
+  <div class="hudrow"><div class="timer" id="tm">${fmt(Date.now()-R.start)}</div><div class="prog" id="prog"></div></div>
+  <div class="next" id="next"></div><div class="gps" id="gps"></div></div>
+  <button class="ibtn layerfab" data-a="layers">Map</button><div id="bar" class="bar"></div>`;
+}
+function runUpdate(force){
+  if(view!=='run'||!R)return;
+  const n=C.cps.length,tot=n-(R.skips||[]).length,found=R.punches.length,ni=C.ordered?nextIdx():-1,rem=remaining();
+  $('#prog').innerHTML=`<b>${found}/${tot}</b><span>found</span>`;
+  $('#next').innerHTML=C.ordered?(ni>=0?`Next: control <span class="cn">${ni+1}</span>${C.cps[ni].note?', '+esc(C.cps[ni].note):''}`:'All done'):`${rem.length} control${rem.length===1?'':'s'} left, any order`;
+  let hint='';
+  if(R.hint&&last&&(!isCheck()||R.lastMiss)){const ds=(C.ordered?[ni]:rem).filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=`, about ${km(Math.min(...ds))} to ${C.ordered?'control '+(ni+1):'the nearest'}`}
+  let dot='';
+  if(!isCheck()){const a=last&&Date.now()-last.t<15000?last.acc:null;dot=`<span class="dot ${a==null?'':a<=15?'ok':a<=Math.max(40,C.radius*2)?'mid':'bad'}"></span>`}
+  $('#gps').innerHTML=dot+`<span>${esc(status)}${hint}</span>`;
+  const sig=[isCheck(),checking,watchId===null,R.peeks,ni,C.ordered].join();
+  if(force||sig!==barSig){barSig=sig;
+    $('#bar').innerHTML=(isCheck()?`<button class="btn go huge" data-a="check" ${checking?'disabled':''}>${checking?'Getting a GPS fix…':'Check here'}</button>`:watchId===null?`<button class="btn go huge" data-a="resumeGps">Resume tracking</button>`:'')+
+    `<div class="barrow"><button class="btn quiet" data-a="peek">${R.peeks?'Peek ('+R.peeks+')':'Peek'}</button><button class="btn quiet" data-a="runMenu">More</button></div>`;
+    sizeMap();
+  }
+}
+setInterval(()=>{if(view==='run'&&R&&!R.done){const t=$('#tm');if(t)t.textContent=fmt(Date.now()-R.start);if(peekUntil&&Date.now()>peekUntil){peekUntil=0;showMe()}}},1000);
+function runMenu(){
+  const ni=C.ordered?nextIdx():-1;
+  sheet(`<h2>Run options</h2>
+  ${C.ordered&&ni>=0?`<button class="btn wide" data-a="skip">Skip control ${ni+1}</button>`:''}
+  <button class="btn wide" data-a="finishAsk">Finish now</button>
+  <button class="btn wide danger" data-a="abandonAsk">Discard this run</button>
+  <button class="btn wide quiet" data-a="close">Keep going</button>`);
+}
+
+// GPS (automatic mode)
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();beep([[880,.04]],.001)}catch(e){}}
+function beep(seq,vol=.3){if(!ac)return;let t=ac.currentTime+.02;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);t+=d+.05}}
+async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R&&!R.done&&!isCheck()&&watchId!==null)wake()});
+function startWatch(){
+  if(watchId!==null)return;
+  if(SIM){watchId=1;if(simPos)onPos({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});return}
+  if(!navigator.geolocation){status='This device has no GPS access.';return}
+  watchId=navigator.geolocation.watchPosition(onPos,e=>{status=e.code===1?'Location permission is off. Allow it in Settings, then tap Resume tracking.':'GPS error: '+e.message;if(e.code===1)stopWatch();runUpdate()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function stopWatch(){if(watchId!==null&&!SIM)navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(simAnim)}
+function onPos(p){
+  const {latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
+  last={lat,lng,acc:accuracy,t};
+  if(!R||R.done||isCheck()){showMe();return}
+  const lt=R.track[R.track.length-1];
+  if(!lt||dist(lt[0],lt[1],lat,lng)>4)R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
+  if(accuracy>Math.max(40,C.radius*2))status=`Weak GPS (±${Math.round(accuracy)} m). Controls won’t count until it improves.`;
+  else{
+    status=`GPS ±${Math.round(accuracy)} m`;
+    const cand=C.ordered?[nextIdx()]:remaining();
+    for(const i of cand){if(i<0)continue;if(dist(lat,lng,C.cps[i].lat,C.cps[i].lng)<=C.radius){punch(i,t);break}}
+  }
+  saveRun();runUpdate();showMe();if(R.showPos)drawCourse();
+}
+function punch(i,t){
+  if(R.punches.some(p=>p.i===i))return;
+  R.punches.push({i,t});R.lastMiss=false;
+  const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length;
+  try{navigator.vibrate?.([200,100,200])}catch(e){}
+  drawCourse();
+  if(n>=tot){R.end=t;saveRun();beep([[880,.12],[1175,.12],[1568,.4]]);flash('Finished',[fmt(t-R.start)]);stopWatch();setTimeout(finishRun,2300)}
+  else{beep([[1046,.1],[1568,.25]]);flash('Control '+(i+1),[fmt(t-R.start),n+' of '+tot+' found'])}
+}
+// Check-button mode
+function getFix(maxMs=12000,good=12){
+  if(SIM)return Promise.resolve({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});
+  return new Promise((res,rej)=>{let best=null,fin=false,id=null;
+    const done=()=>{if(fin)return;fin=true;clearTimeout(tm);if(id!==null)navigator.geolocation.clearWatch(id);best?res(best):rej(new Error('No GPS fix. Move into the open and try again.'))};
+    const tm=setTimeout(done,maxMs);
+    id=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.coords.accuracy)best=p;if(p.coords.accuracy<=good)done()},e=>{if(e.code===1){fin=true;clearTimeout(tm);navigator.geolocation.clearWatch(id);rej(new Error('Location permission is off. Allow it in Settings.'))}},{enableHighAccuracy:true,maximumAge:0,timeout:maxMs});
+  });
+}
+async function checkHere(){
+  if(checking||!running())return;checking=true;status='Getting a GPS fix…';runUpdate();
+  try{
+    const p=await getFix(),{latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
+    last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
+    if(accuracy>Math.max(40,C.radius*2)){status=`GPS too weak (±${Math.round(accuracy)} m). This check didn’t count.`;beep([[330,.25]]);flash('GPS too weak',['±'+Math.round(accuracy)+' m','Move into the open and check again'],true)}
+    else{
+      const cand=C.ordered?[nextIdx()]:remaining();let hit=-1,near=Infinity;
+      for(const i of cand){if(i<0)continue;const d=dist(lat,lng,C.cps[i].lat,C.cps[i].lng);if(d<=C.radius){hit=i;break}near=Math.min(near,d)}
+      if(hit>=0){status=`Control ${hit+1} found.`;punch(hit,t)}
+      else{R.misses=(R.misses||0)+1;R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(near)?'About '+km(near)+' away':'Keep looking'],true)}
+    }
+    saveRun();
+  }catch(e){status=e.message;flash('No GPS fix',[e.message],true)}
+  checking=false;runUpdate();
+}
+function finishRun(){
+  if(!R||R.done)return;
+  R.done=true;R.end=R.end||Date.now();stopWatch();try{wl?.release()}catch(e){}wl=null;
+  const h={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end,found:R.punches.length,total:C.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false};
+  hist.unshift(h);R.hid=h.id;saveHist();saveRun();go('result',{fit:true});
+}
+
+// ---------- Results ----------
+function trackLen(){let d=0;for(let i=1;i<R.track.length;i++)d+=dist(R.track[i-1][0],R.track[i-1][1],R.track[i][0],R.track[i][1]);return d}
+function splitsHTML(){
+  const rows=[];let prev=R.start;
+  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push(`<tr><td class="l">Control ${p.i+1}${C.cps[p.i].note?`<small>${esc(C.cps[p.i].note)}</small>`:''}</td><td>${fmt(p.t-prev)}</td><td>${fmt(p.t-R.start)}</td></tr>`);prev=p.t});
+  C.cps.forEach((c,i)=>{if(!R.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="l">Control ${i+1}</td><td colspan="2">${(R.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
+  return `<table class="tbl"><thead><tr><th class="l">Control</th><th>Leg</th><th>Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+const postHTML=()=>R.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(cfg.runner)}</b>.</p>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
+function resultHTML(){
+  const all=R.punches.length===C.cps.length;
+  return `<div class="topfloat"><button class="ibtn" data-a="toCourse">Course</button><button class="ibtn" data-a="layers">Map</button></div>
+  <div class="sheetpage">
+  <p class="rlabel ${all?'':'part'}">${all?'Course complete':'Run ended'}</p>
+  <div class="bigtime">${fmt(R.end-R.start)}</div>
+  <dl class="stats"><div><dt>Found</dt><dd>${R.punches.length}/${C.cps.length}</dd></div>${R.mode==='check'?`<div><dt>Wrong checks</dt><dd>${R.misses||0}</dd></div>`:`<div><dt>Distance</dt><dd>${km(trackLen())}</dd></div>`}<div><dt>Peeks</dt><dd>${R.peeks}</dd></div><div><dt>Method</dt><dd>${R.mode==='check'?'Check':'Auto'}</dd></div></dl>
+  ${R.assisted?'<p class="note">Help was on for this run, so it’s marked assisted.</p>':''}
+  <div id="post" style="margin-top:14px">${postHTML()}</div>
+  <h2 class="sec">Splits</h2>${splitsHTML()}
+  <p class="note" style="margin-top:8px">${R.mode==='check'?'The blue line joins the places you checked.':'Your route is the blue line on the map.'}</p>
+  <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
+  <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
+  <button class="btn wide" style="margin-top:10px" data-a="toCourse">Done</button>
+  </div>`;
+}
+function resultText(){let s=`${C.name}: ${fmt(R.end-R.start)}, ${R.punches.length} of ${C.cps.length} controls${R.mode==='check'?', '+(R.misses||0)+' wrong checks':''}, ${R.peeks} peeks\n`,prev=R.start;[...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`${p.i+1}  ${fmt(p.t-R.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s}
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
+function gpx(){
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  saveBlob(new Blob([g],{type:'application/gpx+xml'}),fileName(C.name)+'.gpx');
+}
+
+// ================= leaderboard =================
+const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x',sbH={apikey:SBK,'Content-Type':'application/json'};
+async function fetchBoard(key){
+  const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${encodeURIComponent(key)}&select=runner,time_ms,found,total,mode,misses,peeks,assisted&order=found.desc,time_ms.asc&limit=500`,{headers:sbH});
+  if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);
+  const rows=await r.json(),seen=new Set();
+  return rows.filter(x=>{const n=String(x.runner).trim().toLowerCase();if(seen.has(n))return false;seen.add(n);return true});
+}
+const netMsg=e=>/fetch|network|load failed/i.test(e.message)?'Can’t reach the leaderboard. Check your signal and try again.':e.message;
+function boardHTML(rows,limit){
+  const mine=(cfg.runner||'').trim().toLowerCase();
+  return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>Found</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}</small></td><td>${esc(x.found)}/${esc(x.total)}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
+}
+async function loadBoard(sel_,limit){
+  const el=()=>$(sel_);if(!el())return;
+  try{const rows=await fetchBoard(keyOf(C));if(el())el().innerHTML=rows.length?boardHTML(rows,limit):'No results yet. Run it and post the first time.'}
+  catch(e){if(el())el().textContent=netMsg(e)}
+}
+function boardSheet(){sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div><button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
+async function postResult(b){
+  const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
+  if(!name){inp.focus();toast('Enter a name to post your result');return}
+  cfg.runner=name;saveCfg();b.disabled=true;b.textContent='Posting…';
+  try{
+    const body={course_key:R.key||keyOf(C),course_name:C.name.slice(0,80),runner:name,time_ms:Math.max(1,R.end-R.start),found:R.punches.length,total:C.cps.length,mode:R.mode||'auto',misses:Math.min(999,R.misses||0),peeks:Math.min(999,R.peeks||0),assisted:!!R.assisted};
+    const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    R.posted=true;saveRun();const h=hist.find(x=>x.id===R.hid);if(h){h.posted=true;saveHist()}
+    $('#post').innerHTML=postHTML();toast('Result posted');loadBoard('#lbres',20);
+  }catch(e){b.disabled=false;b.textContent='Post failed. Tap to try again'}
+}
+
+// ================= share =================
+function shareSheet(){
+  const url=location.origin+location.pathname+'#'+enc(C);
+  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Anyone who opens this link gets “${esc(C.name)}” in their course list, ready to run, on the same leaderboard as you.</p>
+  ${SIM?'<p class="warn">Links only open in the hosted app, not this simulator.</p>':''}
+  <input id="shUrl" class="field" readonly value="${esc(url)}">
+  ${navigator.share&&!SIM?'<button class="btn go wide" data-a="nshare">Share link</button>':''}<button class="btn wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Close</button>`);
+}
+async function copyText(t,btn,done){try{await navigator.clipboard.writeText(t);if(btn)btn.textContent=done}catch(e){if(btn)btn.textContent='Copy failed. Select the text instead'}}
+
+// ================= offline maps =================
+const OFF='caches' in window&&'serviceWorker' in navigator&&window.isSecureContext&&!SIM;
+if(OFF){navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
+const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
+const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
+function dlBounds(){const b=L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])),m=1500,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng])}
+function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
+let dl=null;const MAXT=6000;
+function offSheet(){
+  if(!OFF){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  if(!C.cps.length){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Add some controls first. The offline map covers the course plus 1.5 km around it.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  const saved=areasFor(C);
+  sheet(`<h2>Offline map</h2>
+  <p class="note" style="font-size:16px">Saves the ${esc(curLayer.name)} map for this course plus 1.5 km around it, so it works with no signal. GPS works without signal too.</p>
+  ${saved.length?`<p class="warn" style="border-color:var(--ok);background:#e3f2e7">Saved: ${saved.map(a=>esc(a.layer)+' (zoom '+a.z+', '+new Date(a.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').join('; ')}</p>`:''}
+  <label class="lbl">Detail<select id="dz" class="field"><option value="15">Good (zoom 15)</option><option value="16" selected>Best for navigation (zoom 16)</option><option value="17">Maximum (zoom 17)</option></select></label>
+  <p class="note" id="dlinfo"></p><div class="prog-bar"><i id="dlbar"></i></div>
+  <button class="btn go wide" data-a="dlgo" id="dlgo">Save offline map</button>
+  <div class="barrow"><button class="btn quiet" data-a="dlstop">Stop</button><button class="btn quiet" data-a="close">Close</button></div>
+  <p class="note">To save a different map, change it with the Map button first. On iPhone, save maps from the Home Screen app, which keeps its own storage separate from Safari.</p>
+  <button class="link" data-a="dlclear">Delete all offline maps on this phone</button>`);
+  dlInfo();
+}
+function dlInfo(){const el=$('#dlinfo');if(!el)return;const n=tileUrls(dlBounds(),curLayer,+$('#dz').value).length;el.textContent=n>MAXT?`${nice(n)} map tiles is too many. Choose less detail.`:`${nice(n)} map tiles, about ${Math.max(1,Math.round(n*.02))} MB.`;$('#dlgo').disabled=n>MAXT||!!dl;if(!navigator.serviceWorker.controller)el.textContent+=' Close and reopen the app once while online to finish setting up offline mode.'}
+async function dlGo(){
+  const z=+$('#dz').value,urls=tileUrls(dlBounds(),curLayer,z);if(urls.length>MAXT||dl)return;
+  dl={n:0,fail:0,stop:false};$('#dlgo').disabled=true;$('#dlgo').textContent='Saving…';
+  const cache=await caches.open('nt-tiles');let i=0;
+  const upd=()=>{const b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=(100*(dl.n+dl.fail)/urls.length)+'%';if(t)t.textContent=`Saving ${nice(dl.n+dl.fail)} of ${nice(urls.length)} tiles${dl.fail?', '+dl.fail+' failed':''}`};
+  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(u,{ignoreVary:true}))dl.n++;else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(u,r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
+  await Promise.all(Array.from({length:6},work));
+  const res=dl;dl=null;
+  if(res.n&&!res.stop){const a=LS.get('nt.areas',[]).filter(x=>!(x.key===keyOf(C)&&x.layer===curLayer.name));a.unshift({key:keyOf(C),name:C.name,layer:curLayer.name,z,n:res.n,t:Date.now()});LS.set('nt.areas',a.slice(0,50))}
+  offSheet();const t=$('#dlinfo');if(t)t.textContent=res.stop?`Stopped after ${nice(res.n)} tiles.`:res.fail?`Saved ${nice(res.n)} tiles, ${res.fail} failed. Save again to fill the gaps.`:`Saved. This course’s map now works offline.`;
+  if(view==='course')render();
+}
+
+// ================= print =================
+const PAPER={A4:[210,297],A3:[297,420]},SCALES=[5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
+const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
 function printPlan(o){
-  const pts=C.cps.length?C.cps:[map.getBounds().getSouthWest(),map.getBounds().getNorthEast()].map(p=>({lat:p.lat,lng:p.lng}));
-  const la=pts.map(p=>p.lat),ln=pts.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
+  const la=C.cps.map(p=>p.lat),ln=C.cps.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
   const clat=(S_+N_)/2,clng=(W_+E_)/2,wM=dist(clat,W_,clat,E_),hM=dist(S_,clng,N_,clng);
-  const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';
-  let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
-  const MG=8,FOOT=40,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=C.cps.length?600:0;
-  let S=+o.scale,fits=true;
-  if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}
-  else fits=(wM+pad*.5)*1000/S<=mw&&(hM+pad*.5)*1000/S<=mh;
+  const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
+  const MG=8,FOOT=44,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
+  if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}else fits=(wM+pad*.5)*1000/S<=mw&&(hM+pad*.5)*1000/S<=mh;
   return{pw,ph,MG,FOOT,mw,mh,S,fits,clat,clng,land};
 }
 async function renderPrint(o,prog){
   const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
-  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180);
-  const z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp))));
-  const k=(156543.03392*cosl/2**z)/mpp;
-  const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh);
-  const [cx,cy]=merc(P.clat,P.clng,z),left=cx-mwp/2/k,top=cy-mhp/2/k;
-  const jobs=[];
+  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp)))),k=(156543.03392*cosl/2**z)/mpp;
+  const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh),[cx,cy]=merc(P.clat,P.clng,z),left=cx-mwp/2/k,top=cy-mhp/2/k,jobs=[];
   for(let tx=Math.floor(left/256);tx<=Math.floor((left+mwp/k)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+mhp/k)/256);ty++)jobs.push([tx,ty]);
   g.save();g.beginPath();g.rect(x0,y0,mwp,mhp);g.clip();g.fillStyle='#eeeae0';g.fillRect(x0,y0,mwp,mhp);
   let done=0,fail=0,i=0;
-  const work=async()=>{while(i<jobs.length){const [tx,ty]=jobs[i++];const sd=curLayer.sub?curLayer.sub[Math.abs(tx+ty)%curLayer.sub.length]:'';
-    const u=curLayer.url.replace('{s}',sd).replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
-    try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}
-    done++;prog(done,jobs.length)}};
+  const work=async()=>{while(i<jobs.length){const [tx,ty]=jobs[i++];const sd=curLayer.sub?curLayer.sub[Math.abs(tx+ty)%curLayer.sub.length]:'';const u=curLayer.url.replace('{s}',sd).replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
+    try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}done++;prog(done,jobs.length)}};
   await Promise.all(Array.from({length:6},work));
-  // overprint
   const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
-  const pur='#b0187a',r=px(3),lw=px(.4),xy=C.cps.map(c=>P2(c.lat,c.lng));
-  g.strokeStyle=pur;g.lineWidth=lw;g.lineCap='round';
-  if(C.ordered)for(let j=1;j<xy.length;j++){const [a,b]=[xy[j-1],xy[j]],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;g.beginPath();g.moveTo(a[0]+ux*r*1.1,a[1]+uy*r*1.1);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
+  const pur='#a3238e',r=px(3),xy=C.cps.map(c=>P2(c.lat,c.lng));
+  g.strokeStyle=pur;g.lineWidth=px(.4);g.lineCap='round';
+  if(C.ordered)for(let j=1;j<xy.length;j++){const a=xy[j-1],b=xy[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;g.beginPath();g.moveTo(a[0]+ux*r*1.1,a[1]+uy*r*1.1);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
   xy.forEach(([x,y],j)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke();if(C.ordered&&j===xy.length-1&&xy.length>1){g.beginPath();g.arc(x,y,r*.7,0,7);g.stroke()}});
-  g.font=`700 ${px(4.2)}px Barlow, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
-  xy.forEach(([x,y],j)=>{const t=String(j+1),tx=x+r*1.1,ty=y-r*1.1;g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,tx,ty);g.fillStyle=pur;g.fillText(t,tx,ty)});
-  g.restore();
-  g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
-  // north arrow
-  const nx=x0+mwp-px(9),ny=y0+px(5);g.fillStyle='#000';g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.stroke();g.fill();g.stroke();
-  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Barlow, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(9.5));g.textAlign='left';
-  // footer
-  const fy=y0+mhp+px(5);g.fillStyle='#000';g.textBaseline='top';
-  g.font=`700 ${px(6.5)}px 'Barlow Condensed', Helvetica, Arial, sans-serif`;g.fillText(C.name,x0,fy);
-  g.font=`400 ${px(3.1)}px Barlow, Helvetica, Arial, sans-serif`;
-  const meta=[`Scale 1:${P.S.toLocaleString('en-NZ').replace(/,/g,' ')} · ${o.paper} · print at 100% (actual size)`,
-    `${C.cps.length} checkpoints · ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?' · contour interval 20 m':''}`,
-    `Grid refs NZTM2000 · ${curLayer.attr.replace(/©/g,'(c)')}`];
-  meta.forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3)));
-  // scale bar
-  const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(23);
+  g.font=`800 ${px(4.2)}px Archivo, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
+  xy.forEach(([x,y],j)=>{const t=String(j+1);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
+  g.restore();g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
+  const nx=x0+mwp-px(9),ny=y0+px(5);g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.fill();g.stroke();
+  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(9.5));g.textAlign='left';
+  const fy=y0+mhp+px(5);g.textBaseline='top';
+  g.font=`800 ${px(6.5)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText(C.name,x0,fy);
+  g.font=`400 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;
+  [`Scale 1:${nice(P.S)}. Print on ${o.paper} at 100% (actual size).`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`Grid references NZTM2000. Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3)));
+  const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(24);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
-  g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));
-  g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
-  // checkpoint list with grid refs
-  const lx=x0+Math.max(px(95),bl+px(20)),colw=px(46),rows=8,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
-  g.font=`700 ${px(3)}px Barlow, Helvetica, Arial, sans-serif`;g.fillText('Checkpoints (E, N)',lx,fy);
-  g.font=`400 ${px(2.9)}px Barlow, Helvetica, Arial, sans-serif`;
-  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);g.fillText(`${j+1}.  ${E}  ${N}`,lx+Math.floor(j/rows)*colw,fy+px(4.5+(j%rows)*3.9))});
-  if(C.cps.length>rows*cols)g.fillText(`+${C.cps.length-rows*cols} more`,lx,fy+px(4.5+rows*3.9));
+  g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
+  const hasNotes=C.cps.some(p=>p.note),lx=x0+Math.max(px(92),bl+px(20)),colw=px(hasNotes?100:46),rows=8,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
+  g.font=`700 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls (NZTM E, N)',lx,fy);
+  g.font=`400 ${px(2.8)}px Archivo, Helvetica, Arial, sans-serif`;
+  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);let t=`${j+1}.  ${E}  ${N}`+(c.note?'   '+c.note:'');while(g.measureText(t).width>colw-px(3)&&t.length>10)t=t.slice(0,-2);g.fillText(t,lx+Math.floor(j/rows)*colw,fy+px(4.6+(j%rows)*3.9))});
+  if(C.cps.length>rows*cols)g.fillText(`and ${C.cps.length-rows*cols} more`,lx,fy+px(4.6+rows*3.9));
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
-  const jpg=new Uint8Array(await blob.arrayBuffer());
-  return{pdf:pdfJpeg(jpg,P.pw/25.4*72,P.ph/25.4*72,W,H),P,fail,total:jobs.length};
+  return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total:jobs.length};
 }
 function pdfJpeg(jpg,wPt,hPt,pw,ph){
-  const te=new TextEncoder(),parts=[],xr=[];let off=0;
-  const put=x=>{const b=typeof x==='string'?te.encode(x):x;parts.push(b);off+=b.length};
-  const obj=(n,f)=>{xr[n]=off;put(n+' 0 obj\n');f();put('\nendobj\n')};
-  wPt=wPt.toFixed(2);hPt=hPt.toFixed(2);
-  put('%PDF-1.4\n');
-  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2,()=>put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  const te=new TextEncoder(),parts=[],xr=[];let off=0;const put=x=>{const b=typeof x==='string'?te.encode(x):x;parts.push(b);off+=b.length};const obj=(n,f)=>{xr[n]=off;put(n+' 0 obj\n');f();put('\nendobj\n')};
+  wPt=wPt.toFixed(2);hPt=hPt.toFixed(2);put('%PDF-1.4\n');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
   obj(3,()=>put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
   obj(4,()=>{put(`<< /Type /XObject /Subtype /Image /Width ${pw} /Height ${ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);put(jpg);put('\nendstream')});
-  const cs=`q ${wPt} 0 0 ${hPt} 0 0 cm /Im0 Do Q`;
-  obj(5,()=>put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-  const xo=off;
-  put('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(n=>String(xr[n]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
+  const cs=`q ${wPt} 0 0 ${hPt} 0 0 cm /Im0 Do Q`;obj(5,()=>put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const xo=off;put('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(n=>String(xr[n]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
   return new Blob(parts,{type:'application/pdf'});
 }
 let printOut=null;
 function printSheet(){
-  sheet(`<h2>Print map</h2>
-  <div class="mut">Makes a PDF of the <b>${esc(curLayer.name)}</b> map with the course overprinted, for the runner to navigate from. Switch map layer first if you want a different one.</div>
-  <div class="row"><label style="flex:1">Paper<select id="pPaper"><option>A4</option><option>A3</option></select></label>
-  <label style="flex:1">Orientation<select id="pOri"><option value="auto">Auto</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
-  <label>Scale<select id="pScale"><option value="">Auto (best fit)</option>${SCALES.map(s=>`<option value="${s}">1:${s.toLocaleString('en-NZ').replace(/,/g,' ')}</option>`).join('')}</select></label>
-  <div class="mut" id="pInfo"></div>
-  <div class="bar"><i id="pBar"></i></div>
-  <div class="row"><button class="b p w" data-a="pgo" id="pGo">Make PDF</button><button class="b w" data-a="close">Close</button></div>
-  <div class="row" id="pOut"></div>`);
+  sheet(`<h2>Print map</h2><p class="note" style="font-size:16px">A PDF of the ${esc(curLayer.name)} map with the course drawn on, to navigate from on paper.</p>
+  <div class="barrow"><label class="lbl" style="flex:1">Paper<select id="pPaper" class="field"><option>A4</option><option>A3</option></select></label><label class="lbl" style="flex:1">Orientation<select id="pOri" class="field"><option value="auto">Best fit</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
+  <label class="lbl">Scale<select id="pScale" class="field"><option value="">Best fit</option>${SCALES.map(s=>`<option value="${s}">1:${nice(s)}</option>`).join('')}</select></label>
+  <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
+  <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button>`);
   pInfo();
 }
 const popts=()=>({paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
-function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${P.S.toLocaleString('en-NZ').replace(/,/g,' ')} on ${popts().paper} ${P.land?'landscape':'portrait'} — map area covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fully fit at this scale — try A3 or a smaller scale.'}`}
-document.addEventListener('change',e=>{if(/^p(Paper|Ori|Scale)$/.test(e.target.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}});
+function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${nice(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}`}
 async function pGo(){
-  if(!C.cps.length){$('#pInfo').textContent='Add some checkpoints first.';return}
-  const b=$('#pGo');b.disabled=true;b.textContent='Making…';
-  try{
-    const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
-    const fn=(C.name.replace(/[^\w\- ]+/g,'').trim()||'course')+' '+popts().paper+'.pdf';
-    printOut=new File([r.pdf],fn,{type:'application/pdf'});
-    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load (no signal?). Gaps show as blank.`:`PDF ready — print at 100% / actual size so the scale is right.`;
-    $('#pOut').innerHTML=(navigator.canShare&&navigator.canShare({files:[printOut]})?'<button class="b g w" data-a="pshare">Share / Print</button>':'')+'<button class="b w" data-a="psave">Save PDF</button>';
+  const b=$('#pGo');b.disabled=true;b.textContent='Making PDF…';
+  try{const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
+    printOut=new File([r.pdf],fileName(C.name)+' '+popts().paper+'.pdf',{type:'application/pdf'});
+    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load, so there are gaps. Try again with signal.`:'PDF ready. Print at 100% (actual size) so the scale is right.';
+    $('#pOut').innerHTML=(navigator.canShare&&navigator.canShare({files:[printOut]})?'<button class="btn go" data-a="pshare">Share or print</button>':'')+'<button class="btn" data-a="psave">Save PDF</button>';
   }catch(e){$('#pInfo').textContent='Couldn’t make the PDF: '+e.message}
   b.disabled=false;b.textContent='Make PDF';
 }
 
-// ---- leaderboard ----
-const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x',sbH={apikey:SBK,'Content-Type':'application/json'};
-async function courseKey(c){
-  const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|');
-  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
-  return [...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-async function boardSheet(){
-  sheet(`<h2>Leaderboard</h2><div class="mut">${esc(C.name)} · ${C.cps.length} checkpoints · best run per person</div><div id="lb" class="mut">Loading…</div><div class="row"><button class="b w" data-a="close">Close</button></div>`);
-  try{
-    const k=await courseKey(C);
-    const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${k}&select=runner,time_ms,found,total,mode,misses,peeks,assisted&order=found.desc,time_ms.asc&limit=500`,{headers:sbH});
-    if(!r.ok)throw new Error('Leaderboard unavailable (error '+r.status+')');
-    const rows=await r.json(),seen=new Set(),best=rows.filter(x=>{const n=String(x.runner).trim().toLowerCase();if(seen.has(n))return false;seen.add(n);return true});
-    const el=$('#lb');if(!el)return;
-    el.innerHTML=best.length?`<table><thead><tr><th>#</th><th style="text-align:left">Name</th><th>Time</th><th>Found</th></tr></thead><tbody>${best.map((x,i)=>`<tr><td>${i+1}</td><td style="text-align:left"><b>${esc(x.runner)}</b><br><span class="mut">${x.mode==='check'?'Check button · '+esc(x.misses)+' wrong':'Automatic'}${x.peeks?' · '+esc(x.peeks)+' peeks':''}${x.assisted?' · assisted':''}</span></td><td>${fmt(+x.time_ms)}</td><td>${esc(x.found)}/${esc(x.total)}</td></tr>`).join('')}</tbody></table><div class="mut" style="margin-top:8px">Ranked by checkpoints found, then time. “Assisted” means distance hints or easy mode were on.</div>`:'No results yet — be the first.';
-  }catch(e){const el=$('#lb');if(el)el.textContent=/fetch|network|Load failed/i.test(e.message)?'Can’t reach the leaderboard — no signal? Try again later.':e.message}
-}
-async function postResult(b){
-  const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
-  if(!name){inp.focus();return}
-  cfg.runner=name;saveCfg();b.disabled=true;b.textContent='Posting…';
-  try{
-    const body={course_key:await courseKey(C),course_name:C.name.slice(0,80),runner:name,time_ms:Math.max(1,(R.end||Date.now())-R.start),found:R.punches.length,total:C.cps.length,mode:R.mode||'auto',misses:Math.min(999,R.misses||0),peeks:Math.min(999,R.peeks||0),assisted:!!R.assisted};
-    const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body)});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    R.posted=true;saveRun();boardSheet();
-  }catch(e){b.disabled=false;b.textContent='Couldn’t post — try again with signal'}
+// ================= map layers =================
+function layersSheet(){
+  sheet(`<h2>Map</h2>${SIM?'<p class="warn">Maps only load in the hosted app. The simulator uses a plain grid.</p>':''}<fieldset>${LAYERS.map((l,i)=>`<label class="opt"><input type="radio" name="lay" value="${i}" ${l===curLayer?'checked':''}><span><b>${esc(l.name)}</b><small>${esc(l.desc)}</small></span></label>`).join('')}</fieldset><button class="btn wide quiet" data-a="close">Done</button>`);
 }
 
-// ---- actions ----
+// ================= simulator =================
+function simInit(){
+  simPos={lat:-41.2830,lng:174.7680};
+  simMk=L.marker([simPos.lat,simPos.lng],{draggable:true,zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="walker"></div>',iconSize:[24,24]})});
+  simMk.on('drag',()=>{const p=simMk.getLatLng();simPos={lat:p.lat,lng:p.lng};if(watchId!==null&&!isCheck())onPos({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}})});
+  last={lat:simPos.lat,lng:simPos.lng,acc:5,t:Date.now()};
+}
+function simTo(ll){
+  clearInterval(simAnim);
+  simAnim=setInterval(()=>{const d=dist(simPos.lat,simPos.lng,ll.lat,ll.lng),f=d<6?1:6/d;simPos={lat:simPos.lat+(ll.lat-simPos.lat)*f,lng:simPos.lng+(ll.lng-simPos.lng)*f};simMk.setLatLng([simPos.lat,simPos.lng]);last={lat:simPos.lat,lng:simPos.lng,acc:5,t:Date.now()};if(watchId!==null&&!isCheck())onPos({coords:{latitude:simPos.lat,longitude:simPos.lng,accuracy:5}});if(f===1)clearInterval(simAnim)},50);
+}
+
+// ================= actions =================
+const SAMPLE=()=>({id:uid(),name:'Sample: Botanic Garden',ordered:true,radius:25,created:Date.now(),cps:[[-41.2806,174.7663,'Path junction'],[-41.2797,174.7701,'Lookout'],[-41.2829,174.7718,'Pond, north end'],[-41.2858,174.7690,'Footbridge'],[-41.2843,174.7652,'Track bend']].map(([lat,lng,note])=>({lat,lng,note}))});
 const A={
-  tabSet(){if(running()){flash('Run in progress','Finish it before editing');return}mode='set';sel=-1;draw();panel()},
-  tabRun(){mode='run';sel=-1;draw();panel();fit()},
-  addHere(b){if(SIM){C.cps.push({lat:simPos.lat,lng:simPos.lng});save();draw();panel();flash('Added #'+C.cps.length,'at the orange walker');return}if(!navigator.geolocation)return;b.textContent='Locating…';navigator.geolocation.getCurrentPosition(p=>{const {latitude:lat,longitude:lng,accuracy}=p.coords;last={lat,lng,acc:accuracy,t:Date.now()};C.cps.push({lat,lng});save();map.setView([lat,lng],Math.max(map.getZoom(),15));draw();panel();flash('Added #'+C.cps.length,'±'+Math.round(accuracy)+' m')},e=>{b.textContent='Location failed';},{enableHighAccuracy:true,timeout:20000})},
-  settings, share, results,
-  del(){C.cps.splice(sel,1);sel=-1;save();draw();panel()},
-  earlier(){const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);save();draw();panel()},
-  desel(){sel=-1;draw();panel()},
-  start(){unlock();R={cid:C.id,start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:cfg.punch,assisted:!!(cfg.hint||cfg.showPos),done:false};saveRun();if(R.mode==='check'){status='Tap Check here when you think you’re at a checkpoint';}else{status='Waiting for GPS…';startWatch();wake()}draw();panel();fit()},
-  resume(){unlock();startWatch();wake();panel()},
-  check:checkHere,
-  async peek(){R.peeks++;saveRun();if(isCheck()){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else flash('No GPS fix yet','',true);panel()},
-  skip(){const i=nextIdx();if(i<0)return;R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finish();else{draw();panel()}},
-  finish(){finish();results()},
+  home(){go('home')},
+  newCourse(){C=newCourse();undoStack=[];saveC();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&!C.cps.length)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
+  sample(){C=SAMPLE();saveC();go('course',{fit:true})},
+  openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
+  resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
+  resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
+  toCourse(){go('course',{fit:true})},
+  layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
+  edit(){undoStack=[];go('edit')},
+  editDone(){if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home');return}saveC();go('course',{fit:true})},
+  undo(){if(!undoStack.length)return;C.cps=JSON.parse(undoStack.pop());sel=-1;saveC();drawCourse();editBar()},
+  desel(){sel=-1;drawCourse();editBar()},
+  delCtl(){pushUndo();C.cps.splice(sel,1);sel=-1;saveC();drawCourse();editBar()},
+  earlier(){pushUndo();const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
+  later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
+  addHere(b){
+    const add=(lat,lng,acc)=>{pushUndo();C.cps.push({lat,lng,note:''});saveC();map.setView([lat,lng],Math.max(map.getZoom(),16));drawCourse();editBar();toast(`Added control ${C.cps.length} (±${Math.round(acc)} m)`)};
+    if(SIM){add(simPos.lat,simPos.lng,5);return}
+    if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
+    getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
+  },
+  delCourseAsk(){ask('Delete this course?',`“${C.name}” and its run history on this phone will be removed. Results already on the leaderboard stay there.`,'Delete course',()=>{lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home')},true)},
+  askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
-  newc(){C=newCourse();save();sel=-1;mode='set';closeSheet();draw();panel()},
-  open(b){const c=lib.find(x=>x.id===b.dataset.id);if(!c)return;C=c;save();sel=-1;closeSheet();draw();panel();fit()},
-  rm(b){lib=lib.filter(x=>x.id!==b.dataset.id);LS.set('nt.courses',lib);if(C.id===b.dataset.id){C=lib[0]||newCourse();save()}settings();draw();panel()},
-  copy(b){copy($('#shUrl').value,b)},
-  nshare(){navigator.share({title:C.name,text:'Nav training course: '+C.name,url:$('#shUrl').value}).catch(()=>{})},
-  copyres(b){copy(resultText(),b)},
-  gpx,
-  offline:offSheet,
-  print:printSheet,
-  board:boardSheet,
+  check:checkHere,
+  async peek(){R.peeks++;saveRun();barSig='';if(isCheck()||!last){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else toast('No GPS fix yet');runUpdate()},
+  skip(){const i=nextIdx();if(i<0)return;closeSheet();R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finishRun();else{drawCourse();barSig='';runUpdate()}},
+  finishAsk(){ask('Finish now?','Controls you haven’t found yet will count as missed.','Finish run',finishRun)},
+  abandonAsk(){ask('Discard this run?','Your time and progress for this run will be deleted.','Discard run',()=>{stopWatch();try{wl?.release()}catch(e){}R=null;saveRun();go('course',{fit:true})},true)},
   post:postResult,
+  copyres(b){copyText(resultText(),b,'Copied')},
+  gpx,
+  copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
+  nshare(){navigator.share({title:C.name,text:`Nav Trainer course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
+  dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
+  dlclear(){ask('Delete all offline maps?','Every saved map on this phone will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course')render()},true)},
   pgo:pGo,
   pshare(){navigator.share({files:[printOut],title:C.name}).catch(()=>{})},
-  psave(){const a=document.createElement('a');a.href=URL.createObjectURL(printOut);a.download=printOut.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},
-  dlgo:dlGo,
-  dlstop(){if(dl)dl.stop=true},
-  async dlclear(b){if(dl)return;try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);offSheet()}
+  psave(){saveBlob(printOut,printOut.name)}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b)}});
-document.addEventListener('input',e=>{if(e.target.id==='sName'){C.name=e.target.value||'Untitled';save()}});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='eName'){C.name=t.value.trim()||'Untitled course';saveC()}
+  else if(t.id==='cNote'&&sel>=0){C.cps[sel].note=t.value.slice(0,60);saveC()}
+});
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='sOrd'){C.ordered=t.checked;save();draw()}
-  else if(t.id==='sRad'){C.radius=+t.value;save();draw()}
-  else if(t.id==='sHint'){cfg.hint=t.checked;saveCfg()}
-  else if(t.id==='sPunch'){cfg.punch=t.value;saveCfg()}
-  else if(t.id==='sPos'){cfg.showPos=t.checked;saveCfg();draw()}
-  else if(t.id==='sLinz'){cfg.linz=t.value.trim();saveCfg();location.reload()}
-  panel();
+  if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
+  else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
+  else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render()}
+  else if(t.id==='dz')dlInfo();
+  else if(/^p(Paper|Ori|Scale)$/.test(t.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}});
 
-// ---- boot ----
-if(SIM){
-  map.setZoom(16);simInit();
-  if(!lib.length){const c=map.getCenter(),o=[[.0016,-.0021],[.0031,.0004],[.0012,.0029],[-.0014,.0018],[-.0019,-.0012]];lib=[{id:'demo',name:'Demo course',ordered:true,radius:25,cps:o.map(([a,b])=>({lat:c.lat+a,lng:c.lng+b}))}];LS.set('nt.cur','demo')}
-}
-const h=location.hash.match(/^#c=(.+)$/);
-if(h){C=dec(h[1]);save();history.replaceState(null,'',location.pathname);mode='run'}
-else{C=lib.find(x=>x.id===LS.get('nt.cur',''))||lib[0]||newCourse();save()}
-if(R&&!R.done){const rc=lib.find(x=>x.id===R.cid);if(rc){C=rc;mode='run'}}
-$('#ttl').textContent=C.name;
-draw();panel();
-if(C.cps.length)fit();
-else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000});
+// ================= boot =================
+if(SIM)simInit();
+const hm=location.hash.match(/^#(c2?)=(.+)$/);
+if(hm){
+  let nc=null;try{nc=hm[1]==='c2'?dec(hm[2]):(()=>{const [n,o,r,p]=decodeURIComponent(hm[2]).split('|');return dec(encodeURIComponent([n,o,r,p,''].join('|')))})()}catch(e){}
+  history.replaceState(null,'',location.pathname);
+  if(nc&&nc.cps.length){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
+  else go('home');
+}else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){go('run',{fit:true})}
+else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home')}
+if(!SIM&&navigator.geolocation&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:10000})}).catch(()=>{});
 }
 </script>
 </body>
