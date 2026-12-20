@@ -203,6 +203,7 @@ let lib=LS.get('nt.courses',[]);
 let cfg=Object.assign({hint:false,showPos:false,punch:'auto',runner:'',layer:''},LS.get('nt.cfg',{}));
 let R=LS.get('nt.run',null);
 let hist=LS.get('nt.hist',[]);
+let placingStart=false,selStart=false;
 let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl=null,ac=null,status='',checking=false,barSig='';
 let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
@@ -213,18 +214,19 @@ const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],c
 
 // course identity: same controls, order type and radius = same course (and same leaderboard)
 const cyrb=(s,seed)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)};
-function keyOf(c){const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|');return cyrb(s,1).toString(16).padStart(14,'0')+cyrb(s,2).toString(16).padStart(14,'0')}
-function courseLen(c){let d=0;for(let i=1;i<c.cps.length;i++)d+=dist(c.cps[i-1].lat,c.cps[i-1].lng,c.cps[i].lat,c.cps[i].lng);return d}
-function spread(c){if(c.cps.length<2)return 0;const la=c.cps.map(p=>p.lat),ln=c.cps.map(p=>p.lng),m=(Math.min(...la)+Math.max(...la))/2;return Math.max(dist(Math.min(...la),ln[0],Math.max(...la),ln[0]),dist(m,Math.min(...ln),m,Math.max(...ln)))}
+function keyOf(c){const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';')].join('|')+(c.start?'|S'+c.start.lat.toFixed(5)+','+c.start.lng.toFixed(5):'');return cyrb(s,1).toString(16).padStart(14,'0')+cyrb(s,2).toString(16).padStart(14,'0')}
+const allPts=c=>c.start?[c.start,...c.cps]:c.cps;
+function courseLen(c){const p=c.ordered?allPts(c):c.cps;let d=0;for(let i=1;i<p.length;i++)d+=dist(p[i-1].lat,p[i-1].lng,p[i].lat,p[i].lng);return d}
+function spread(c){const q=allPts(c);if(q.length<2)return 0;const la=q.map(p=>p.lat),ln=q.map(p=>p.lng),m=(Math.min(...la)+Math.max(...la))/2;return Math.max(dist(Math.min(...la),ln[0],Math.max(...la),ln[0]),dist(m,Math.min(...ln),m,Math.max(...ln)))}
 const lenLabel=c=>c.ordered?km(courseLen(c)):km(spread(c))+' across';
 function bestOf(c){const k=keyOf(c),r=hist.filter(h=>h.cid===c.id&&h.key===k&&h.found===h.total);return r.length?Math.min(...r.map(h=>h.end-h.start)):null}
 
 // share links: #c2=name|ordered|radius|lat,lng;...|note^note
-const enc=c=>'c2='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';'),c.cps.map(p=>encodeURIComponent(p.note||'')).join('^')].join('|'));
+const enc=c=>'c2='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';'),c.cps.map(p=>encodeURIComponent(p.note||'')).join('^'),c.start?c.start.lat.toFixed(5)+','+c.start.lng.toFixed(5):''].join('|'));
 function dec(s){
-  const [n,o,r,p,notes]=decodeURIComponent(s).split('|');const nt=(notes||'').split('^');
+  const [n,o,r,p,notes,st]=decodeURIComponent(s).split('|');let start=null;if(st){const [a,b]=st.split(',').map(Number);if(isFinite(a)&&isFinite(b))start={lat:a,lng:b}}const nt=(notes||'').split('^');
   const cps=(p||'').split(';').filter(Boolean).map((x,i)=>{const [lat,lng]=x.split(',').map(Number);let note='';try{note=decodeURIComponent(nt[i]||'').slice(0,60)}catch(e){}return{lat,lng,note}}).filter(q=>isFinite(q.lat)&&isFinite(q.lng));
-  return{id:uid(),name:(n||'Shared course').slice(0,60),ordered:o!=='0',radius:Math.min(200,Math.max(5,+r||25)),cps,created:Date.now()};
+  return{id:uid(),name:(n||'Shared course').slice(0,60),ordered:o!=='0',radius:Math.min(200,Math.max(5,+r||25)),cps,...(start?{start}:{}),created:Date.now()};
 }
 
 // NZTM2000 grid reference
@@ -239,7 +241,7 @@ function nztm(lat,lng){
 const gridRef=p=>{const [E,N]=nztm(p.lat,p.lng);return E+' '+N};
 
 // ================= map =================
-const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-41.29,174.775],14);
+const map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:.25,zoomDelta:.5}).setView([-41.29,174.775],14);
 map.attributionControl.setPrefix(false);
 const LAYERS=[
   {name:'NZ Topo50',desc:'Official NZ 1:50 000 topographic map',url:'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+TOPO_KEY,nat:16,attr:'© LINZ CC BY 4.0'},
@@ -259,11 +261,19 @@ function drawCourse(){
   const ed=view==='edit',mine=R&&R.cid===C.id&&(view==='run'||view==='result'),n=C.cps.length;
   const done=new Set(mine?R.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
-  if(C.ordered&&n>1){const rp=19;for(let i=1;i<n;i++){const a=map.latLngToLayerPoint([C.cps[i-1].lat,C.cps[i-1].lng]),b=map.latLngToLayerPoint([C.cps[i].lat,C.cps[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
+  const seq=C.ordered?allPts(C):C.cps,off0=C.ordered&&C.start?1:0;
+  if(C.ordered&&seq.length>1){const rp=19;for(let i=1;i<seq.length;i++){const a=map.latLngToLayerPoint([seq[i-1].lat,seq[i-1].lng]),b=map.latLngToLayerPoint([seq[i].lat,seq[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
+  if(C.start){
+    let ang=-90;if(n){const a=map.latLngToLayerPoint([C.start.lat,C.start.lng]),b=map.latLngToLayerPoint([C.cps[0].lat,C.cps[0].lng]);if(a.distanceTo(b)>1)ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}
+    const sc=ed&&selStart?'#ff6a00':'#a3238e';
+    const tm=L.marker([C.start.lat,C.start.lng],{icon:L.divIcon({className:'',html:`<svg width="44" height="44" viewBox="0 0 44 44" style="overflow:visible"><polygon points="39,22 13.5,7.3 13.5,36.7" transform="rotate(${ang.toFixed(1)} 22 22)" fill="rgba(255,255,255,.01)" stroke="${sc}" stroke-width="${ed&&selStart?5:3.2}" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]}),draggable:ed,keyboard:false,zIndexOffset:-10}).addTo(courseLayer);
+    tm.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=-1;selStart=true;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(C.start.lat,C.start.lng))});
+    if(ed){tm.on('dragstart',pushUndo);tm.on('dragend',()=>{const p=tm.getLatLng();C.start={lat:p.lat,lng:p.lng};selStart=true;sel=-1;saveC();drawCourse();editBar()})}
+  }
   C.cps.forEach((c,i)=>{
     const cls='ctl'+(done.has(i)?' done':'')+(ed&&i===sel?' sel':'')+(C.ordered&&n>1&&i===n-1?' fin':'');
     const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}"><i>${i+1}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),draggable:ed,keyboard:false}).addTo(courseLayer);
-    m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
+    m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
     if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
   });
   if(mine&&(view==='result'||R.showPos)&&R.track.length>1)L.polyline(R.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
@@ -275,16 +285,16 @@ function showMe(){
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
 }
 function fitCourse(){
-  if(C&&C.cps.length){const b=L.latLngBounds(C.cps.map(c=>[c.lat,c.lng]));if(C.cps.length===1)map.setView(b.getCenter(),16);else map.fitBounds(b,{padding:[46,46],maxZoom:16})}
+  if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16);else map.fitBounds(b,{padding:[46,46],maxZoom:16})}
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
 map.on('zoomend',()=>{if(view!=='home')drawCourse()});
 map.on('click',e=>{
-  if(view==='edit'){if(sel>=0){sel=-1;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});saveC();drawCourse();editBar()}
+  if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(sel>=0||selStart){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});saveC();drawCourse();editBar()}
   else if(view==='run'&&SIM)simTo(e.latlng);
 });
-function pushUndo(){undoStack.push(JSON.stringify(C.cps));if(undoStack.length>60)undoStack.shift()}
+function pushUndo(){undoStack.push(JSON.stringify({cps:C.cps,start:C.start||null}));if(undoStack.length>60)undoStack.shift()}
 
 // ================= small UI helpers =================
 const screen=$('#screen');
@@ -297,10 +307,11 @@ let askFn=null;
 function ask(title,body,okLabel,fn,danger){askFn=fn;sheet(`<h2>${esc(title)}</h2><p class="note" style="font-size:16px">${esc(body)}</p><button class="btn wide ${danger?'danger':'go'}" data-a="askOk">${esc(okLabel)}</button><button class="btn wide quiet" data-a="close">Cancel</button>`)}
 function glyph(c){
   if(!c.cps.length)return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"></svg>`;
-  const cl=Math.cos(c.cps[0].lat*Math.PI/180),xs=c.cps.map(p=>p.lng*cl),ys=c.cps.map(p=>-p.lat);
+  const q=c.ordered?allPts(c):c.cps,hs=c.ordered&&!!c.start;
+  const cl=Math.cos(q[0].lat*Math.PI/180),xs=q.map(p=>p.lng*cl),ys=q.map(p=>-p.lat);
   const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0||1e-6,h=Math.max(...ys)-y0||1e-6,s=44/Math.max(w,h),ox=(64-w*s)/2,oy=(64-h*s)/2;
-  const P=c.cps.map((p,i)=>[ox+(xs[i]-x0)*s,oy+(ys[i]-y0)*s]);
-  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">${c.ordered&&P.length>1?`<polyline points="${P.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#a3238e" stroke-width="1.6"/>`:''}${P.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.2" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8"/>`).join('')}</svg>`;
+  const P=q.map((p,i)=>[ox+(xs[i]-x0)*s,oy+(ys[i]-y0)*s]),Pc=hs?P.slice(1):P,S0=hs?P[0]:null;
+  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">${c.ordered&&P.length>1?`<polyline points="${P.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#a3238e" stroke-width="1.6"/>`:''}${S0?`<polygon points="${S0[0].toFixed(1)},${(S0[1]-5.5).toFixed(1)} ${(S0[0]+5).toFixed(1)},${(S0[1]+3.5).toFixed(1)} ${(S0[0]-5).toFixed(1)},${(S0[1]+3.5).toFixed(1)}" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8" stroke-linejoin="round"/>`:''}${Pc.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.2" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8"/>`).join('')}</svg>`;
 }
 
 // ================= views =================
@@ -348,7 +359,7 @@ function courseHTML(){
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>`<li><span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span>${h.found} of ${h.total}${h.mode==='check'?`<br>${h.misses} wrong`:''}</span></li>`).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
-  <ol class="clist">${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
+  <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
   <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.</p>
   </div>`;
 }
@@ -360,13 +371,17 @@ function editHTML(){
 }
 function editBar(){
   const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;
-  if(sel>=0&&sel<n){const p=C.cps[sel];
+  if(placingStart){
+    b.innerHTML=`<p class="tip">Tap the map where the start is. Runners begin here and head to control 1.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`;
+  }else if(selStart&&C.start){
+    b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn danger" data-a="removeStart">Remove start</button><button class="btn" data-a="desel">Done</button></div>`;
+  }else if(sel>=0&&sel<n){const p=C.cps[sel];
     b.innerHTML=`<div class="selhead"><b>Control ${sel+1}</b><span class="meta">${gridRef(p)}</span></div>
     <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">
     <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
   }else{
-    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}</p>
-    <div class="barrow"><button class="btn quiet" data-a="addHere">Add where I am</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
+    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' Add a start triangle with Place start.'}</p>
+    <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="addHere">Add here</button><button class="btn quiet" data-a="courseSettings">Settings</button></div>
     <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m punch radius.</div>`;
   }
   const u=$('#undoB');if(u)u.disabled=!undoStack.length;
@@ -400,6 +415,7 @@ function startSheet(){
   <label class="tog"><input type="checkbox" id="stHint" ${cfg.hint?'checked':''}><span>Show distance to the control</span></label>
   <label class="tog"><input type="checkbox" id="stPos" ${cfg.showPos?'checked':''}><span>Show my position on the map</span></label>
   <p class="note">Runs with help turned on are marked “assisted” on the leaderboard.</p></fieldset>
+  ${C.start?`<p class="note" style="font-size:15px;color:var(--ink)">Go to the start triangle before you tap Go. In Automatic, your clock starts when you leave it.</p>`:''}
   ${off?'':`<p class="warn">No offline map saved for this course. If you might lose signal, save one first. <button class="link" data-a="offline" style="padding:0">Save offline map</button></p>`}
   ${other?`<p class="warn">This discards your unfinished run on another course.</p>`:''}
   <button class="btn go wide" data-a="go">Go</button>`);
@@ -408,14 +424,14 @@ function startRun(){
   const pm=(document.querySelector('input[name=pm]:checked')||{}).value||'auto';
   cfg.punch=pm;cfg.hint=$('#stHint').checked;cfg.showPos=$('#stPos').checked;saveCfg();
   stopWatch();unlock();
-  R={cid:C.id,key:keyOf(C),start:Date.now(),punches:[],skips:[],track:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
-  saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':'Waiting for GPS…';
+  R={cid:C.id,key:keyOf(C),start:Date.now(),waiting:pm==='auto'&&!!C.start,punches:[],skips:[],track:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
+  saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'Your clock starts when you leave the start.':'Waiting for GPS…';
   if(pm==='auto'){startWatch();wake()}
   go('run',{fit:true});
 }
 function runHTML(){
   return `<div id="hud" class="hud">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
-  <div class="hudrow"><div class="timer" id="tm">${fmt(Date.now()-R.start)}</div><div class="prog" id="prog"></div></div>
+  <div class="hudrow"><div class="timer" id="tm">${R.waiting?'0:00':fmt(Date.now()-R.start)}</div><div class="prog" id="prog"></div></div>
   <div class="next" id="next"></div><div class="gps" id="gps"></div></div>
   <button class="ibtn layerfab" data-a="layers">Map</button><div id="bar" class="bar"></div>`;
 }
@@ -423,7 +439,7 @@ function runUpdate(force){
   if(view!=='run'||!R)return;
   const n=C.cps.length,tot=n-(R.skips||[]).length,found=R.punches.length,ni=C.ordered?nextIdx():-1,rem=remaining();
   $('#prog').innerHTML=`<b>${found}/${tot}</b><span>found</span>`;
-  $('#next').innerHTML=C.ordered?(ni>=0?`Next: control <span class="cn">${ni+1}</span>${C.cps[ni].note?', '+esc(C.cps[ni].note):''}`:'All done'):`${rem.length} control${rem.length===1?'':'s'} left, any order`;
+  $('#next').innerHTML=R.waiting?'Leave the start to begin':C.ordered?(ni>=0?`Next: control <span class="cn">${ni+1}</span>${C.cps[ni].note?', '+esc(C.cps[ni].note):''}`:'All done'):`${rem.length} control${rem.length===1?'':'s'} left, any order`;
   let hint='';
   if(R.hint&&last&&(!isCheck()||R.lastMiss)){const ds=(C.ordered?[ni]:rem).filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=`, about ${km(Math.min(...ds))} to ${C.ordered?'control '+(ni+1):'the nearest'}`}
   let dot='';
@@ -436,7 +452,7 @@ function runUpdate(force){
     sizeMap();
   }
 }
-setInterval(()=>{if(view==='run'&&R&&!R.done){const t=$('#tm');if(t)t.textContent=fmt(Date.now()-R.start);if(peekUntil&&Date.now()>peekUntil){peekUntil=0;showMe()}}},1000);
+setInterval(()=>{if(view==='run'&&R&&!R.done){const t=$('#tm');if(t)t.textContent=R.waiting?'0:00':fmt(Date.now()-R.start);if(peekUntil&&Date.now()>peekUntil){peekUntil=0;showMe()}}},1000);
 function runMenu(){
   const ni=C.ordered?nextIdx():-1;
   sheet(`<h2>Run options</h2>
@@ -462,6 +478,12 @@ function onPos(p){
   const {latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
   last={lat,lng,acc:accuracy,t};
   if(!R||R.done||isCheck()){showMe();return}
+  if(R.waiting){
+    const ds=dist(lat,lng,C.start.lat,C.start.lng),zone=Math.max(C.radius,20),good=accuracy<=Math.max(40,C.radius*2);
+    if(good&&ds<=zone)R.atStart=true;
+    if(R.atStart&&good&&ds>zone){R.waiting=false;R.start=t;R.track=[];beep([[784,.12],[1046,.2]]);toast('Clock started')}
+    else{status=R.atStart?`At the start. Your clock starts when you leave.`:`You’re ${km(ds)} from the start triangle. Go there first.`;R.track=[[+lat.toFixed(6),+lng.toFixed(6),t]];saveRun();runUpdate();showMe();return}
+  }
   const lt=R.track[R.track.length-1];
   if(!lt||dist(lt[0],lt[1],lat,lng)>4)R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
   if(accuracy>Math.max(40,C.radius*2))status=`Weak GPS (±${Math.round(accuracy)} m). Controls won’t count until it improves.`;
@@ -474,6 +496,7 @@ function onPos(p){
 }
 function punch(i,t){
   if(R.punches.some(p=>p.i===i))return;
+  if(R.waiting){R.waiting=false;R.start=t}
   R.punches.push({i,t});R.lastMiss=false;
   const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length;
   try{navigator.vibrate?.([200,100,200])}catch(e){}
@@ -542,7 +565,7 @@ function resultText(){let s=`${C.name}: ${fmt(R.end-R.start)}, ${R.punches.lengt
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
 function gpx(){
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
   saveBlob(new Blob([g],{type:'application/gpx+xml'}),fileName(C.name)+'.gpx');
 }
 
@@ -593,7 +616,7 @@ const OFF='caches' in window&&'serviceWorker' in navigator&&window.isSecureConte
 if(OFF){navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage?.persist?.()}catch(e){}}
 const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
-function dlBounds(){const b=L.latLngBounds(C.cps.map(c=>[c.lat,c.lng])),m=1500,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng])}
+function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=1500,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng])}
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 let dl=null;const MAXT=6000;
 function offSheet(){
@@ -629,7 +652,7 @@ async function dlGo(){
 const PAPER={A4:[210,297],A3:[297,420]},SCALES=[5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
 const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
 function printPlan(o){
-  const la=C.cps.map(p=>p.lat),ln=C.cps.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
+  const q=allPts(C),la=q.map(p=>p.lat),ln=q.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
   const clat=(S_+N_)/2,clng=(W_+E_)/2,wM=dist(clat,W_,clat,E_),hM=dist(S_,clng,N_,clng);
   const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
   const MG=8,FOOT=44,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
@@ -648,9 +671,10 @@ async function renderPrint(o,prog){
     try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}done++;prog(done,jobs.length)}};
   await Promise.all(Array.from({length:6},work));
   const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
-  const pur='#a3238e',r=px(3),xy=C.cps.map(c=>P2(c.lat,c.lng));
+  const pur='#a3238e',r=px(3),xy=C.cps.map(c=>P2(c.lat,c.lng)),sxy=C.start?P2(C.start.lat,C.start.lng):null,seqP=C.ordered&&sxy?[sxy,...xy]:xy;
   g.strokeStyle=pur;g.lineWidth=px(.4);g.lineCap='round';
-  if(C.ordered)for(let j=1;j<xy.length;j++){const a=xy[j-1],b=xy[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;g.beginPath();g.moveTo(a[0]+ux*r*1.1,a[1]+uy*r*1.1);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
+  if(C.ordered)for(let j=1;j<seqP.length;j++){const a=seqP[j-1],b=seqP[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;const ra=(sxy&&j===1?r*1.25:r*1.1);g.beginPath();g.moveTo(a[0]+ux*ra,a[1]+uy*ra);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
+  if(sxy){const t=xy.length?Math.atan2(xy[0][1]-sxy[1],xy[0][0]-sxy[0]):-Math.PI/2,R3=px(3.5);g.beginPath();for(let q=0;q<3;q++){const a=t+q*2*Math.PI/3;g[q?'lineTo':'moveTo'](sxy[0]+R3*Math.cos(a),sxy[1]+R3*Math.sin(a))}g.closePath();g.stroke()}
   xy.forEach(([x,y],j)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke();if(C.ordered&&j===xy.length-1&&xy.length>1){g.beginPath();g.arc(x,y,r*.7,0,7);g.stroke()}});
   g.font=`800 ${px(4.2)}px Archivo, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
   xy.forEach(([x,y],j)=>{const t=String(j+1);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
@@ -667,6 +691,7 @@ async function renderPrint(o,prog){
   const hasNotes=C.cps.some(p=>p.note),lx=x0+Math.max(px(92),bl+px(20)),colw=px(hasNotes?100:46),rows=8,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
   g.font=`700 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls (NZTM E, N)',lx,fy);
   g.font=`400 ${px(2.8)}px Archivo, Helvetica, Arial, sans-serif`;
+  if(C.start){const [E,N]=nztm(C.start.lat,C.start.lng);g.fillText(`Start  ${E}  ${N}`,lx+px(46),fy)}
   C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);let t=`${j+1}.  ${E}  ${N}`+(c.note?'   '+c.note:'');while(g.measureText(t).width>colw-px(3)&&t.length>10)t=t.slice(0,-2);g.fillText(t,lx+Math.floor(j/rows)*colw,fy+px(4.6+(j%rows)*3.9))});
   if(C.cps.length>rows*cols)g.fillText(`and ${C.cps.length-rows*cols} more`,lx,fy+px(4.6+rows*3.9));
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
@@ -731,10 +756,13 @@ const A={
   resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
   toCourse(){go('course',{fit:true})},
   layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
-  edit(){undoStack=[];go('edit')},
-  editDone(){if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home');return}saveC();go('course',{fit:true})},
-  undo(){if(!undoStack.length)return;C.cps=JSON.parse(undoStack.pop());sel=-1;saveC();drawCourse();editBar()},
-  desel(){sel=-1;drawCourse();editBar()},
+  edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
+  editDone(){placingStart=false;selStart=false;if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home');return}saveC();go('course',{fit:true})},
+  undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
+  desel(){sel=-1;selStart=false;drawCourse();editBar()},
+  placeStart(){sel=-1;selStart=false;placingStart=true;drawCourse();editBar()},
+  cancelStart(){placingStart=false;editBar()},
+  removeStart(){pushUndo();delete C.start;selStart=false;saveC();drawCourse();editBar()},
   delCtl(){pushUndo();C.cps.splice(sel,1);sel=-1;saveC();drawCourse();editBar()},
   earlier(){pushUndo();const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
