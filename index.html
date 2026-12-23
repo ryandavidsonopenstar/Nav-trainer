@@ -110,6 +110,9 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .runs li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
 .runs b{font-size:18px}
 .runs span{color:var(--ink2);font-size:14px}
+.runs .rr{text-align:right}
+.runs li:has(.runb){padding:0}
+.runb{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer}
 .credit{margin-top:28px;font-size:12px;color:var(--ink2)}
 </style>
 
@@ -172,6 +175,8 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #flash span{font-size:21px;color:var(--ink2)}
 #flash.bad{background:var(--bad);color:#fff}
 #flash.bad span{color:#fff}
+#flash.unsure{background:#ffd23f}
+#flash.unsure span{color:#000}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:#000;color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 </style>
@@ -188,7 +193,7 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 // ================= basics =================
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const dist=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*6371000*Math.asin(Math.sqrt(x))};
 const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
@@ -209,7 +214,10 @@ let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
 const saveLib=()=>LS.set('nt.courses',lib);
 function saveC(){C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
-const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R),saveHist=()=>LS.set('nt.hist',hist.slice(0,300));
+const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
+// Past runs keep their full route for the latest 15; older routes go first if storage fills up.
+function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}}
+let V=null; // the finished run being viewed
 const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],created:Date.now()});
 
 // course identity: same controls, order type and radius = same course (and same leaderboard)
@@ -248,7 +256,7 @@ const LAYERS=[
   {name:'OpenTopoMap',desc:'Worldwide topo from OpenStreetMap data',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
   {name:'Satellite',desc:'Aerial imagery from Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'}];
 let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
-if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));curLayer.tl.addTo(map)}
+if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&view!=='home'){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
 else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
 function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg()}
 const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map);
@@ -258,8 +266,8 @@ const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,int
 function drawCourse(){
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(!C||view==='home'){showMe();return}
-  const ed=view==='edit',mine=R&&R.cid===C.id&&(view==='run'||view==='result'),n=C.cps.length;
-  const done=new Set(mine?R.punches.map(p=>p.i):[]);
+  const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
+  const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
   const seq=C.ordered?allPts(C):C.cps,off0=C.ordered&&C.start?1:0;
   if(C.ordered&&seq.length>1){const rp=19;for(let i=1;i<seq.length;i++){const a=map.latLngToLayerPoint([seq[i-1].lat,seq[i-1].lng]),b=map.latLngToLayerPoint([seq[i].lat,seq[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
@@ -276,7 +284,7 @@ function drawCourse(){
     m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
     if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
   });
-  if(mine&&(view==='result'||R.showPos)&&R.track.length>1)L.polyline(R.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
+  if(RR&&(view==='result'||RR.showPos)&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
   showMe();
 }
 function showMe(){
@@ -302,7 +310,7 @@ const sheet=h=>{$('#sheet').innerHTML=`<div class="card" role="dialog" aria-moda
 const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 function toast(t){const el=$('#toast');el.textContent=t;el.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>el.className='',2600)}
-function flash(big,sub,bad){const f=$('#flash');f.innerHTML=`${bad?'':FLAG(200)}<b>${esc(big)}</b>${sub.map(s=>`<span>${esc(s)}</span>`).join('')}`;f.className=bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',bad?2200:2600)}
+function flash(big,sub,bad){const f=$('#flash');f.innerHTML=`${bad?'':FLAG(200)}<b>${esc(big)}</b>${sub.map(s=>`<span>${esc(s)}</span>`).join('')}`;f.className=bad==='unsure'?'show unsure':bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',bad?2200:2600)}
 let askFn=null;
 function ask(title,body,okLabel,fn,danger){askFn=fn;sheet(`<h2>${esc(title)}</h2><p class="note" style="font-size:16px">${esc(body)}</p><button class="btn wide ${danger?'danger':'go'}" data-a="askOk">${esc(okLabel)}</button><button class="btn wide quiet" data-a="close">Cancel</button>`)}
 function glyph(c){
@@ -347,7 +355,7 @@ function homeHTML(){
 function areasFor(c){const k=keyOf(c);return LS.get('nt.areas',[]).filter(a=>a.key===k)}
 function courseHTML(){
   const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C);
-  const runs=hist.filter(h=>h.cid===C.id).slice(0,5);
+  const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
   return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <h1 class="ctitle">${esc(C.name)}</h1>
@@ -357,7 +365,7 @@ function courseHTML(){
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
   <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
-  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>`<li><span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span>${h.found} of ${h.total}${h.mode==='check'?`<br>${h.misses} wrong`:''}</span></li>`).join('')}</ul>`:''}
+  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
   <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
   <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.</p>
@@ -421,6 +429,7 @@ function startSheet(){
   <button class="btn go wide" data-a="go">Go</button>`);
 }
 function startRun(){
+  C=lib.find(c=>c.id===C.id)||C;
   const pm=(document.querySelector('input[name=pm]:checked')||{}).value||'auto';
   cfg.punch=pm;cfg.hint=$('#stHint').checked;cfg.showPos=$('#stPos').checked;saveCfg();
   stopWatch();unlock();
@@ -462,6 +471,15 @@ function runMenu(){
   <button class="btn wide quiet" data-a="close">Keep going</button>`);
 }
 
+// Is this fix at a control? A yes needs GPS about as tight as the punch radius. A no needs the
+// control to be out of reach even allowing for the GPS error. Anything between is unsure.
+function judge(lat,lng,acc){
+  let near=Infinity,i=-1;
+  for(const k of C.ordered?[nextIdx()]:remaining()){if(k<0)continue;const d=dist(lat,lng,C.cps[k].lat,C.cps[k].lng);if(d<near){near=d;i=k}}
+  const inside=near<=C.radius,tight=acc<=Math.max(C.radius,20);
+  return{i,near,inside,verdict:inside&&tight?'yes':near>C.radius+(tight?0:acc)?'no':'unsure'};
+}
+
 // GPS (automatic mode)
 function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();beep([[880,.04]],.001)}catch(e){}}
 function beep(seq,vol=.3){if(!ac)return;let t=ac.currentTime+.02;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);t+=d+.05}}
@@ -489,8 +507,8 @@ function onPos(p){
   if(accuracy>Math.max(40,C.radius*2))status=`Weak GPS (±${Math.round(accuracy)} m). Controls won’t count until it improves.`;
   else{
     status=`GPS ±${Math.round(accuracy)} m`;
-    const cand=C.ordered?[nextIdx()]:remaining();
-    for(const i of cand){if(i<0)continue;if(dist(lat,lng,C.cps[i].lat,C.cps[i].lng)<=C.radius){punch(i,t);break}}
+    const j=judge(lat,lng,accuracy);
+    if(j.inside){R.near=R.near&&R.near.i===j.i?{i:j.i,c:R.near.c+1}:{i:j.i,c:1};if(j.verdict==='yes'||R.near.c>=3){R.near=null;punch(j.i,t)}}else R.near=null;
   }
   saveRun();runUpdate();showMe();if(R.showPos)drawCourse();
 }
@@ -517,55 +535,54 @@ async function checkHere(){
   if(checking||!running())return;checking=true;status='Getting a GPS fix…';runUpdate();
   try{
     const p=await getFix(),{latitude:lat,longitude:lng,accuracy}=p.coords,t=Date.now();
+    if(!running()){checking=false;return}
     last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
-    if(accuracy>Math.max(40,C.radius*2)){status=`GPS too weak (±${Math.round(accuracy)} m). This check didn’t count.`;beep([[330,.25]]);flash('GPS too weak',['±'+Math.round(accuracy)+' m','Move into the open and check again'],true)}
-    else{
-      const cand=C.ordered?[nextIdx()]:remaining();let hit=-1,near=Infinity;
-      for(const i of cand){if(i<0)continue;const d=dist(lat,lng,C.cps[i].lat,C.cps[i].lng);if(d<=C.radius){hit=i;break}near=Math.min(near,d)}
-      if(hit>=0){status=`Control ${hit+1} found.`;punch(hit,t)}
-      else{R.misses=(R.misses||0)+1;R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(near)?'About '+km(near)+' away':'Keep looking'],true)}
-    }
+    const j=judge(lat,lng,accuracy);
+    if(j.verdict==='yes'){status=`Control ${j.i+1} found.`;punch(j.i,t)}
+    else if(j.verdict==='no'){R.misses=(R.misses||0)+1;R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(j.near)?'About '+km(j.near)+' away':'Keep looking'],true)}
+    else{status=`GPS only good to ±${Math.round(accuracy)} m, so that check didn’t count.`;beep([[523,.12],[523,.12]]);flash(accuracy>Math.max(40,C.radius*2)?'GPS too weak':'Too close to call',[`GPS ±${Math.round(accuracy)} m`,'Not counted. Try again in the open'],'unsure')}
     saveRun();
-  }catch(e){status=e.message;flash('No GPS fix',[e.message],true)}
+  }catch(e){status=e.message;flash('No GPS fix',[e.message],'unsure')}
   checking=false;runUpdate();
 }
 function finishRun(){
   if(!R||R.done)return;
-  R.done=true;R.end=R.end||Date.now();stopWatch();try{wl?.release()}catch(e){}wl=null;
-  const h={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end,found:R.punches.length,total:C.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false};
-  hist.unshift(h);R.hid=h.id;saveHist();saveRun();go('result',{fit:true});
+  stopWatch();try{wl?.release()}catch(e){}wl=null;
+  const c=JSON.parse(JSON.stringify({id:C.id,name:C.name,ordered:C.ordered,radius:C.radius,cps:C.cps,...(C.start?{start:C.start}:{})}));
+  V={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end||Date.now(),found:R.punches.length,total:c.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false,punches:R.punches,skips:R.skips||[],track:R.track,course:c};
+  V.dist=trackLen();hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
 }
 
 // ---------- Results ----------
-function trackLen(){let d=0;for(let i=1;i<R.track.length;i++)d+=dist(R.track[i-1][0],R.track[i-1][1],R.track[i][0],R.track[i][1]);return d}
+function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
 function splitsHTML(){
-  const rows=[];let prev=R.start;
-  [...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push(`<tr><td class="l">Control ${p.i+1}${C.cps[p.i].note?`<small>${esc(C.cps[p.i].note)}</small>`:''}</td><td>${fmt(p.t-prev)}</td><td>${fmt(p.t-R.start)}</td></tr>`);prev=p.t});
-  C.cps.forEach((c,i)=>{if(!R.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="l">Control ${i+1}</td><td colspan="2">${(R.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
+  const rows=[];let prev=V.start;
+  [...V.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push(`<tr><td class="l">Control ${p.i+1}${C.cps[p.i].note?`<small>${esc(C.cps[p.i].note)}</small>`:''}</td><td>${fmt(p.t-prev)}</td><td>${fmt(p.t-V.start)}</td></tr>`);prev=p.t});
+  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="l">Control ${i+1}</td><td colspan="2">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
   return `<table class="tbl"><thead><tr><th class="l">Control</th><th>Leg</th><th>Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
-const postHTML=()=>R.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(cfg.runner)}</b>.</p>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
+const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
 function resultHTML(){
-  const all=R.punches.length===C.cps.length;
+  const all=V.punches.length===C.cps.length;
   return `<div class="topfloat"><button class="ibtn" data-a="toCourse">Course</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <p class="rlabel ${all?'':'part'}">${all?'Course complete':'Run ended'}</p>
-  <div class="bigtime">${fmt(R.end-R.start)}</div>
-  <dl class="stats"><div><dt>Found</dt><dd>${R.punches.length}/${C.cps.length}</dd></div>${R.mode==='check'?`<div><dt>Wrong checks</dt><dd>${R.misses||0}</dd></div>`:`<div><dt>Distance</dt><dd>${km(trackLen())}</dd></div>`}<div><dt>Peeks</dt><dd>${R.peeks}</dd></div><div><dt>Method</dt><dd>${R.mode==='check'?'Check':'Auto'}</dd></div></dl>
-  ${R.assisted?'<p class="note">Help was on for this run, so it’s marked assisted.</p>':''}
+  <div class="bigtime">${fmt(V.end-V.start)}</div>
+  <dl class="stats"><div><dt>Found</dt><dd>${V.punches.length}/${C.cps.length}</dd></div>${V.mode==='check'?`<div><dt>Wrong checks</dt><dd>${V.misses||0}</dd></div>`:`<div><dt>Distance</dt><dd>${km(V.dist??trackLen())}</dd></div>`}<div><dt>Peeks</dt><dd>${V.peeks}</dd></div><div><dt>Method</dt><dd>${V.mode==='check'?'Check':'Auto'}</dd></div></dl>
+  ${V.assisted?'<p class="note">Help was on for this run, so it’s marked assisted.</p>':''}
   <div id="post" style="margin-top:14px">${postHTML()}</div>
   <h2 class="sec">Splits</h2>${splitsHTML()}
-  <p class="note" style="margin-top:8px">${R.mode==='check'?'The blue line joins the places you checked.':'Your route is the blue line on the map.'}</p>
+  <p class="note" style="margin-top:8px">${!V.track.length?'The route for this run is no longer stored.':V.mode==='check'?'The blue line joins the places you checked.':'Your route is the blue line on the map.'}</p>
   <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
   <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
   <button class="btn wide" style="margin-top:10px" data-a="toCourse">Done</button>
   </div>`;
 }
-function resultText(){let s=`${C.name}: ${fmt(R.end-R.start)}, ${R.punches.length} of ${C.cps.length} controls${R.mode==='check'?', '+(R.misses||0)+' wrong checks':''}, ${R.peeks} peeks\n`,prev=R.start;[...R.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`${p.i+1}  ${fmt(p.t-R.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s}
+function resultText(){let s=`${C.name}: ${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}, ${V.peeks} peeks\n`,prev=V.start;[...V.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`${p.i+1}  ${fmt(p.t-V.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
 function gpx(){
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+R.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+V.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
   saveBlob(new Blob([g],{type:'application/gpx+xml'}),fileName(C.name)+'.gpx');
 }
 
@@ -588,18 +605,31 @@ async function loadBoard(sel_,limit){
   catch(e){if(el())el().textContent=netMsg(e)}
 }
 function boardSheet(){sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div><button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
+// 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
+async function sendRun(h){
+  const body={run_id:h.id+'-'+h.start.toString(36),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted};
+  const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);
+  try{const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body),signal:ab.signal});return r.ok||r.status===409?'ok':r.status>=500||r.status===429||r.status===408?'retry':'error '+r.status}
+  catch(e){return 'retry'}finally{clearTimeout(tm)}
+}
 async function postResult(b){
   const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
   if(!name){inp.focus();toast('Enter a name to post your result');return}
-  cfg.runner=name;saveCfg();b.disabled=true;b.textContent='Posting…';
-  try{
-    const body={course_key:R.key||keyOf(C),course_name:C.name.slice(0,80),runner:name,time_ms:Math.max(1,R.end-R.start),found:R.punches.length,total:C.cps.length,mode:R.mode||'auto',misses:Math.min(999,R.misses||0),peeks:Math.min(999,R.peeks||0),assisted:!!R.assisted};
-    const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body)});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    R.posted=true;saveRun();const h=hist.find(x=>x.id===R.hid);if(h){h.posted=true;saveHist()}
-    $('#post').innerHTML=postHTML();toast('Result posted');loadBoard('#lbres',20);
-  }catch(e){b.disabled=false;b.textContent='Post failed. Tap to try again'}
+  cfg.runner=name;saveCfg();V.runner=name;V.queued=true;saveHist();b.disabled=true;b.textContent='Posting…';
+  await flushQueue(V);
 }
+let flushing=false;
+async function flushQueue(first){
+  if(flushing)return;flushing=true;let n=0,err='';
+  const q=hist.filter(h=>h.queued&&!h.posted);if(first)q.sort((a,b)=>(b===first)-(a===first));
+  for(const h of q){const r=await sendRun(h);if(r==='retry')break;h.queued=false;if(r==='ok'){h.posted=true;n++}else err=r;saveHist()}
+  flushing=false;
+  if(n)toast(n===1?'Result posted':n+' results posted');else if(err)toast(`The leaderboard refused that result (${err})`);
+  if(view==='result'&&(first||q.includes(V))){const p=$('#post');if(p)p.innerHTML=postHTML();if(n)loadBoard('#lbres',20)}
+  else if(view==='course'&&n)render();
+}
+addEventListener('online',()=>flushQueue());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushQueue()});
 
 // ================= share =================
 function shareSheet(){
@@ -618,6 +648,10 @@ const lon2x=(lon,z)=>Math.floor((lon+180)/360*2**z);
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
 function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=1500,dLat=m/111320,dLng=m/(111320*Math.cos(b.getCenter().lat*Math.PI/180));return L.latLngBounds([b.getSouth()-dLat,b.getWest()-dLng],[b.getNorth()+dLat,b.getEast()+dLng])}
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
+// Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
+const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v4'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 function offSheet(){
   if(!OFF){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
@@ -626,7 +660,7 @@ function offSheet(){
   sheet(`<h2>Offline map</h2>
   <p class="note" style="font-size:16px">Saves the ${esc(curLayer.name)} map for this course plus 1.5 km around it, so it works with no signal. GPS works without signal too.</p>
   ${saved.length?`<p class="warn" style="border-color:var(--ok);background:#e3f2e7">Saved: ${saved.map(a=>esc(a.layer)+' (zoom '+a.z+', '+new Date(a.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').join('; ')}</p>`:''}
-  <label class="lbl">Detail<select id="dz" class="field"><option value="15">Good (zoom 15)</option><option value="16" selected>Best for navigation (zoom 16)</option><option value="17">Maximum (zoom 17)</option></select></label>
+  <label class="lbl">Detail<select id="dz" class="field"><option value="15">Good (zoom 15)</option><option value="16" selected>${curLayer.nat>16?'Best for navigation':'Full detail'} (zoom 16)</option>${curLayer.nat>16?'<option value="17">Maximum (zoom 17)</option>':''}</select></label>
   <p class="note" id="dlinfo"></p><div class="prog-bar"><i id="dlbar"></i></div>
   <button class="btn go wide" data-a="dlgo" id="dlgo">Save offline map</button>
   <div class="barrow"><button class="btn quiet" data-a="dlstop">Stop</button><button class="btn quiet" data-a="close">Close</button></div>
@@ -640,7 +674,7 @@ async function dlGo(){
   dl={n:0,fail:0,stop:false};$('#dlgo').disabled=true;$('#dlgo').textContent='Saving…';
   const cache=await caches.open('nt-tiles');let i=0;
   const upd=()=>{const b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=(100*(dl.n+dl.fail)/urls.length)+'%';if(t)t.textContent=`Saving ${nice(dl.n+dl.fail)} of ${nice(urls.length)} tiles${dl.fail?', '+dl.fail+' failed':''}`};
-  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(u,{ignoreVary:true}))dl.n++;else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(u,r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
+  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(tileKey(u),{ignoreVary:true}))dl.n++;else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(tileKey(u),r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
   await Promise.all(Array.from({length:6},work));
   const res=dl;dl=null;
   if(res.n&&!res.stop){const a=LS.get('nt.areas',[]).filter(x=>!(x.key===keyOf(C)&&x.layer===curLayer.name));a.unshift({key:keyOf(C),name:C.name,layer:curLayer.name,z,n:res.n,t:Date.now()});LS.set('nt.areas',a.slice(0,50))}
@@ -754,7 +788,7 @@ const A={
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
   resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
-  toCourse(){go('course',{fit:true})},
+  toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
   edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
   editDone(){placingStart=false;selStart=false;if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home');return}saveC();go('course',{fit:true})},
@@ -776,11 +810,13 @@ const A={
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
   check:checkHere,
-  async peek(){R.peeks++;saveRun();barSig='';if(isCheck()||!last){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else toast('No GPS fix yet');runUpdate()},
+  async peek(){R.peeks++;saveRun();barSig='';if(isCheck()||!last){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}if(!running())return}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else toast('No GPS fix yet');runUpdate()},
   skip(){const i=nextIdx();if(i<0)return;closeSheet();R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finishRun();else{drawCourse();barSig='';runUpdate()}},
   finishAsk(){ask('Finish now?','Controls you haven’t found yet will count as missed.','Finish run',finishRun)},
   abandonAsk(){ask('Discard this run?','Your time and progress for this run will be deleted.','Discard run',()=>{stopWatch();try{wl?.release()}catch(e){}R=null;saveRun();go('course',{fit:true})},true)},
   post:postResult,
+  async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
+  openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;V=h;C=h.course;go('result',{fit:true})},
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
@@ -808,6 +844,8 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}});
 
 // ================= boot =================
+// bring the last run from the previous version into the run history
+if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
 if(SIM)simInit();
 const hm=location.hash.match(/^#(c2?)=(.+)$/);
 if(hm){
@@ -815,9 +853,10 @@ if(hm){
   history.replaceState(null,'',location.pathname);
   if(nc&&nc.cps.length){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
   else go('home');
-}else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){go('run',{fit:true})}
+}else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){if(R.end)finishRun();else go('run',{fit:true})}
 else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home')}
 if(!SIM&&navigator.geolocation&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:10000})}).catch(()=>{});
+setTimeout(()=>flushQueue(),1500);
 }
 </script>
 </body>
