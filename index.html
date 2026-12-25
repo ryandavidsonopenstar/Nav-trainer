@@ -181,6 +181,53 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #toast.show{opacity:1}
 </style>
 
+
+<style>
+/* PC and other wide windows: panel on the left, map fills the rest */
+.leaflet-control-zoom,.leaflet-control-scale{display:none}
+.dock .two{display:flex;gap:8px;max-width:600px;margin:0 auto}
+.dock .two .btn{flex:1;margin:0;padding:0 8px}
+.qr{display:block;width:min(100%,340px);height:auto;margin:0 auto}
+.pin{display:block;width:30px;height:30px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+@media (min-width:900px){
+:root{--panel:400px}
+#map,body[data-view=course] #map,body[data-view=result] #map{left:var(--panel);top:0;bottom:0;height:auto}
+body[data-view=home] #map{visibility:visible}
+.leaflet-control-zoom,.leaflet-control-scale{display:block}
+.page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
+.page{padding-top:24px}
+.sheetpage{top:64px;border-top:0;padding-top:12px}
+.hud.edit,.bar{border-right:0}
+.layerfab{top:12px}
+.topfloat .ibtn:first-child{box-shadow:none;border:2px solid var(--rule);border-radius:6px;margin-left:8px}
+.btn:not(:disabled):hover,.ibtn:hover{filter:brightness(.95)}
+.crow:hover,.runb:hover{background:var(--wash)}
+#sheet{align-items:center}
+.card{max-width:480px;border-radius:14px;padding:24px}
+.elist{position:absolute;left:0;width:var(--panel);overflow-y:auto}
+.elist ol{list-style:none;margin:0;padding:0}
+.elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 10px 6px 8px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
+.elist li.sel{background:#fff3e8}
+.elist li.drag{opacity:.4}
+.elist li.before{border-top-color:var(--course)}
+.elist li.after{border-bottom:2px solid var(--course)}
+.grip{height:36px;border:0;background:none;padding:0;cursor:grab;color:var(--ink2);touch-action:none}
+.numb{height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--course);font-weight:800;font-size:19px}
+.lnote{width:100%;height:38px;border:2px solid transparent;border-radius:6px;padding:0 8px;background:transparent}
+.lnote:hover{border-color:var(--rule)}.lnote:focus{border-color:var(--ink);background:#fff;outline:none}
+.leg{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.xb{height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--ink2);font-size:20px;border-radius:6px}
+.xb:hover{color:var(--bad);background:var(--wash)}
+.bar .btn{padding:0 8px}
+.stats dd{font-size:18px}
+.namein{font-size:17px}
+.qr{width:300px}
+#toast{top:auto;bottom:28px;left:calc(50% + var(--panel)/2)}
+body[data-view=edit] .leaflet-grab{cursor:crosshair}
+body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
+}
+</style>
+
 <div id="map"></div>
 <div id="screen"></div>
 <div id="sheet" hidden></div>
@@ -202,6 +249,8 @@ const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const FLAG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M22.5 1.5v21h-21z" fill="#ff6a00"/></svg>`;
+
+const wideQ=matchMedia('(min-width:900px)'),wide=()=>wideQ.matches;
 
 // ================= state =================
 let lib=LS.get('nt.courses',[]);
@@ -251,6 +300,7 @@ const gridRef=p=>{const [E,N]=nztm(p.lat,p.lng);return E+' '+N};
 // ================= map =================
 const map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:.25,zoomDelta:.5}).setView([-41.29,174.775],14);
 map.attributionControl.setPrefix(false);
+L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
 const LAYERS=[
   {name:'NZ Topo50',desc:'Official NZ 1:50 000 topographic map',url:'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api='+TOPO_KEY,nat:16,attr:'© LINZ CC BY 4.0'},
   {name:'OpenTopoMap',desc:'Worldwide topo from OpenStreetMap data',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
@@ -263,9 +313,15 @@ const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map)
 const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
 const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,interactive:false});
 
+// every course as a flag on the PC map
+function drawPins(){
+  lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
+    if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
+    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${FLAG(30)}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{C=c;go('course',{fit:true})}).addTo(courseLayer)});
+}
 function drawCourse(){
   courseLayer.clearLayers();trackLayer.clearLayers();
-  if(!C||view==='home'){showMe();return}
+  if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
@@ -293,13 +349,14 @@ function showMe(){
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
 }
 function fitCourse(){
+  if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15});drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16);else map.fitBounds(b,{padding:[46,46],maxZoom:16})}
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
 map.on('zoomend',()=>{if(view!=='home')drawCourse()});
 map.on('click',e=>{
-  if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(sel>=0||selStart){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});saveC();drawCourse();editBar()}
+  if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
   else if(view==='run'&&SIM)simTo(e.latlng);
 });
 function pushUndo(){undoStack.push(JSON.stringify({cps:C.cps,start:C.start||null}));if(undoStack.length>60)undoStack.shift()}
@@ -334,10 +391,18 @@ function render(){
 }
 function sizeMap(){
   const mp=$('#map');
+  if(wide()){
+    mp.style.top='';mp.style.bottom='';const f=$('.layerfab');if(f)f.style.top='';
+    const h=$('#hud'),b=$('#bar'),e=$('#elist');
+    if(view==='run'&&h&&b){b.style.top=h.offsetHeight+'px';b.style.bottom='auto'}
+    if(e){e.style.top=h.offsetHeight+'px';e.style.bottom=b.offsetHeight+'px'}
+    map.invalidateSize({pan:false});return;
+  }
   if(view==='edit'||view==='run'){const h=$('#hud'),b=$('#bar'),t=h?h.offsetHeight:0,bt=b?b.offsetHeight:0;if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=(t+12)+'px'}
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
-addEventListener('resize',()=>{if(view!=='home'){sizeMap();drawCourse()}});
+wideQ.addEventListener('change',()=>{render();fitCourse()});
+addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}});
 
 // ---------- Courses ----------
 function homeHTML(){
@@ -346,9 +411,9 @@ function homeHTML(){
   <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
-  :`<div class="empty"><p>Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
+  :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then send it to your phone to run it.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
   </div>
-  <div class="dock"><button class="btn go wide" data-a="newCourse">New course</button></div>`;
+  <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
 }
 
 // ---------- Course ----------
@@ -361,9 +426,12 @@ function courseHTML(){
   <h1 class="ctitle">${esc(C.name)}</h1>
   ${off.length?`<span class="badge ok">Offline map saved</span>`:''}
   <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
+  ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
+  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${n?'':'disabled'}>Send to phone</button><button class="btn" data-a="print" ${n?'':'disabled'}>Print</button></div>
+  ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${n?'':'disabled'}>Run on this device</button></div>`}`:`
   ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:`<button class="btn go wide" data-a="startSheet" ${n?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
-  <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>
+  <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>`}
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
@@ -375,10 +443,43 @@ function courseHTML(){
 // ---------- Edit ----------
 function editHTML(){
   return `<div id="hud" class="hud edit"><button class="btn sm" data-a="editDone">Done</button><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn sm quiet" data-a="undo" id="undoB">Undo</button></div>
-  <button class="ibtn layerfab" data-a="layers">Map</button><div id="bar" class="bar"></div>`;
+  <button class="ibtn layerfab" data-a="layers">Map</button>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
 }
+// PC editor: the control list is always there, beside the map
+function editWide(b,n){
+  const el=$('#elist'),top=el.scrollTop;
+  const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
+  el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><button class="xb" data-a="removeStart" title="Remove start" aria-label="Remove start">×</button></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}"><span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span><button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
+  b.innerHTML=placingStart?`<p class="tip">Click the map where the start is.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`:
+  `<p class="tip">${n?`Click the map to add control ${n+1}. Drag a control to move it.`:'Click the map where you want control 1.'}</p>
+  <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
+  <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
+  $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;
+  const cur=el.querySelector('li.sel');if(cur)cur.scrollIntoView({block:'nearest'});
+}
+function markRow(){document.querySelectorAll('#elist li').forEach(li=>li.classList.toggle('sel',li.dataset.i===undefined?selStart:+li.dataset.i===sel))}
+function pickRow(i){sel=i;selStart=false;const p=C.cps[i];if(p&&!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);drawCourse();markRow()}
+function moveCtl(from,to){if(to<0||to>=C.cps.length||from===to)return;pushUndo();const [c]=C.cps.splice(from,1);C.cps.splice(to,0,c);sel=to;selStart=false;saveC();drawCourse();editBar()}
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();g.focus();
+  const from=+g.dataset.i,rows=[...document.querySelectorAll('#elist li[data-i]')];let to=from;rows[from].classList.add('drag');
+  const mv=ev=>{let k=rows.findIndex(r=>{const q=r.getBoundingClientRect();return ev.clientY<q.top+q.height/2});if(k<0)k=rows.length;to=k>from?k-1:k;rows.forEach(r=>r.classList.remove('before','after'));if(to!==from)(k<rows.length?rows[k].classList.add('before'):rows[rows.length-1].classList.add('after'))};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);rows.forEach(r=>r.classList.remove('before','after','drag'));if(ev.type==='pointerup')moveCtl(from,to)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+});
+document.addEventListener('focusin',e=>{if(e.target.classList.contains('lnote')&&+e.target.dataset.i!==sel)pickRow(+e.target.dataset.i)});
+document.addEventListener('keydown',e=>{
+  if(view!=='edit'||!$('#sheet').hidden)return;const t=e.target;
+  if(t.classList.contains('grip')&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();const i=+t.dataset.i,j=i+(e.key==='ArrowUp'?-1:1);moveCtl(i,j);const g=document.querySelector(`.grip[data-i="${sel}"]`);if(g)g.focus();return}
+  if(t.classList.contains('lnote')&&e.key==='Enter'){const nx=document.querySelector(`.lnote[data-i="${+t.dataset.i+1}"]`);if(nx)nx.focus();else t.blur();return}
+  if(e.key==='Escape'){placingStart=false;if(t.blur)t.blur();A.desel();return}
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();A.undo()}
+  else if(e.key==='Delete'||e.key==='Backspace'){if(selStart&&C.start){e.preventDefault();A.removeStart()}else if(sel>=0&&sel<C.cps.length){e.preventDefault();A.delCtl()}}
+});
 function editBar(){
   const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;
+  if(wide()){editWide(b,n);return}
   if(placingStart){
     b.innerHTML=`<p class="tip">Tap the map where the start is. Runners begin here and head to control 1.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`;
   }else if(selStart&&C.start){
@@ -632,12 +733,55 @@ addEventListener('online',()=>flushQueue());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushQueue()});
 
 // ================= share =================
+// Compact form for QR codes: #c3=name|ordered|radius|points|notes|start, points as base-36 steps
+const i5=v=>Math.round(+v.toFixed(5)*1e5);
+function enc3(c){
+  let a=0,b=0;const t=x=>encodeURIComponent(x.replace(/[|^]/g,' ')).replace(/%20/g,'+'),st=p=>{const y=i5(p.lat),x=i5(p.lng),r=(y-a).toString(36)+'.'+(x-b).toString(36);a=y;b=x;return r};
+  const pts=c.cps.map(st).join('_'),start=c.start?st(c.start):'';
+  return 'c3='+[t(c.name),c.ordered?1:0,c.radius,pts,c.cps.map(p=>t(p.note||'')).join('^').replace(/\^+$/,''),start].join('|');
+}
+function dec3(s){
+  const [n,o,r,p,nt,st]=s.replace(/%7C/gi,'|').replace(/%5E/gi,'^').split('|'),u=x=>decodeURIComponent((x||'').replace(/\+/g,' '));
+  let a=0,b=0;const q=x=>{const [y,z]=x.split('.').map(v=>parseInt(v,36));a+=y;b+=z;return{lat:a/1e5,lng:b/1e5}};
+  const notes=(nt||'').split('^'),cps=p.split('_').map((x,i)=>({...q(x),note:u(notes[i]).slice(0,60)})),start=st?q(st):null;
+  if([...cps,...(start?[start]:[])].some(k=>!isFinite(k.lat)||!isFinite(k.lng)))throw 0;
+  return{id:uid(),name:(u(n)||'Shared course').slice(0,60),ordered:o!=='0',radius:Math.min(200,Math.max(5,+r||25)),cps,...(start?{start}:{}),created:Date.now()};
+}
+const linkBase=()=>SIM?'https://navtrainer.vercel.app/':location.origin+location.pathname;
+let qrLoad=null;
+const loadQR=()=>qrLoad||(qrLoad=new Promise((ok,no)=>{const t=document.createElement('script');t.src='qr.js';t.onload=()=>ok(window.qrcode);t.onerror=()=>{qrLoad=null;no()};document.head.appendChild(t)}));
+async function drawQR(url){
+  const el=$('#qr');if(!el)return;
+  try{
+    const Q=await loadQR(),q=Q(0,'L');q.addData(url);q.make();
+    const n=q.getModuleCount(),w=n+8;let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+4} ${y+4}h1v1h-1z`;
+    el.innerHTML=`<svg class="qr" ${n>80?'style="width:min(100%,400px)"':''} viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR code for this course"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }catch(e){el.innerHTML='<p class="note">This course is too big for a QR code, or the code couldn’t load. Copy the link instead.</p>'}
+}
 function shareSheet(){
-  const url=location.origin+location.pathname+'#'+enc(C);
-  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Anyone who opens this link gets “${esc(C.name)}” in their course list, ready to run, on the same leaderboard as you.</p>
-  ${SIM?'<p class="warn">Links only open in the hosted app, not this simulator.</p>':''}
-  <input id="shUrl" class="field" readonly value="${esc(url)}">
-  ${navigator.share&&!SIM?'<button class="btn go wide" data-a="nshare">Share link</button>':''}<button class="btn wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  const url=linkBase()+'#'+enc(C);
+  sheet(`<h2>${wide()?'Send to phone':'Share course'}</h2><p class="note" style="font-size:16px">${wide()?'Scan this with your phone’s camera.':'Send the link, or let someone scan the code.'} It adds “${esc(C.name)}” to the phone’s course list, on the same leaderboard.</p>
+  <div id="qr"></div>
+  ${wide()?'<p class="note">On iPhone the code opens in Safari. To get the course into the Home Screen app, copy the link there and use Paste course link in the app.</p>':''}
+  <input id="shUrl" class="field" readonly value="${esc(url)}" aria-label="Course link">
+  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare">Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink">Copy link</button><button class="btn quiet" data-a="close">Close</button></div>`);
+  drawQR(linkBase()+'#'+enc3(C));
+}
+// a course from a link, or null if there isn't one in the text
+function parseLink(t){
+  const m=String(t).match(/#(c[23]?)=(\S+)/);if(!m)return null;
+  try{const c=m[1]==='c3'?dec3(m[2]):m[1]==='c2'?dec(m[2]):(()=>{const [n,o,r,p]=decodeURIComponent(m[2]).split('|');return dec(encodeURIComponent([n,o,r,p,''].join('|')))})();return c.cps.length?c:null}catch(e){return null}
+}
+function addCourse(nc){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
+function pasteSheet(){
+  sheet(`<h2>Paste course link</h2><p class="note" style="font-size:16px">Copy a Nav Trainer course link, then paste it here.</p>
+  <input id="plink" class="field" placeholder="https://navtrainer.vercel.app/#…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Course link"><p class="note" id="plerr" role="alert" style="color:var(--bad)"></p>
+  ${navigator.clipboard&&navigator.clipboard.readText&&!SIM?'<button class="btn wide" data-a="pasteClip">Paste from clipboard</button>':''}<button class="btn go wide" data-a="pasteAdd">Add course</button><button class="btn wide quiet" data-a="close">Cancel</button>`);
+}
+// Safari and the Home Screen app keep separate lists on iPhone, so offer the way across
+function iosHandoff(link){
+  if(!/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)return;
+  sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Nav Trainer from your Home Screen, copy this link, open the app there and tap Paste course link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
 }
 async function copyText(t,btn,done){try{await navigator.clipboard.writeText(t);if(btn)btn.textContent=done}catch(e){if(btn)btn.textContent='Copy failed. Select the text instead'}}
 
@@ -650,7 +794,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v4'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v5'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 function offSheet(){
@@ -782,7 +926,7 @@ function simTo(ll){
 // ================= actions =================
 const SAMPLE=()=>({id:uid(),name:'Sample: Botanic Garden',ordered:true,radius:25,created:Date.now(),cps:[[-41.2806,174.7663,'Path junction'],[-41.2797,174.7701,'Lookout'],[-41.2829,174.7718,'Pond, north end'],[-41.2858,174.7690,'Footbridge'],[-41.2843,174.7652,'Track bend']].map(([lat,lng,note])=>({lat,lng,note}))});
 const A={
-  home(){go('home')},
+  home(){go('home',{fit:true})},
   newCourse(){C=newCourse();undoStack=[];saveC();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&!C.cps.length)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
   sample(){C=SAMPLE();saveC();go('course',{fit:true})},
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
@@ -791,9 +935,12 @@ const A={
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
   edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
-  editDone(){placingStart=false;selStart=false;if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home');return}saveC();go('course',{fit:true})},
+  editDone(){placingStart=false;selStart=false;if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}saveC();go('course',{fit:true})},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
+  rowSel(b){pickRow(+b.dataset.i)},
+  rowStart(){sel=-1;selStart=true;map.panTo([C.start.lat,C.start.lng]);drawCourse();markRow()},
+  rowDel(b){sel=+b.dataset.i;A.delCtl()},
   placeStart(){sel=-1;selStart=false;placingStart=true;drawCourse();editBar()},
   cancelStart(){placingStart=false;editBar()},
   removeStart(){pushUndo();delete C.start;selStart=false;saveC();drawCourse();editBar()},
@@ -806,7 +953,7 @@ const A={
     if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
     getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
   },
-  delCourseAsk(){ask('Delete this course?',`“${C.name}” and its run history on this phone will be removed. Results already on the leaderboard stay there.`,'Delete course',()=>{lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home')},true)},
+  delCourseAsk(){ask('Delete this course?',`“${C.name}” and its run history on this phone will be removed. Results already on the leaderboard stay there.`,'Delete course',()=>{lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
   check:checkHere,
@@ -819,6 +966,9 @@ const A={
   openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;V=h;C=h.course;go('result',{fit:true})},
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
+  pasteSheet,
+  pasteAdd(){const c=parseLink($('#plink').value);if(c)addCourse(c);else $('#plerr').textContent='That isn’t a course link. Copy the whole link and try again.'},
+  async pasteClip(){try{$('#plink').value=await navigator.clipboard.readText();A.pasteAdd()}catch(e){$('#plerr').textContent='Couldn’t read the clipboard. Press and hold in the box and choose Paste.'}},
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
   nshare(){navigator.share({title:C.name,text:`Nav Trainer course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
   dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
@@ -831,6 +981,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='eName'){C.name=t.value.trim()||'Untitled course';saveC()}
+  else if(t.classList.contains('lnote')){C.cps[+t.dataset.i].note=t.value.slice(0,60);saveC()}
   else if(t.id==='cNote'&&sel>=0){C.cps[sel].note=t.value.slice(0,60);saveC()}
 });
 document.addEventListener('change',e=>{
@@ -841,20 +992,22 @@ document.addEventListener('change',e=>{
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale)$/.test(t.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd()});
 
 // ================= boot =================
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
 if(SIM)simInit();
-const hm=location.hash.match(/^#(c2?)=(.+)$/);
-if(hm){
-  let nc=null;try{nc=hm[1]==='c2'?dec(hm[2]):(()=>{const [n,o,r,p]=decodeURIComponent(hm[2]).split('|');return dec(encodeURIComponent([n,o,r,p,''].join('|')))})()}catch(e){}
-  history.replaceState(null,'',location.pathname);
-  if(nc&&nc.cps.length){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
-  else go('home');
+function takeHash(){
+  const link=location.href;if(!/^#c[23]?=/.test(location.hash))return false;
+  const nc=parseLink(location.hash);history.replaceState(null,'',location.pathname);
+  if(!nc){toast('That course link is damaged');return false}
+  addCourse(nc);iosHandoff(link);return true;
+}
+addEventListener('hashchange',()=>{if(view==='run'){if(/^#c[23]?=/.test(location.hash)){history.replaceState(null,'',location.pathname);toast('Finish your run before adding a course')}}else takeHash()});
+if(takeHash()){
 }else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){if(R.end)finishRun();else go('run',{fit:true})}
-else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home')}
+else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home',{fit:true})}
 if(!SIM&&navigator.geolocation&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:10000})}).catch(()=>{});
 setTimeout(()=>flushQueue(),1500);
 }

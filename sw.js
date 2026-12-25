@@ -1,5 +1,5 @@
 // Nav trainer service worker: keeps the app and downloaded map tiles available offline.
-const APP = 'nt-app-v4';
+const APP = 'nt-app-v5';
 const TILES = 'nt-tiles';
 const SHELL = [
   './index.html',
@@ -8,6 +8,7 @@ const SHELL = [
 ];
 const EXTRAS = [
   './icon.png',
+  './qr.js',
   'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap'
 ];
 const SLOW = 3000; // on weak signal, open the saved copy after this long
