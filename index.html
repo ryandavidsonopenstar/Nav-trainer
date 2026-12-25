@@ -42,7 +42,14 @@ body[data-view=course] #map,body[data-view=result] #map{bottom:auto;height:46vh}
 .topfloat{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
 .topfloat>*{pointer-events:auto}
 .ibtn{height:44px;min-width:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.18);cursor:pointer}
-.layerfab{position:absolute;right:12px;top:12px}
+.layerfab{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:none!important}
+.layerfab .ibtn{pointer-events:auto}
+.ibtn[aria-pressed=true]{background:#000;color:#fff}
+#map3{position:fixed;left:0;right:0;top:0;bottom:0;z-index:1;background:#cfe0ea;display:none}
+body.three #map3{display:block}
+#map3 .maplibregl-canvas-container{cursor:crosshair}
+#map3 .maplibregl-marker{cursor:pointer}
+#map3 .maplibregl-map{font-family:var(--f)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:6px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
 .btn.go{background:var(--flag);border-color:var(--flag);color:#000}
 .btn.quiet{border-color:var(--rule)}
@@ -195,6 +202,7 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #map,body[data-view=course] #map,body[data-view=result] #map{left:var(--panel);top:0;bottom:0;height:auto}
 body[data-view=home] #map{visibility:visible}
 .leaflet-control-zoom,.leaflet-control-scale{display:block}
+#map3{left:var(--panel)}
 .page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
 .page{padding-top:24px}
 .sheetpage{top:64px;border-top:0;padding-top:12px}
@@ -230,6 +238,7 @@ body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 </style>
 
 <div id="map"></div>
+<div id="map3"></div>
 <div id="screen"></div>
 <div id="sheet" hidden></div>
 <div id="flash" aria-live="assertive"></div>
@@ -309,7 +318,7 @@ const LAYERS=[
 let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
 if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&view!=='home'){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
 else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
-function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg()}
+function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg();base3()}
 const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map);
 const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
 const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,interactive:false});
@@ -321,6 +330,7 @@ function drawPins(){
     L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${FLAG(30)}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{C=c;go('course',{fit:true})}).addTo(courseLayer)});
 }
 function drawCourse(){
+  if(m3)draw3();
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
@@ -348,6 +358,69 @@ function showMe(){
   if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
   const vis=last&&(view==='edit'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
+}
+// ================= 3D map (course editor only) =================
+// MapLibre and LINZ's elevation model, loaded the first time 3D is opened. The 2D map stays underneath.
+const ML='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
+const DEM='https://basemaps.linz.govt.nz/v1/tiles/elevation/WebMercatorQuad/{z}/{x}/{y}.png?api='+TOPO_KEY+'&pipeline=terrain-rgb';
+let m3=null,mk3=[],ml=null,busy3=false;
+const loadML=()=>ml||(ml=new Promise((ok,no)=>{
+  const c=document.createElement('link');c.rel='stylesheet';c.href=ML+'.css';document.head.appendChild(c);
+  const t=document.createElement('script');t.src=ML+'.js';t.onload=()=>ok(window.maplibregl);t.onerror=()=>{ml=null;no(new Error('load'))};document.head.appendChild(t)}));
+const btn3=(on,txt)=>{const b=$('#btn3');if(b){b.setAttribute('aria-pressed',on);b.textContent=txt||(on?'2D':'3D')}};
+async function toggle3(){
+  if(m3){close3();drawCourse();return}
+  if(busy3)return;
+  if(SIM){toast('3D works in the real app, not in this simulator');return}
+  if(!navigator.onLine){toast('3D needs signal. The 2D map works offline.');return}
+  busy3=true;btn3(false,'Loading');
+  try{
+    const G=await loadML();if(view!=='edit')return;
+    const c=map.getCenter();document.body.classList.add('three');sizeMap();
+    const g=new G.Map({container:'map3',center:[c.lng,c.lat],zoom:Math.max(5,map.getZoom()-1),pitch:60,maxPitch:78,maxZoom:18,attributionControl:{compact:true},
+      style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},legs:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
+        layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ebe4'}},{id:'zones',type:'fill',source:'zones',paint:{'fill-color':'#a3238e','fill-opacity':.18}},{id:'legs',type:'line',source:'legs',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#a3238e','line-width':4,'line-opacity':.9}}],
+        terrain:{source:'dem',exaggeration:1},sky:{'sky-color':'#9cc4de','horizon-color':'#e6eef2','fog-color':'#e6eef2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.9}}});
+    m3=g;g.addControl(new G.NavigationControl({visualizePitch:true}),'bottom-right');
+    g.on('click',e=>map.fire('click',{latlng:L.latLng(e.lngLat.lat,e.lngLat.lng)}));
+    let bad=0,good=false;g.on('data',e=>{if(e.dataType==='source'&&e.tile&&e.sourceId==='base')good=true});
+    g.on('error',()=>{if(++bad===8&&!good&&m3===g)toast('The 3D map isn’t loading. Check your signal, or go back to 2D.')});
+    g.on('load',()=>{if(m3===g){base3();drawCourse()}});
+    btn3(true);
+    if(!LS.get('nt.tip3',0)){LS.set('nt.tip3',1);toast(matchMedia('(pointer:coarse)').matches?'Slide two fingers up or down to tilt, twist to turn':'Right-drag to tilt and turn, scroll to zoom')}
+  }catch(e){document.body.classList.remove('three');m3=null;btn3(false);toast(e.message==='load'?'Couldn’t load 3D. Check your signal and try again.':'This device can’t show the 3D map')}
+  finally{busy3=false;if(!m3)btn3(false)}
+}
+function close3(){
+  if(!m3)return;const c=m3.getCenter(),z=m3.getZoom()+1;mk3.forEach(m=>m.remove());mk3=[];const g=m3;m3=null;g.remove();
+  document.body.classList.remove('three');map.setView([c.lat,c.lng],Math.min(19,Math.round(z*4)/4),{animate:false});btn3(false);
+}
+const fc=f=>({type:'FeatureCollection',features:f});
+function base3(){
+  const g=m3;if(!g||!g.isStyleLoaded()&&!g.getSource('dem'))return;
+  if(g.getLayer('base'))g.removeLayer('base');if(g.getSource('base'))g.removeSource('base');
+  const l=curLayer;g.addSource('base',{type:'raster',tiles:l.sub?[...l.sub].map(x=>l.url.replace('{s}',x)):[l.url],tileSize:256,maxzoom:l.nat,attribution:l.attr});
+  g.addLayer({id:'base',type:'raster',source:'base'},'zones');
+}
+function draw3(){
+  const g=m3,G=window.maplibregl;if(!g||!C||!g.getSource('legs'))return;
+  const n=C.cps.length,q=allPts(C),ring=p=>{const o=[],a=C.radius/111320,b=a/Math.cos(p.lat*Math.PI/180);for(let i=0;i<=36;i++){const t=i*Math.PI/18;o.push([p.lng+b*Math.cos(t),p.lat+a*Math.sin(t)])}return o};
+  g.getSource('legs').setData(fc(C.ordered&&q.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:q.map(p=>[p.lng,p.lat])}}]:[]));
+  g.getSource('zones').setData(fc(C.cps.map(p=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring(p)]}}))));
+  mk3.forEach(m=>m.remove());mk3=[];
+  const add=(p,html,pick,move)=>{
+    const el=document.createElement('div');el.innerHTML=html;
+    el.addEventListener('click',e=>{e.stopPropagation();placingStart=false;pick();drawCourse();editBar()});
+    const m=new G.Marker({element:el,draggable:true,opacityWhenCovered:'0.35'}).setLngLat([p.lng,p.lat]).addTo(g);
+    m.on('dragstart',pushUndo);m.on('dragend',()=>{const c=m.getLngLat();move(c.lat,c.lng);pick();saveC();drawCourse();editBar()});mk3.push(m);
+  };
+  C.cps.forEach((c,i)=>add(c,`<div class="ctl${i===sel?' sel':''}${C.ordered&&n>1&&i===n-1?' fin':''}" style="background:rgba(255,255,255,.35)"><i>${i+1}</i></div>`,()=>{sel=i;selStart=false},(a,b)=>{c.lat=a;c.lng=b}));
+  if(C.start)add(C.start,`<svg width="44" height="44" viewBox="0 0 44 44" style="display:block"><polygon points="22,5 36.7,30.5 7.3,30.5" fill="rgba(255,255,255,.35)" stroke="${selStart?'#ff6a00':'#a3238e'}" stroke-width="${selStart?5:3.2}" stroke-linejoin="round"/></svg>`,()=>{sel=-1;selStart=true},(a,b)=>{C.start={lat:a,lng:b}});
+}
+// bring a point into view on whichever map is showing
+function look(p){
+  if(m3){if(!m3.getBounds().contains([p.lng,p.lat]))m3.easeTo({center:[p.lng,p.lat]})}
+  else if(!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);
 }
 function fitCourse(){
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15});drawCourse();return}
@@ -381,7 +454,7 @@ function glyph(c){
 }
 
 // ================= views =================
-function go(v,o={}){view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function go(v,o={}){close3();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
   screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():resultHTML();
   if(view==='edit')editBar();
@@ -390,7 +463,8 @@ function render(){
   if(view==='course')loadBoard('#lbmini',5);
   if(view==='result')loadBoard('#lbres',20);
 }
-function sizeMap(){
+function sizeMap(){size2();const a=$('#map').style,b=$('#map3').style;b.top=a.top;b.bottom=a.bottom}
+function size2(){
   const mp=$('#map');
   if(wide()){
     mp.style.top='';mp.style.bottom='';const f=$('.layerfab');if(f)f.style.top='';
@@ -444,7 +518,7 @@ function courseHTML(){
 // ---------- Edit ----------
 function editHTML(){
   return `<div id="hud" class="hud edit"><button class="btn sm" data-a="editDone">Done</button><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn sm quiet" data-a="undo" id="undoB">Undo</button></div>
-  <button class="ibtn layerfab" data-a="layers">Map</button>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
+  <div class="layerfab"><button class="ibtn" id="btn3" data-a="three" aria-pressed="false">3D</button><button class="ibtn" data-a="layers">Map</button></div>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
 }
 // PC editor: the control list is always there, beside the map
 function editWide(b,n){
@@ -459,7 +533,7 @@ function editWide(b,n){
   const cur=el.querySelector('li.sel');if(cur)cur.scrollIntoView({block:'nearest'});
 }
 function markRow(){document.querySelectorAll('#elist li').forEach(li=>li.classList.toggle('sel',li.dataset.i===undefined?selStart:+li.dataset.i===sel))}
-function pickRow(i){sel=i;selStart=false;const p=C.cps[i];if(p&&!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);drawCourse();markRow()}
+function pickRow(i){sel=i;selStart=false;const p=C.cps[i];if(p)look(p);drawCourse();markRow()}
 function moveCtl(from,to){if(to<0||to>=C.cps.length||from===to)return;pushUndo();const [c]=C.cps.splice(from,1);C.cps.splice(to,0,c);sel=to;selStart=false;saveC();drawCourse();editBar()}
 document.addEventListener('pointerdown',e=>{
   const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();g.focus();
@@ -544,7 +618,7 @@ function runHTML(){
   return `<div id="hud" class="hud">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
   <div class="hudrow"><div class="timer" id="tm">${R.waiting?'0:00':fmt(Date.now()-R.start)}</div><div class="prog" id="prog"></div></div>
   <div class="next" id="next"></div><div class="gps" id="gps"></div></div>
-  <button class="ibtn layerfab" data-a="layers">Map</button><div id="bar" class="bar"></div>`;
+  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div><div id="bar" class="bar"></div>`;
 }
 function runUpdate(force){
   if(view!=='run'||!R)return;
@@ -939,7 +1013,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v6'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v7'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 function offSheet(){
@@ -1078,13 +1152,14 @@ const A={
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
   resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
+  three:toggle3,
   layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
   edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
   editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}go('course',{fit:true});sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
   rowSel(b){pickRow(+b.dataset.i)},
-  rowStart(){sel=-1;selStart=true;map.panTo([C.start.lat,C.start.lng]);drawCourse();markRow()},
+  rowStart(){sel=-1;selStart=true;look(C.start);drawCourse();markRow()},
   rowDel(b){sel=+b.dataset.i;A.delCtl()},
   placeStart(){sel=-1;selStart=false;placingStart=true;drawCourse();editBar()},
   cancelStart(){placingStart=false;editBar()},
@@ -1093,7 +1168,7 @@ const A={
   earlier(){pushUndo();const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   addHere(b){
-    const add=(lat,lng,acc)=>{pushUndo();C.cps.push({lat,lng,note:''});saveC();map.setView([lat,lng],Math.max(map.getZoom(),16));drawCourse();editBar();toast(`Added control ${C.cps.length} (±${Math.round(acc)} m)`)};
+    const add=(lat,lng,acc)=>{pushUndo();C.cps.push({lat,lng,note:''});saveC();map.setView([lat,lng],Math.max(map.getZoom(),16));look({lat,lng});drawCourse();editBar();toast(`Added control ${C.cps.length} (±${Math.round(acc)} m)`)};
     if(SIM){add(simPos.lat,simPos.lng,5);return}
     if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
     getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
