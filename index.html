@@ -63,7 +63,8 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 <style>
 /* Courses list */
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-.brand h1{font-size:30px;font-stretch:125%}
+.brand h1{flex:1;white-space:nowrap;font-size:clamp(17px,5.6vw,24px);font-stretch:125%}
+.acct{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:2px solid var(--rule);border-radius:6px;background:#fff;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
 .resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;background:var(--flag);border:0;border-radius:6px;font-weight:700;text-align:left;cursor:pointer}
 .courses{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:14px 0;cursor:pointer}
@@ -261,11 +262,11 @@ let placingStart=false,selStart=false;
 let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl=null,ac=null,status='',checking=false,barSig='';
 let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
-const saveLib=()=>LS.set('nt.courses',lib);
+const saveLib=()=>{LS.set('nt.courses',lib);syncSoon()};
 function saveC(){C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
 const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
-function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}}
+function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
 let V=null; // the finished run being viewed
 const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],created:Date.now()});
 
@@ -408,7 +409,7 @@ addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}
 function homeHTML(){
   const rc=R&&!R.done?lib.find(c=>c.id===R.cid):null;
   return `<div class="page">
-  <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1></header>
+  <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1><button class="acct" id="acct" data-a="account">${acctLabel()}</button></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then send it to your phone to run it.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
@@ -716,14 +717,14 @@ async function sendRun(h){
 async function postResult(b){
   const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
   if(!name){inp.focus();toast('Enter a name to post your result');return}
-  cfg.runner=name;saveCfg();V.runner=name;V.queued=true;saveHist();b.disabled=true;b.textContent='Posting…';
+  cfg.runner=name;saveCfg();V.runner=name;V.queued=true;V.updated=Date.now();saveHist();b.disabled=true;b.textContent='Posting…';
   await flushQueue(V);
 }
 let flushing=false;
 async function flushQueue(first){
   if(flushing)return;flushing=true;let n=0,err='';
   const q=hist.filter(h=>h.queued&&!h.posted);if(first)q.sort((a,b)=>(b===first)-(a===first));
-  for(const h of q){const r=await sendRun(h);if(r==='retry')break;h.queued=false;if(r==='ok'){h.posted=true;n++}else err=r;saveHist()}
+  for(const h of q){const r=await sendRun(h);if(r==='retry')break;h.queued=false;h.updated=Date.now();if(r==='ok'){h.posted=true;n++}else err=r;saveHist()}
   flushing=false;
   if(n)toast(n===1?'Result posted':n+' results posted');else if(err)toast(`The leaderboard refused that result (${err})`);
   if(view==='result'&&(first||q.includes(V))){const p=$('#post');if(p)p.innerHTML=postHTML();if(n)loadBoard('#lbres',20)}
@@ -731,6 +732,150 @@ async function flushQueue(first){
 }
 addEventListener('online',()=>flushQueue());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushQueue()});
+
+// ================= accounts and sync =================
+// Everything still lives on the device first. Signed in, each course and run is also kept in the
+// account, and the newest version of each wins. AU = {uid,email,at,rt,exp,expired}
+let AU=LS.get('nt.auth',null),dels=LS.get('nt.dels',{}),syncState='',lastSync=LS.get('nt.synced',0),syncTm=null,syncing=null,refreshing=null,applying=false;
+const saveAuth=()=>LS.set('nt.auth',AU);
+const tomb=(kind,id)=>{if(AU){dels[kind+':'+id]=Date.now();LS.set('nt.dels',dels)}};
+const acctLabel=()=>!AU?'Sign in':AU.expired?'<span class="dot bad"></span>Sign in again':syncState==='busy'?'<span class="dot"></span>Syncing':syncState==='off'?'<span class="dot mid"></span>Not synced':'<span class="dot ok"></span>Synced';
+function setSync(st){syncState=st;const b=$('#acct');if(b)b.innerHTML=acctLabel();const t=$('#acState');if(t)t.textContent=acctText()}
+function acctText(){
+  const when=lastSync?'Last synced '+(Date.now()-lastSync<90000?'just now':new Date(lastSync).toLocaleString('en-NZ',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'.':'';
+  return syncState==='busy'?'Syncing…':syncState==='off'?'Can’t reach your account right now. Changes are saved here and will sync when you have signal. '+when:when||'Not synced yet.';
+}
+async function http(path,o={}){
+  const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),20000);
+  try{const r=await fetch(SB+path,{...o,headers:{...sbH,...(o.headers||{})},signal:ab.signal}),t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}return{ok:r.ok,status:r.status,j}}
+  catch(e){return{ok:false,status:0,j:null}}finally{clearTimeout(tm)}
+}
+const post=(path,body,h)=>http(path,{method:'POST',body:JSON.stringify(body),headers:h||{}});
+function takeSession(j){AU={uid:j.user.id,email:j.user.email,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};saveAuth()}
+// a usable access token, or null (no signal, or signed out elsewhere)
+async function token(){
+  if(!AU||AU.expired)return null;if(AU.exp-Date.now()>60000)return AU.at;
+  if(!refreshing)refreshing=(async()=>{
+    const go_=async()=>{
+      const st=LS.get('nt.auth',null);if(st&&AU&&st.uid===AU.uid&&st.exp-Date.now()>60000){AU=st;return} // another tab already did it
+      const who=AU,r=await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:AU.rt});if(AU!==who)return;
+      if(r.ok&&r.j&&r.j.access_token)takeSession(r.j);else if(r.status>=400&&r.status<500&&r.status!==429&&r.status!==408){AU.expired=true;saveAuth();setSync('')}
+    };
+    if(navigator.locks)await navigator.locks.request('nt-auth',go_);else await go_();
+  })().finally(()=>{refreshing=null});
+  await refreshing;return AU&&!AU.expired&&AU.exp>Date.now()?AU.at:null;
+}
+const IT='/rest/v1/user_items';
+async function api(path,o={}){const t=await token();if(!t)throw 0;const r=await http(path,{...o,headers:{Authorization:'Bearer '+t,...(o.headers||{})}});if(!r.ok)throw r.status;return r.j}
+async function fetchItems(kind,ids){const out=[];for(let i=0;i<ids.length;i+=25)out.push(...await api(`${IT}?select=id,updated,data&kind=eq.${kind}&deleted=is.false&id=in.(${ids.slice(i,i+25).map(x=>'"'+encodeURIComponent(x)+'"').join(',')})`));return out}
+const stamp=x=>x.updated||x.end||x.created||1;
+const live=()=>view==='edit'||view==='run'?C&&C.id:null; // never swap a course out from under someone using it
+function syncSoon(){if(AU&&!AU.expired&&!applying&&!SIM){clearTimeout(syncTm);syncTm=setTimeout(sync,2000)}}
+function sync(){
+  if(!AU||AU.expired||SIM)return Promise.resolve(false);clearTimeout(syncTm);
+  if(syncing){return syncing.then(()=>new Promise(r=>{syncSoon();r(false)}))}
+  setSync('busy');const who=AU.uid;
+  syncing=doSync(who).then(ok=>{if(AU&&AU.uid===who){if(ok){lastSync=Date.now();LS.set('nt.synced',lastSync)}setSync(ok?'':'off')}return ok}).finally(()=>{syncing=null});
+  return syncing;
+}
+async function doSync(who){
+  try{
+    const same=()=>AU&&AU.uid===who,meta={course:[],run:[]};let changed=false;
+    for(const k of ['course','run'])meta[k]=await api(`${IT}?select=id,key,updated,deleted&kind=eq.${k}&order=sort.desc&limit=${k==='run'?300:1000}`);
+    if(!same())return false;
+    // the same course added separately on two devices becomes one
+    const known=new Map(meta.course.map(m=>[m.id,m]));
+    for(const c of [...lib]){
+      if(known.has(c.id)||!c.cps.length||c.id===live())continue;const k=keyOf(c),m=meta.course.find(x=>!x.deleted&&x.key===k);if(!m)continue;
+      const old=c.id;hist.forEach(h=>{if(h.cid===old){h.cid=m.id;if(h.course)h.course.id=m.id;h.updated=Date.now()}});if(R&&R.cid===old){R.cid=m.id;saveRun()}
+      if(lib.some(x=>x.id===m.id)){lib=lib.filter(x=>x!==c);if(C===c)C=lib.find(x=>x.id===m.id)}else c.id=m.id;changed=true;
+    }
+    const push=[],stamps={};
+    for(const kind of ['course','run']){
+      const isC=kind==='course',list=()=>isC?lib:hist,mm=new Map(meta[kind].map(m=>[m.id,m])),want=[];
+      for(const x of list()){
+        if(isC&&!x.cps.length)continue;const m=mm.get(x.id);
+        if(!m||stamp(x)>m.updated)push.push({user_id:who,kind,id:x.id,key:isC?keyOf(x):x.key||null,sort:Math.round((isC?x.created:x.start)||0),updated:stamp(x),deleted:false,data:JSON.parse(JSON.stringify(x))});
+      }
+      for(const m of meta[kind]){
+        const x=list().find(y=>y.id===m.id),d=dels[kind+':'+m.id];
+        if(d&&d>=m.updated){if(!m.deleted)push.push({user_id:who,kind,id:m.id,key:null,sort:0,updated:d,deleted:true,data:null});continue}
+        if(m.deleted){if(x&&m.updated>=stamp(x)&&!(isC&&m.id===live())){changed=true;if(isC)lib=lib.filter(y=>y.id!==m.id);else hist=hist.filter(y=>y.id!==m.id);if(isC&&view==='course'&&C&&C.id===m.id){C=null;go('home',{fit:true});toast('That course was deleted on another device')}}}
+        else if((!x||m.updated>stamp(x))&&!(isC&&m.id===live()))want.push(m.id);
+      }
+      if(want.length){
+        const got=await fetchItems(kind,want);if(!same())return false;
+        for(const g of got){
+          const x=g.data;if(!x||x.id!==g.id||(isC?!Array.isArray(x.cps):!x.start)||(isC&&g.id===live()))continue;x.updated=g.updated;
+          const l=list(),i=l.findIndex(y=>y.id===g.id);if(i>=0&&stamp(l[i])>g.updated)continue;if(dels[kind+':'+g.id]>=g.updated)continue;
+          if(i>=0)l[i]=x;else l.push(x);changed=true;if(isC&&view==='course'&&C&&C.id===x.id)C=x;if(!isC&&V&&V.id===x.id)V=x;
+        }
+      }
+    }
+    if(changed){applying=true;lib.sort((a,b)=>(b.created||0)-(a.created||0));hist.sort((a,b)=>b.start-a.start);saveLib();saveHist();applying=false}
+    for(let i=0;i<push.length;i+=10){await api(`${IT}?on_conflict=user_id,kind,id`,{method:'POST',body:JSON.stringify(push.slice(i,i+10)),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});if(!same())return false}
+    push.forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
+    for(const k in dels){const [kind,id]=k.split(':'),m=meta[kind].find(y=>y.id===id);if(!m||m.deleted)delete dels[k]}LS.set('nt.dels',dels);
+    if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
+    // edits made while this was running
+    if(lib.some(c=>c.cps.length&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
+    return true;
+  }catch(e){applying=false;return false}
+}
+addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==='course'))sync()},60000);
+
+function accountSheet(msg){
+  if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  if(AU&&!AU.expired){
+    sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses and runs appear on every device you sign in on.</p><p class="note" id="acState">${esc(acctText())}</p>
+    <button class="btn wide" data-a="syncNow">Sync now</button><button class="btn wide quiet" data-a="signOut">Sign out</button><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  sheet(`<h2>${AU?'Sign in again':'Sign in'}</h2><p class="note" style="font-size:16px">${AU?'Your login has expired. Your courses are still on this device.':'See the same courses and runs on your phone and PC. Courses already on this device are added to your account.'}</p>
+  <form id="acForm" style="display:grid;gap:14px"><label class="lbl">Email<input id="acEmail" class="field" type="email" name="email" autocomplete="username" autocapitalize="off" required value="${esc(AU?AU.email:'')}" ${AU?'readonly':''}></label>
+  <label class="lbl">Password<input id="acPass" class="field" type="password" name="password" autocomplete="current-password" required minlength="8"></label>
+  <p class="note" id="acMsg" role="alert" style="color:var(--ink)">${esc(msg||'')}</p>
+  <button class="btn go wide" type="submit">Sign in</button></form>
+  ${AU?'<button class="btn wide quiet" data-a="signOut">Sign out and remove courses from this device</button>':'<button class="btn wide" data-a="signUp">Create account</button>'}<button class="link" data-a="forgot">Forgot your password?</button><button class="btn wide quiet" data-a="close">Not now</button>`);
+}
+const authMsg=r=>{const c=(r.j&&(r.j.error_code||r.j.code))||'',m=(r.j&&(r.j.msg||r.j.message||r.j.error_description))||'';
+  return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Nav Trainer.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
+const say=t=>{const e=$('#acMsg');if(e)e.textContent=t};
+const creds=()=>{const f=$('#acForm');if(!f.reportValidity())return null;return{email:$('#acEmail').value.trim(),password:$('#acPass').value}};
+async function signedIn(){closeSheet();if(view==='home')render();toast('Signed in');const ok=await sync();if(ok)toast('Your courses are synced')}
+async function signIn(){
+  const c=creds();if(!c)return;say('Signing in…');const r=await post('/auth/v1/token?grant_type=password',c);
+  if(!r.ok||!r.j||!r.j.access_token){say(authMsg(r));return}
+  takeSession(r.j);await signedIn();
+}
+const back=()=>encodeURIComponent(location.origin+location.pathname);
+document.addEventListener('submit',e=>{if(e.target.id==='acForm'){e.preventDefault();signIn()}else if(e.target.id==='pwForm'){e.preventDefault();setPassword()}});
+async function setPassword(){
+  const m=$('#pwMsg');m.textContent='Saving…';const t=await token(),r=t?await http('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:$('#pwNew').value}),headers:{Authorization:'Bearer '+t}}):{status:0};
+  if(r.ok){closeSheet();toast('Password changed')}else m.textContent=authMsg(r);
+}
+// links in confirmation and password emails come back here with the session in the address
+async function takeAuthHash(){
+  const q=new URLSearchParams(location.hash.slice(1));if(!q.get('access_token')&&!q.get('error_code'))return;
+  history.replaceState(null,'',location.pathname);
+  if(q.get('error_code')){accountSheet('That email link has expired or was already used. Try signing in, or ask for a new one.');return}
+  const r=await http('/auth/v1/user',{headers:{Authorization:'Bearer '+q.get('access_token')}});if(!r.ok||!r.j)return;
+  if(AU&&AU.uid!==r.j.id){toast('Sign out first, then open that link again');return}
+  takeSession({user:r.j,access_token:q.get('access_token'),refresh_token:q.get('refresh_token'),expires_in:+q.get('expires_in')||3600});
+  if(q.get('type')==='recovery'){sheet(`<h2>Choose a new password</h2><form id="pwForm" style="display:grid;gap:14px"><input type="email" autocomplete="username" value="${esc(AU.email)}" hidden><label class="lbl">New password<input id="pwNew" class="field" type="password" autocomplete="new-password" required minlength="8"></label><p class="note" id="pwMsg" role="alert"></p><button class="btn go wide" type="submit">Save password</button></form>`);sync()}
+  else signedIn();
+}
+function wipeDevice(){
+  AU=null;saveAuth();dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
+  lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
+}
+async function signOut(){
+  if(R&&!R.done){toast('Finish or discard your run first');return}
+  const ex=AU.expired;let ok=false;
+  if(!ex){setSync('busy');if(syncing)await syncing;ok=await sync()}
+  if(!AU)return;
+  ask('Sign out?',ok?'Your courses and runs are safe in your account. They’ll be removed from this device until you sign in again.':'Some changes on this device may not be in your account yet, and signing out will lose them. Sign in with signal first to keep them.',ok?'Sign out':'Sign out anyway',async()=>{const t=!ex&&await token();if(t)post('/auth/v1/logout?scope=local',{},{Authorization:'Bearer '+t});wipeDevice();toast('Signed out')},!ok);
+}
 
 // ================= share =================
 // Compact form for QR codes: #c3=name|ordered|radius|points|notes|start, points as base-36 steps
@@ -794,7 +939,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v5'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v6'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 function offSheet(){
@@ -935,7 +1080,7 @@ const A={
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
   edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
-  editDone(){placingStart=false;selStart=false;if(!C.cps.length){lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}saveC();go('course',{fit:true})},
+  editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}go('course',{fit:true});sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
   rowSel(b){pickRow(+b.dataset.i)},
@@ -953,7 +1098,7 @@ const A={
     if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
     getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
   },
-  delCourseAsk(){ask('Delete this course?',`“${C.name}” and its run history on this phone will be removed. Results already on the leaderboard stay there.`,'Delete course',()=>{lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
+  delCourseAsk(){ask('Delete this course?',`“${C.name}” and your runs on it will be removed${AU?' from all your devices':''}. Results already on the leaderboard stay there.`,'Delete course',()=>{tomb('course',C.id);hist.forEach(h=>{if(h.cid===C.id)tomb('run',h.id)});lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
   check:checkHere,
@@ -961,9 +1106,14 @@ const A={
   skip(){const i=nextIdx();if(i<0)return;closeSheet();R.skips=R.skips||[];R.skips.push(i);saveRun();if(R.punches.length>=C.cps.length-R.skips.length)finishRun();else{drawCourse();barSig='';runUpdate()}},
   finishAsk(){ask('Finish now?','Controls you haven’t found yet will count as missed.','Finish run',finishRun)},
   abandonAsk(){ask('Discard this run?','Your time and progress for this run will be deleted.','Discard run',()=>{stopWatch();try{wl?.release()}catch(e){}R=null;saveRun();go('course',{fit:true})},true)},
+  account(){accountSheet()},
+  async syncNow(b){b.disabled=true;await sync();b.disabled=false},
+  signOut,
+  async signUp(){const c=creds();if(!c)return;say('Creating your account…');const r=await post('/auth/v1/signup?redirect_to='+back(),c);if(!r.ok){say(authMsg(r));return}if(r.j&&r.j.access_token){takeSession(r.j);signedIn()}else say('Check your email for a confirmation link. Open it, then come back here and sign in. If you already have an account, just sign in.')},
+  async forgot(){const e=$('#acEmail');if(!e.reportValidity())return;say('Sending…');const r=await post('/auth/v1/recover?redirect_to='+back(),{email:e.value.trim()});say(r.ok?'If that email has an account, a link to set a new password is on its way.':authMsg(r))},
   post:postResult,
   async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
-  openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;V=h;C=h.course;go('result',{fit:true})},
+  async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}V=h;C=h.course;go('result',{fit:true})},
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
   pasteSheet,
@@ -1009,6 +1159,9 @@ if(takeHash()){
 }else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){if(R.end)finishRun();else go('run',{fit:true})}
 else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home',{fit:true})}
 if(!SIM&&navigator.geolocation&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:10000})}).catch(()=>{});
+takeAuthHash();
+addEventListener('storage',e=>{if(e.key==='nt.auth'){const n=LS.get('nt.auth',null);if(!n&&AU||n&&AU&&n.uid!==AU.uid||n&&!AU)location.reload();else AU=n}});
+setTimeout(sync,300);
 setTimeout(()=>flushQueue(),1500);
 }
 </script>
