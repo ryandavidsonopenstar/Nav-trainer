@@ -412,7 +412,7 @@ function homeHTML(){
   <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1><button class="acct" id="acct" data-a="account">${acctLabel()}</button></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
-  :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then send it to your phone to run it.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
+  :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
   </div>
   <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
 }
@@ -428,7 +428,7 @@ function courseHTML(){
   ${off.length?`<span class="badge ok">Offline map saved</span>`:''}
   <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
   ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
-  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${n?'':'disabled'}>Send to phone</button><button class="btn" data-a="print" ${n?'':'disabled'}>Print</button></div>
+  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn" data-a="print" ${n?'':'disabled'}>Print</button></div>
   ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${n?'':'disabled'}>Run on this device</button></div>`}`:`
   ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:`<button class="btn go wide" data-a="startSheet" ${n?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
@@ -905,9 +905,9 @@ async function drawQR(url){
 }
 function shareSheet(){
   const url=linkBase()+'#'+enc(C);
-  sheet(`<h2>${wide()?'Send to phone':'Share course'}</h2><p class="note" style="font-size:16px">${wide()?'Scan this with your phone’s camera.':'Send the link, or let someone scan the code.'} It adds “${esc(C.name)}” to the phone’s course list, on the same leaderboard.</p>
+  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again.</p>
   <div id="qr"></div>
-  ${wide()?'<p class="note">On iPhone the code opens in Safari. To get the course into the Home Screen app, copy the link there and use Paste course link in the app.</p>':''}
+  <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link and tap Paste course link there.</p>
   <input id="shUrl" class="field" readonly value="${esc(url)}" aria-label="Course link">
   ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare">Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink">Copy link</button><button class="btn quiet" data-a="close">Close</button></div>`);
   drawQR(linkBase()+'#'+enc3(C));
