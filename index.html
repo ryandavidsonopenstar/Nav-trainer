@@ -159,6 +159,12 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 
 <style>
 /* Sheets, flash, toast */
+.tour{gap:12px}
+.tour .pic{display:block;width:100%;height:auto;border-radius:8px;background:var(--wash)}
+.tour p{margin:0;font-size:17px;line-height:1.45}
+.tour .top{display:flex;justify-content:space-between;align-items:center;min-height:32px}
+.tour .words{min-height:172px;display:grid;gap:10px;align-content:start}
+.tour h2:focus{outline:none}
 #sheet{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
 .card{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:14px 14px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:14px}
@@ -492,6 +498,7 @@ function homeHTML(){
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
   <button class="crow" data-a="areas" style="margin-top:18px;border-top:1px solid var(--rule)"><span class="cinfo"><b>Offline maps</b><span class="cmeta"><span>${areaSummary()}</span></span></span></button>
+  <button class="crow" data-a="tour"><span class="cinfo"><b>How it works</b><span class="cmeta"><span>A one-minute tour</span></span></span></button>
   </div>
   <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
 }
@@ -841,7 +848,7 @@ async function http(path,o={}){
   catch(e){return{ok:false,status:0,j:null}}finally{clearTimeout(tm)}
 }
 const post=(path,body,h)=>http(path,{method:'POST',body:JSON.stringify(body),headers:h||{}});
-function takeSession(j){AU={uid:j.user.id,email:j.user.email,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};saveAuth()}
+function takeSession(j){const tm_=j.user.user_metadata||{};AU={uid:j.user.id,email:j.user.email,tour:!!tm_.tour||LS.get('nt.tour',[]).includes(j.user.id),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};saveAuth()}
 // a usable access token, or null (no signal, or signed out elsewhere)
 async function token(){
   if(!AU||AU.expired)return null;if(AU.exp-Date.now()>60000)return AU.at;
@@ -932,7 +939,7 @@ const authMsg=r=>{const c=(r.j&&(r.j.error_code||r.j.code))||'',m=(r.j&&(r.j.msg
   return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Nav Trainer.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
 const say=t=>{const e=$('#acMsg');if(e)e.textContent=t};
 const creds=()=>{const f=$('#acForm');if(!f.reportValidity())return null;return{email:$('#acEmail').value.trim(),password:$('#acPass').value}};
-async function signedIn(){closeSheet();if(view==='home')render();toast('Signed in');const ok=await sync();if(ok)toast('Your courses are synced')}
+async function signedIn(){closeSheet();if(view==='home')render();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else if(ok)toast('Your courses are synced')}
 async function signIn(){
   const c=creds();if(!c)return;say('Signing in…');const r=await post('/auth/v1/token?grant_type=password',c);
   if(!r.ok||!r.j||!r.j.access_token){say(authMsg(r));return}
@@ -955,6 +962,51 @@ async function takeAuthHash(){
   if(q.get('type')==='recovery'){sheet(`<h2>Choose a new password</h2><form id="pwForm" style="display:grid;gap:14px"><input type="email" autocomplete="username" value="${esc(AU.email)}" hidden><label class="lbl">New password<input id="pwNew" class="field" type="password" autocomplete="new-password" required minlength="8"></label><p class="note" id="pwMsg" role="alert"></p><button class="btn go wide" type="submit">Save password</button></form>`);sync()}
   else signedIn();
 }
+// ---------- first-time tour ----------
+const iosSafari=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
+function tourPic(k){
+  const hill=(x,y,r)=>[1,.72,.46,.22].map(f=>`<ellipse cx="${x}" cy="${y}" rx="${r*f*1.35}" ry="${r*f}" fill="none" stroke="#c9a27a" stroke-width="1.3"/>`).join('');
+  const ctl=(x,y,n,c='#a3238e')=>`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="${c}" stroke-width="2.6"/><text x="${x+13}" y="${y-9}" font-size="14" font-weight="800" fill="${c}">${n}</text>`;
+  const leg=(a,b,c,d)=>{const l=Math.hypot(c-a,d-b),u=(c-a)/l*13,v=(d-b)/l*13;return `<path d="M${a+u} ${b+v}L${c-u} ${d-v}" stroke="#a3238e" stroke-width="2.2"/>`};
+  const land=hill(78,58,50)+hill(246,112,58)+'<path d="M-5 128C60 108 118 150 168 96S262 40 325 34" fill="none" stroke="#5aa3cf" stroke-width="2.4"/>';
+  const course=(t='')=>`<polygon points="46,122 60,146 32,146" fill="none" stroke="#a3238e" stroke-width="2.6" stroke-linejoin="round"/>`+leg(48,138,96,60)+ctl(96,60,1)+leg(96,60,188,42)+ctl(188,42,2)+t;
+  const flag=(x,y,z)=>`<g transform="translate(${x} ${y}) scale(${z/24})"><rect x="1" y="1" width="22" height="22" fill="#fff" stroke="#000" stroke-width="1.4"/><path d="M23 1v22H1z" fill="#ff6a00"/></g>`;
+  const phone=(x,y,w,h,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="#fff" stroke="#000" stroke-width="3"/>${t}`;
+  const body={
+    set:land+course(leg(188,42,246,112)+ctl(246,112,3))+'<path d="M250 116l0 26 7-6 5 11 6-3-5-10 9-1z" fill="#000" stroke="#fff" stroke-width="1.5"/>',
+    home:`<rect width="320" height="170" fill="#dfe8f3"/>${[0,1,2,3].flatMap(c=>[0,1].map(r=>c===1&&r===1?'':`<rect x="${46+c*62}" y="${22+r*70}" width="42" height="42" rx="10" fill="#fff" opacity=".7"/>`)).join('')}<rect x="108" y="92" width="42" height="42" rx="10" fill="#fff" stroke="#000" stroke-width="1.5"/>${flag(117,101,24)}<text x="129" y="149" text-anchor="middle" font-size="11" font-weight="700">Nav Trainer</text>`,
+    save:land+course()+'<rect x="16" y="16" width="238" height="138" fill="#14803a" fill-opacity=".1" stroke="#14803a" stroke-width="3" stroke-dasharray="9 6"/><g transform="translate(276 24)"><path d="M0 18h5v6H0zM8 12h5v12H8zM16 6h5v18h-5z" fill="#8a918a"/><path d="M-2 0l26 26" stroke="#c8102e" stroke-width="3.4" stroke-linecap="round"/></g>',
+    run:land+phone(112,10,96,150,`<text x="160" y="42" text-anchor="middle" font-size="21" font-weight="800">24:07</text><text x="160" y="59" text-anchor="middle" font-size="10.5" font-weight="700">Next: control <tspan fill="#a3238e">3</tspan></text><g transform="translate(120 66) scale(.5)">${hill(60,34,30)}<path d="M0 60C40 40 90 70 160 20" fill="none" stroke="#5aa3cf" stroke-width="3"/>${ctl(118,44,3)}</g><rect x="121" y="122" width="78" height="27" rx="5" fill="#ff6a00"/><text x="160" y="140" text-anchor="middle" font-size="12.5" font-weight="800">Check here</text>`),
+    share:`<rect x="26" y="18" width="172" height="112" rx="7" fill="#fff" stroke="#000" stroke-width="3"/><path d="M84 146h56M112 131v14" stroke="#000" stroke-width="3" stroke-linecap="round"/>${[['1','Sam','31:40'],['2','You','33:12'],['3','Alex','38:55']].map((r,i)=>`${i===1?'<rect x="34" y="56" width="156" height="27" fill="#fff3e8"/>':''}<text x="44" y="${46+i*28}" font-size="14" font-weight="800">${r[0]}</text><text x="66" y="${46+i*28}" font-size="14" font-weight="700">${r[1]}</text><text x="182" y="${46+i*28}" text-anchor="end" font-size="14" font-weight="700">${r[2]}</text>`).join('')}`+phone(222,24,72,126,`<g transform="translate(228 44) scale(.42)">${hill(60,50,40)}${leg(26,130,40,60)}${ctl(40,60,1)}${leg(40,60,108,96)}${ctl(108,96,2)}<polygon points="26,118 38,140 14,140" fill="none" stroke="#a3238e" stroke-width="3"/></g>`)
+  }[k];
+  return `<svg class="pic" viewBox="0 0 320 170" font-family="Archivo,system-ui,sans-serif" aria-hidden="true">${body}</svg>`;
+}
+function tourSteps(){
+  const pc=wide(),tap=pc?'Click':'Tap';
+  return [
+    {k:'set',h:'Set a course',t:[`${tap} the map to place controls, the points people have to find. Drag one to move it, and give it a description like “stream junction”.`,`Use <b>Place start</b> to show where everyone begins.${pc?' <b>3D</b> shows you the shape of the hills.':''}`]},
+    ...(iosSafari()?[{k:'home',h:'Put it on your Home Screen',t:['In Safari, tap the Share button, then <b>Add to Home Screen</b>. It opens full screen, and it’s the one to use outside.','Sign in there too. It keeps its maps separate from Safari.']}]:[]),
+    {k:'save',h:'Save the map before you go',t:[`There’s often no signal in the hills. ${pc?'On your phone, open':'Open'} <b>Offline maps</b>, move the map to where you’re going and save it.`,'GPS works without signal, and so does everything else you need on a run.']},
+    {k:'run',h:pc?'Run it on your phone':'Run it',t:['The map won’t show where you are. Finding out is the point.','Choose <b>Check button</b> to pocket your phone and tap <b>Check here</b> when you think you’ve arrived. Or choose <b>Automatic</b> to have it beep at each control, with the screen on.']},
+    {k:'share',h:'Compare times',t:['Tap <b>Share</b> to send a course to someone. Everyone who runs it can post to the same leaderboard.',`Your courses and runs sync to ${pc?'your phone':'any phone or PC'} when you sign in there.`]}
+  ];
+}
+let tourAt=0;
+function tour(){
+  tourAt=0;tourShow();
+  if(AU&&!AU.tour){AU.tour=true;saveAuth();LS.set('nt.tour',[...LS.get('nt.tour',[]).filter(x=>x!==AU.uid),AU.uid].slice(-20));
+    token().then(t=>t&&http('/auth/v1/user',{method:'PUT',body:JSON.stringify({data:{tour:true}}),headers:{Authorization:'Bearer '+t}}))}
+}
+function tourShow(){
+  const st=tourSteps(),i=tourAt=Math.max(0,Math.min(tourAt,st.length-1)),x=st[i],end=i===st.length-1;
+  sheet(`<div class="top"><span class="note">${i+1} of ${st.length}</span>${end?'':'<button class="link" data-a="close" style="padding:4px 0">Skip</button>'}</div>${tourPic(x.k)}
+  <div class="words"><h2 tabindex="-1" id="tourH">${x.h}</h2>${x.t.map(p=>`<p>${p}</p>`).join('')}</div>
+  ${end?`<button class="btn go wide" data-a="tourNew">Set my first course</button><button class="btn wide" data-a="tourSample">Try the sample course</button><div class="barrow"><button class="btn quiet" data-a="tourBack">Back</button><button class="btn quiet" data-a="close">Close</button></div>`
+  :`<div class="barrow">${i?'<button class="btn quiet" data-a="tourBack">Back</button>':''}<button class="btn go" data-a="tourNext">Next</button></div>`}`);
+  $('#sheet .card').classList.add('tour');$('#tourH').focus({preventScroll:true});
+}
+document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
+
 function wipeDevice(){
   AU=null;saveAuth();dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
   lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
@@ -1029,7 +1081,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v8'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v9'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1293,6 +1345,11 @@ const A={
   finishAsk(){ask('Finish now?','Controls you haven’t found yet will count as missed.','Finish run',finishRun)},
   abandonAsk(){ask('Discard this run?','Your time and progress for this run will be deleted.','Discard run',()=>{stopWatch();try{wl?.release()}catch(e){}R=null;saveRun();go('course',{fit:true})},true)},
   account(){accountSheet()},
+  tour(){tour()},
+  tourNext(){tourAt++;tourShow()},
+  tourBack(){tourAt--;tourShow()},
+  tourNew(){closeSheet();A.newCourse()},
+  tourSample(){closeSheet();addCourse(SAMPLE())},
   async syncNow(b){b.disabled=true;await sync();b.disabled=false},
   signOut,
   async signUp(){const c=creds();if(!c)return;say('Creating your account…');const r=await post('/auth/v1/signup?redirect_to='+back(),c);if(!r.ok){say(authMsg(r));return}if(r.j&&r.j.access_token){takeSession(r.j);signedIn()}else say('Check your email for a confirmation link. Open it, then come back here and sign in. If you already have an account, just sign in.')},
