@@ -327,12 +327,14 @@ const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,int
 function drawPins(){
   lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
     if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
-    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${FLAG(30)}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{C=c;go('course',{fit:true})}).addTo(courseLayer)});
+    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${FLAG(30)}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
 }
 function drawCourse(){
   if(m3)draw3();
   courseLayer.clearLayers();trackLayer.clearLayers();
+  if(view==='area'){drawPins();drawAreas();showMe();return}
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
+  if(view==='edit'&&!navigator.onLine)drawAreas();
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
@@ -356,7 +358,7 @@ function drawCourse(){
 }
 function showMe(){
   if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
-  const vis=last&&(view==='edit'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
+  const vis=last&&(view==='edit'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
 }
 // ================= 3D map (course editor only) =================
@@ -428,6 +430,7 @@ function fitCourse(){
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
+map.on('moveend',()=>{if(view==='area')areaInfo()});
 map.on('zoomend',()=>{if(view!=='home')drawCourse()});
 map.on('click',e=>{
   if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
@@ -456,9 +459,10 @@ function glyph(c){
 // ================= views =================
 function go(v,o={}){close3();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
-  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():resultHTML();
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
+  if(view==='area')areaInfo();
   sizeMap();drawCourse();
   if(view==='course')loadBoard('#lbmini',5);
   if(view==='result')loadBoard('#lbres',20);
@@ -469,11 +473,11 @@ function size2(){
   if(wide()){
     mp.style.top='';mp.style.bottom='';const f=$('.layerfab');if(f)f.style.top='';
     const h=$('#hud'),b=$('#bar'),e=$('#elist');
-    if(view==='run'&&h&&b){b.style.top=h.offsetHeight+'px';b.style.bottom='auto'}
+    if((view==='run'||view==='area')&&h&&b){b.style.top=h.offsetHeight+'px';b.style.bottom='auto'}
     if(e){e.style.top=h.offsetHeight+'px';e.style.bottom=b.offsetHeight+'px'}
     map.invalidateSize({pan:false});return;
   }
-  if(view==='edit'||view==='run'){const h=$('#hud'),b=$('#bar'),t=h?h.offsetHeight:0,bt=b?b.offsetHeight:0;if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=(t+12)+'px'}
+  if(view==='edit'||view==='run'||view==='area'){const h=$('#hud'),b=$('#bar'),t=h?h.offsetHeight:0,bt=b?b.offsetHeight:0;if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=(t+12)+'px'}
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{render();fitCourse()});
@@ -487,12 +491,24 @@ function homeHTML(){
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
+  <button class="crow" data-a="areas" style="margin-top:18px;border-top:1px solid var(--rule)"><span class="cinfo"><b>Offline maps</b><span class="cmeta"><span>${areaSummary()}</span></span></span></button>
   </div>
   <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
 }
 
 // ---------- Course ----------
-function areasFor(c){const k=keyOf(c);return LS.get('nt.areas',[]).filter(a=>a.key===k)}
+// Saved maps that between them cover the whole course and 300 m around it, or [] if there's a gap
+const getAreas=()=>LS.get('nt.areas',[]),putAreas=a=>LS.set('nt.areas',a.slice(0,100));
+function areasFor(c){
+  const q=allPts(c),all=getAreas();if(!q.length)return [];
+  const la=q.map(p=>p.lat),ln=q.map(p=>p.lng),dy=300/111320,dx=dy/Math.cos(la[0]*Math.PI/180),S=Math.min(...la)-dy,N=Math.max(...la)+dy,W=Math.min(...ln)-dx,E=Math.max(...ln)+dx;
+  for(const layer of new Set(all.map(a=>a.layer))){
+    const as=all.filter(a=>a.layer===layer&&a.b&&!a.fail&&a.z>=15),used=new Set();let ok=as.length>0;
+    for(let i=0;ok&&i<=10;i++)for(let j=0;j<=10;j++){const y=S+(N-S)*i/10,x=W+(E-W)*j/10,h=as.find(a=>y>=a.b[0]&&y<=a.b[2]&&x>=a.b[1]&&x<=a.b[3]);if(!h){ok=false;break}used.add(h)}
+    if(ok)return [...used];
+  }
+  const k=keyOf(c);return all.filter(a=>a.key===k&&!a.b);
+}
 function courseHTML(){
   const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C);
   const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
@@ -1013,37 +1029,120 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v7'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v8'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
-function offSheet(){
-  if(!OFF){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
+const abt=x=>x<1048576?'under 1 MB':'about '+mb(x);
+const areaSize=a=>a.bytes||a.n*20000;
+const layerOf=a=>LAYERS.find(l=>l.name===a.layer)||LAYERS.find(l=>a.layer&&a.layer.startsWith(l.name));
+const areaTiles=a=>{const l=layerOf(a);return l&&a.b?tileUrls(L.latLngBounds([a.b[0],a.b[1]],[a.b[2],a.b[3]]),l,a.z):[]};
+function areaSummary(){const a=getAreas();return a.length?`${a.length} saved, ${abt(a.reduce((t,x)=>t+areaSize(x),0))}`:'Save the map for places with no signal'}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function getTile(u){
+  for(let k=0;;k++){
+    let r;try{r=await fetch(u,{mode:'cors'})}catch(e){try{r=await fetch(u,{mode:'no-cors'})}catch(e2){r=null}}
+    if(r&&(r.ok||r.type==='opaque'||r.status===404||r.status===204))return r;
+    if(k>=3||(dl&&dl.stop)||!navigator.onLine)return null;await nap(r&&r.status===429?4000*(k+1):700*(k+1)); // busy server: ease off
+  }
+}
+// Download one area, then record it. a = {id,name,layer,z,b:[s,w,n,e]}
+async function saveArea(a){
+  if(dl)return null;const urls=areaTiles(a);if(!urls.length||urls.length>MAXT)return null;
+  const me_=dl={n:0,fail:0,stop:false,full:false,bytes:0,had:0};let i=0,lock=null;
+  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}try{navigator.storage?.persist?.()}catch(e){}
+  const cache=await caches.open('nt-tiles');
+  const upd=()=>{const d=me_.n+me_.fail,b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=100*d/urls.length+'%';if(t)t.textContent=`Saving ${nice(d)} of ${nice(urls.length)} tiles${me_.fail?', '+me_.fail+' failed':''}. Keep the app open.`};
+  const work=async()=>{while(i<urls.length&&!me_.stop){const u=urls[i++],k=tileKey(u);
+    try{
+      if(await cache.match(k,{ignoreVary:true})){me_.n++;me_.had++}
+      else{const r=await getTile(u);if(!r)me_.fail++;else if(r.status===404||r.status===204)me_.n++;else{if(r.type!=='opaque')me_.bytes+=(await r.clone().blob()).size;await cache.put(k,r);me_.n++}}
+    }catch(e){me_.fail++;if(e&&e.name==='QuotaExceededError'){me_.full=true;me_.stop=true}}
+    upd()}};
+  await Promise.all(Array.from({length:6},work));
+  dl=null;try{lock?.release()}catch(e){}
+  const got=me_.n-me_.had,avg=got&&me_.bytes?me_.bytes/got:20000;
+  const prev=getAreas().find(x=>x.id===a.id);
+  if(!me_.stop){const l=getAreas().filter(x=>x.id!==a.id);l.unshift({...a,n:me_.n,fail:me_.fail,bytes:Math.round(me_.bytes+me_.had*avg),t:Date.now()});putAreas(l);if(prev&&prev.b)await dropTiles(prev,getAreas())}
+  else if(!prev)await dropTiles(a); // don't leave a half-saved area taking up space
+  return me_;
+}
+// remove an area's tiles, except those another saved area still needs
+async function dropTiles(a,others=getAreas().filter(x=>x.id!==a.id)){
+  const keep=new Set(others.flatMap(areaTiles).map(tileKey)),old=getAreas().some(x=>!x.b);
+  if(old)return;const c=await caches.open('nt-tiles'),ks=areaTiles(a).map(tileKey).filter(k=>!keep.has(k));
+  for(let i=0;i<ks.length;i+=60)await Promise.all(ks.slice(i,i+60).map(k=>c.delete(k,{ignoreVary:true})));
+}
+const dlResult=(r,what)=>!r?'':r.full?'Your phone is out of space for maps. Delete an old area and try again.':r.stop?'Stopped. Nothing was saved.':r.fail?`${nice(r.fail)} of ${nice(r.n+r.fail)} tiles didn’t download, so there are gaps. Save again to fill them.`:`Saved. ${what} now works offline.`;
+const needApp=()=>sheet(`<h2>Offline maps</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p><button class="btn wide quiet" data-a="close">Close</button>`);
+const swNote=()=>navigator.serviceWorker.controller?'':'<p class="warn">Close and reopen the app once with signal to finish setting up offline mode.</p>';
+
+// ---------- list of saved maps ----------
+function areasSheet(msg){
+  if(!OFF){needApp();return}const l=getAreas();
+  sheet(`<h2>Offline maps</h2><p class="note" style="font-size:16px">Set and run courses anywhere inside a saved area with no signal. Maps are saved on this device only.</p>${swNote()}
+  ${l.length?`<div class="list">${l.map(a=>`<div style="display:flex;gap:10px;align-items:center"><span style="flex:1"><b>${esc(a.name)}</b><br><span class="note">${esc(a.layer)}, ${abt(areaSize(a))}, ${new Date(a.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}${a.fail?`<br><span style="color:var(--bad)">${nice(a.fail)} tiles missing</span>`:''}</span></span>${a.b?`${a.fail?`<button class="btn sm" data-a="areaFix" data-id="${esc(a.id)}">Fill gaps</button>`:''}<button class="btn sm quiet" data-a="areaDel" data-id="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">Delete</button>`:''}</div>`).join('')}</div>`:''}
+  <p class="note" id="dlinfo" role="status">${esc(msg||'')}</p><div class="prog-bar" ${dl?'':'hidden'}><i id="dlbar"></i></div>
+  <button class="btn go wide" data-a="areaNew">Save an area</button><button class="btn wide quiet" data-a="close">Close</button>
+  ${l.length?'<button class="link" data-a="dlclear">Delete all offline maps on this device</button>':''}`);
+}
+// ---------- pick an area: whatever is on screen ----------
+function areaHTML(){
+  return `<div id="hud" class="hud edit"><button class="btn sm" data-a="areaCancel">Cancel</button><input id="aName" class="namein" value="${esc(nextAreaName())}" aria-label="Area name" maxlength="40" autocomplete="off"></div>
+  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div>
+  <div id="bar" class="bar"><p class="tip">Move and zoom the map until it shows the area you want. Everything you can see will be saved.</p>
+  <p class="meta" id="dlinfo" role="status" style="margin:0;font-size:16px;color:var(--ink)"></p><div class="prog-bar"><i id="dlbar"></i></div>
+  <button class="btn go wide" data-a="areaSave" id="aSave">Save this area</button></div>`;
+}
+const nextAreaName=()=>{const h=new Set(getAreas().map(a=>a.name));let i=1;while(h.has('Area '+i))i++;return 'Area '+i};
+const viewBox=()=>{const b=map.getBounds();return[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>+v.toFixed(5))};
+const newArea=()=>({id:uid(),name:($('#aName').value.trim()||nextAreaName()).slice(0,40),layer:curLayer.name,z:Math.min(16,curLayer.nat),b:viewBox()});
+function countTiles(b,z1){let n=0;const B=L.latLngBounds([b[0],b[1]],[b[2],b[3]]);for(let z=10;z<=z1;z++)n+=(lon2x(B.getEast(),z)-lon2x(B.getWest(),z)+1)*(lat2y(B.getSouth(),z)-lat2y(B.getNorth(),z)+1);return n}
+function areaInfo(){
+  const t=$('#dlinfo'),s_=$('#aSave');if(!t||!s_||dl)return;
+  const b=viewBox(),n=countTiles(b,Math.min(16,curLayer.nat)),w=dist(b[0],b[1],b[0],b[3])/1000,h=dist(b[0],b[1],b[2],b[1])/1000,f=v=>v>=10?Math.round(v):v.toFixed(1);
+  const big=n>MAXT;t.textContent=`${f(w)} × ${f(h)} km. `+(big?'Too big to save in one go, so zoom in. You can save several areas side by side.':`${n<53?'Under 1 MB':'About '+mb(n*20000)}.`)+(navigator.onLine?'':' You need signal to save a map.');
+  t.style.color=big?'var(--bad)':'';s_.disabled=big||!navigator.onLine;sizeMap();
+}
+function drawAreas(){getAreas().filter(a=>a.b&&a.layer===curLayer.name).forEach(a=>L.rectangle([[a.b[0],a.b[1]],[a.b[2],a.b[3]]],{color:a.fail?'#c8102e':'#14803a',weight:2.5,dashArray:'7 5',fillOpacity:view==='area'?.08:0,interactive:false}).addTo(courseLayer))}
+async function areaSave(b){
+  const a=newArea(),need=countTiles(a.b,a.z)*20000;
+  try{const e=await navigator.storage.estimate();if(e.quota&&e.quota-e.usage<need*1.1){$('#dlinfo').textContent=`Not enough space. This needs ${abt(need)} and the app has ${mb(Math.max(0,e.quota-e.usage))} left.`;return}}catch(e){}
+  b.disabled=true;b.textContent='Saving…';$('#aName').disabled=true;
+  for(const h of ['dragging','touchZoom','scrollWheelZoom','doubleClickZoom','boxZoom','keyboard'])map[h]&&map[h].disable();
+  const r=await saveArea(a);mapFree();
+  if(view!=='area')return;if(r&&r.stop&&!r.full){areaInfo();return}
+  go('home',{fit:true});areasSheet(dlResult(r,a.name));
+}
+const mapFree=()=>{for(const h of ['dragging','touchZoom','scrollWheelZoom','doubleClickZoom','boxZoom','keyboard'])map[h]&&map[h].enable()};
+addEventListener('online',()=>{if(view==='area')areaInfo()});addEventListener('offline',()=>{if(view==='area')areaInfo()});
+
+// ---------- one course ----------
+function offSheet(msg){
+  if(!OFF){needApp();return}
   if(!C.cps.length){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Add some controls first. The offline map covers the course plus 1.5 km around it.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
   const saved=areasFor(C);
-  sheet(`<h2>Offline map</h2>
+  sheet(`<h2>Offline map</h2>${swNote()}
+  ${saved.length?`<p class="warn" style="border-color:var(--ok);background:#e3f2e7">This course is covered by ${saved.map(a=>esc(a.name)+' ('+esc(a.layer)+')').join(' and ')}. You don’t need to save it again.</p>`:''}
   <p class="note" style="font-size:16px">Saves the ${esc(curLayer.name)} map for this course plus 1.5 km around it, so it works with no signal. GPS works without signal too.</p>
-  ${saved.length?`<p class="warn" style="border-color:var(--ok);background:#e3f2e7">Saved: ${saved.map(a=>esc(a.layer)+' (zoom '+a.z+', '+new Date(a.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').join('; ')}</p>`:''}
   <label class="lbl">Detail<select id="dz" class="field"><option value="15">Good (zoom 15)</option><option value="16" selected>${curLayer.nat>16?'Best for navigation':'Full detail'} (zoom 16)</option>${curLayer.nat>16?'<option value="17">Maximum (zoom 17)</option>':''}</select></label>
-  <p class="note" id="dlinfo"></p><div class="prog-bar"><i id="dlbar"></i></div>
-  <button class="btn go wide" data-a="dlgo" id="dlgo">Save offline map</button>
+  <p class="note" id="dlinfo" role="status"></p><div class="prog-bar"><i id="dlbar"></i></div>
+  <button class="btn ${saved.length?'':'go'} wide" data-a="dlgo" id="dlgo">Save offline map</button>
   <div class="barrow"><button class="btn quiet" data-a="dlstop">Stop</button><button class="btn quiet" data-a="close">Close</button></div>
   <p class="note">To save a different map, change it with the Map button first. On iPhone, save maps from the Home Screen app, which keeps its own storage separate from Safari.</p>
-  <button class="link" data-a="dlclear">Delete all offline maps on this phone</button>`);
-  dlInfo();
+  <button class="link" data-a="areas">See all offline maps</button>`);
+  dlInfo();if(msg)$('#dlinfo').textContent=msg;
 }
-function dlInfo(){const el=$('#dlinfo');if(!el)return;const n=tileUrls(dlBounds(),curLayer,+$('#dz').value).length;el.textContent=n>MAXT?`${nice(n)} map tiles is too many. Choose less detail.`:`${nice(n)} map tiles, about ${Math.max(1,Math.round(n*.02))} MB.`;$('#dlgo').disabled=n>MAXT||!!dl;if(!navigator.serviceWorker.controller)el.textContent+=' Close and reopen the app once while online to finish setting up offline mode.'}
+const courseBox=c=>{const o=C;C=c;const b=dlBounds();C=o;return[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()]};
+function dlInfo(){const el=$('#dlinfo');if(!el||!$('#dz')||dl)return;const n=countTiles(courseBox(C),Math.min(+$('#dz').value,curLayer.nat));el.textContent=n>MAXT?`${nice(n)} map tiles is too many. Choose less detail, or save the ground in parts from Offline maps on the Courses screen.`:`${nice(n)} map tiles, ${abt(n*20000)}.`;$('#dlgo').disabled=n>MAXT}
 async function dlGo(){
-  const z=+$('#dz').value,urls=tileUrls(dlBounds(),curLayer,z);if(urls.length>MAXT||dl)return;
-  dl={n:0,fail:0,stop:false};$('#dlgo').disabled=true;$('#dlgo').textContent='Saving…';
-  const cache=await caches.open('nt-tiles');let i=0;
-  const upd=()=>{const b=$('#dlbar'),t=$('#dlinfo');if(b)b.style.width=(100*(dl.n+dl.fail)/urls.length)+'%';if(t)t.textContent=`Saving ${nice(dl.n+dl.fail)} of ${nice(urls.length)} tiles${dl.fail?', '+dl.fail+' failed':''}`};
-  const work=async()=>{while(i<urls.length&&!dl.stop){const u=urls[i++];try{if(await cache.match(tileKey(u),{ignoreVary:true}))dl.n++;else{let r;try{r=await fetch(u,{mode:'cors'})}catch(e){r=await fetch(u,{mode:'no-cors'})}if(r.ok||r.type==='opaque'){await cache.put(tileKey(u),r);dl.n++}else dl.fail++}}catch(e){dl.fail++}upd()}};
-  await Promise.all(Array.from({length:6},work));
-  const res=dl;dl=null;
-  if(res.n&&!res.stop){const a=LS.get('nt.areas',[]).filter(x=>!(x.key===keyOf(C)&&x.layer===curLayer.name));a.unshift({key:keyOf(C),name:C.name,layer:curLayer.name,z,n:res.n,t:Date.now()});LS.set('nt.areas',a.slice(0,50))}
-  offSheet();const t=$('#dlinfo');if(t)t.textContent=res.stop?`Stopped after ${nice(res.n)} tiles.`:res.fail?`Saved ${nice(res.n)} tiles, ${res.fail} failed. Save again to fill the gaps.`:`Saved. This course’s map now works offline.`;
-  if(view==='course')render();
+  if(dl)return;const c=C,z=Math.min(+$('#dz').value,curLayer.nat),id='c-'+c.id+'-'+curLayer.name;
+  $('#dlgo').disabled=true;$('#dlgo').textContent='Saving…';
+  const r=await saveArea({id,name:c.name,layer:curLayer.name,z,b:courseBox(c),key:keyOf(c)});
+  if(view==='course'&&C&&C.id===c.id){const open=!!$('#dz');render();if(open)offSheet(dlResult(r,'This course’s map'));else if(r)toast(dlResult(r,'This course’s map'))}
 }
+// older saves were filed by course only: give them their real outline where the course still exists
+{const l=getAreas();if(l.some(a=>!a.b)){l.forEach(a=>{if(!a.id)a.id=uid();if(!a.b){const c=lib.find(x=>x.cps.length&&keyOf(x)===a.key);if(c)a.b=courseBox(c)}});putAreas(l)}}
 
 // ================= print =================
 const PAPER={A4:[210,297],A3:[297,420]},SCALES=[5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
@@ -1153,7 +1252,19 @@ const A={
   resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   three:toggle3,
-  layers:layersSheet,share:shareSheet,print:printSheet,offline:offSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
+  layers:layersSheet,
+  areas(){areasSheet()},
+  areaNew(){
+    const from=view;closeSheet();if(from!=='course')C=null;go('area');
+    if(from==='home'&&!wide()){if(last)map.setView([last.lat,last.lng],12,{animate:false});else if(lib.some(c=>c.cps.length))map.fitBounds(L.latLngBounds(lib.flatMap(allPts).map(p=>[p.lat,p.lng])),{maxZoom:12,animate:false})}
+    else map.setView(map.getCenter(),Math.min(map.getZoom(),13),{animate:false});
+    if(!last&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{timeout:10000});
+    drawCourse();areaInfo();
+  },
+  areaCancel(){if(dl)dl.stop=true;mapFree();go('home',{fit:true})},
+  areaSave,
+  async areaFix(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a||dl)return;if(!navigator.onLine){$('#dlinfo').textContent='You need signal to download maps.';return}document.querySelectorAll('.prog-bar').forEach(x=>x.hidden=false);b.disabled=true;const r=await saveArea({id:a.id,name:a.name,layer:a.layer,z:a.z,b:a.b,key:a.key});if($('#dlinfo'))areasSheet(dlResult(r,a.name))},
+  areaDel(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a)return;ask(`Delete “${a.name}”?`,'This removes the saved map from this device. Your courses stay.','Delete map',async()=>{putAreas(getAreas().filter(x=>x.id!==a.id));await dropTiles(a);if(view==='home'||view==='course')render();areasSheet()},true)},share:shareSheet,print:printSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
   edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
   editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}go('course',{fit:true});sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
@@ -1196,8 +1307,8 @@ const A={
   async pasteClip(){try{$('#plink').value=await navigator.clipboard.readText();A.pasteAdd()}catch(e){$('#plerr').textContent='Couldn’t read the clipboard. Press and hold in the box and choose Paste.'}},
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
   nshare(){navigator.share({title:C.name,text:`Nav Trainer course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
-  dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
-  dlclear(){ask('Delete all offline maps?','Every saved map on this phone will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course')render()},true)},
+  offline(){offSheet()},dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
+  dlclear(){ask('Delete all offline maps?','Every saved map on this device will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course'||view==='home')render()},true)},
   pgo:pGo,
   pshare(){navigator.share({files:[printOut],title:C.name}).catch(()=>{})},
   psave(){saveBlob(printOut,printOut.name)}
@@ -1213,7 +1324,7 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
-  else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render()}
+  else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale)$/.test(t.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}
 });

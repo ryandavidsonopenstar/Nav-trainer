@@ -1,5 +1,5 @@
 // Nav trainer service worker: keeps the app and downloaded map tiles available offline.
-const APP = 'nt-app-v7';
+const APP = 'nt-app-v8';
 const TILES = 'nt-tiles';
 const SHELL = [
   './index.html',
