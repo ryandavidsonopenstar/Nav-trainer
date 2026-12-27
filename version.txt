@@ -1,1 +1,1 @@
-tour 23:50Z
+print 01:26Z

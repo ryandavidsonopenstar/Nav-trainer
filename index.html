@@ -311,6 +311,38 @@ function nztm(lat,lng){
   const y=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*Cc+4*Cc*Cc)*A**4/24+(61-58*T+T*T+600*Cc-330*ep2)*A**6/720));
   return[Math.round((1600000+x)/10)*10,Math.round((10000000+y)/10)*10];
 }
+// exact NZTM, and back again, for drawing the grid
+const TM={a:6378137,k:.9996,e2:.00669438002290};
+TM.m=p=>{const e=TM.e2,e4=e*e,e6=e4*e;return TM.a*((1-e/4-3*e4/64-5*e6/256)*p-(3*e/8+3*e4/32+45*e6/1024)*Math.sin(2*p)+(15*e4/256+45*e6/1024)*Math.sin(4*p)-(35*e6/3072)*Math.sin(6*p))};
+function toNZTM(lat,lng){
+  const {a,k,e2}=TM,ep=e2/(1-e2),p=lat*Math.PI/180,A=(lng-173)*Math.PI/180*Math.cos(p),N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,c=ep*Math.cos(p)**2;
+  return[1600000+k*N*(A+(1-T+c)*A**3/6+(5-18*T+T*T+72*c-58*ep)*A**5/120),10000000+k*(TM.m(p)+N*Math.tan(p)*(A*A/2+(5-T+9*c+4*c*c)*A**4/24+(61-58*T+T*T+600*c-330*ep)*A**6/720))];
+}
+function fromNZTM(E,Nn){
+  const {a,k,e2}=TM,ep=e2/(1-e2),mu=(Nn-10000000)/k/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256)),q=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const f=mu+(3*q/2-27*q**3/32)*Math.sin(2*mu)+(21*q*q/16-55*q**4/32)*Math.sin(4*mu)+151*q**3/96*Math.sin(6*mu)+1097*q**4/512*Math.sin(8*mu);
+  const c=ep*Math.cos(f)**2,T=Math.tan(f)**2,w=1-e2*Math.sin(f)**2,N=a/Math.sqrt(w),R_=a*(1-e2)/w**1.5,D=(E-1600000)/(N*k);
+  return[(f-N*Math.tan(f)/R_*(D*D/2-(5+3*T+10*c-4*c*c-9*ep)*D**4/24+(61+90*T+298*c+45*T*T-252*ep-3*c*c)*D**6/720))*180/Math.PI,173+(D-(1+2*T+c)*D**3/6+(5-2*c+28*T-3*c*c+8*ep+24*T*T)*D**5/120)/Math.cos(f)*180/Math.PI];
+}
+// Magnetic declination in degrees east of true north, from the World Magnetic Model 2025 (NOAA/BGS, valid 2025 to 2030)
+const WMM=("-29351.8,0,12,0 -1410.8,4545.4,9.7,-21.5 -2556.6,0,-11.6,0 2951.1,-3133.6,-5.2,-27.7 1649.3,-815.1,-8,-12.1 1361,0,-1.3,0 -2404.1,-56.6,-4.2,4 1243.8,237.5,.4,-.3 453.6,-549.5,-15.6,-4.1 895,0,-1.6,0 799.5,278.6,-2.4,-1.1 55.7,-133.9,-6,4.1 -281.1,212,5.6,1.6 12.1,-375.6,-7,-4.4 -233.2,0,.6,0 368.9,45.4,1.4,-.5 187.2,220.2,0,2.2 -138.7,-122.9,.6,.4 -142,43,2.2,1.7 20.9,106.1,.9,1.9 64.4,0,-.2,0 63.8,-18.4,-.4,.3 76.9,16.8,.9,-1.6 -115.7,48.8,1.2,-.4 -40.9,-59.8,-.9,.9 14.9,10.9,.3,.7 -60.7,72.7,.9,.9 79.5,0,-0,0 -77,-48.9,-.1,.6 -8.8,-14.4,-.1,.5 59.3,-1,.5,-.8 15.8,23.4,-.1,0 2.5,-7.4,-.8,-1 -11.1,-25.1,-.8,.6 14.2,-2.3,.8,-.2 23.2,0,-.1,0 10.8,7.1,.2,-.2 -17.5,-12.6,0,.5 2,11.4,.5,-.4 -21.7,-9.7,-.1,.4 16.9,12.7,.3,-.5 15,.7,.2,-.6 -16.8,-5.2,-0,.3 .9,3.9,.2,.2 4.6,0,-0,0 7.8,-24.8,-.1,-.3 3,12.2,.1,.3 -.2,8.3,.3,-.3 -2.5,-3.3,-.3,.3 -13.1,-5.2,0,.2 2.4,7.2,.3,-.1 8.6,-.6,-.1,-.2 -8.7,.8,.1,.4 -12.9,10,-.1,.1 -1.3,0,.1,0 -6.4,3.3,0,0 .2,0,.1,-0 2,2.4,.1,-.2 -1,5.3,-0,.1 -.6,-9.1,-.3,-.1 -.9,.4,0,.1 1.5,-4.2,-.1,0 .9,-3.8,-.1,-.1 -2.7,.9,-0,.2 -3.9,-9.1,-0,-0 2.9,0,0,0 -1.5,0,-0,-0 -2.5,2.9,0,.1 2.4,-.6,0,-0 -.6,.2,0,.1 -.1,.5,-.1,-0 -.6,-.3,0,-0 -.1,-1.2,-0,.1 1.1,-1.7,-.1,-0 -1,-2.9,-.1,0 -.2,-1.8,-.1,0 2.6,-2.3,-.1,0 -2,0,0,0 -.2,-1.3,0,-0 .3,.7,-0,0 1.2,1,-0,-.1 -1.3,-1.4,-0,.1 .6,-0,-0,-0 .6,.6,.1,-0 .5,-.1,-0,-0 -.1,.8,0,0 -.4,.1,0,-0 -.2,-1,-.1,-0 -1.3,.1,-0,0 -.7,.2,-.1,-.1").split(' ').map(r=>r.split(',').map(Number));
+function declination(lat,lng,when=new Date()){
+  const y=when.getFullYear()+(when-new Date(when.getFullYear(),0,1))/31557600000,dt=y-2025,ra=Math.PI/180,p=lat*ra,L_=lng*ra;
+  const N=TM.a/Math.sqrt(1-TM.e2*Math.sin(p)**2),x=N*Math.cos(p),z=N*(1-TM.e2)*Math.sin(p),r=Math.hypot(x,z),pc=Math.asin(z/r),ct=Math.sin(pc),st=Math.cos(pc);
+  const P=[[1]],Q=[[0]];let X=0,Y=0,Z=0,i=0; // Schmidt semi-normalised Legendre functions and their slopes
+  for(let n=1;n<=12;n++){P[n]=[];Q[n]=[];const rr=(6371200/r)**(n+2);
+    for(let m=0;m<=n;m++){
+      if(m===n){const k=n===1?1:Math.sqrt(1-1/(2*n));P[n][n]=k*st*P[n-1][n-1];Q[n][n]=k*(st*Q[n-1][n-1]+ct*P[n-1][n-1])}
+      else{const d=Math.sqrt(n*n-m*m),b=n-1>m?Math.sqrt((n-1)**2-m*m):0;P[n][m]=((2*n-1)*ct*P[n-1][m]-(b?b*P[n-2][m]:0))/d;Q[n][m]=((2*n-1)*(ct*Q[n-1][m]-st*P[n-1][m])-(b?b*Q[n-2][m]:0))/d}
+      const [g0,h0,g1,h1]=WMM[i++],g=g0+dt*g1,h=h0+dt*h1,c=Math.cos(m*L_),q=Math.sin(m*L_),a=g*c+h*q;
+      X+=rr*a*Q[n][m];Y+=rr*m*(g*q-h*c)*P[n][m]/st;Z-=(n+1)*rr*a*P[n][m];
+    }}
+  const t=pc-p;return Math.atan2(Y,X*Math.cos(t)-Z*Math.sin(t))/ra;
+}
+// which way grid north points, in degrees east of true north
+function gridNorth(lat,lng){const [E,N]=toNZTM(lat,lng),a=fromNZTM(E,N-500),b=fromNZTM(E,N+500);return Math.atan2((b[1]-a[1])*Math.cos(lat*Math.PI/180),b[0]-a[0])*180/Math.PI}
+const sc=n=>n<10000?String(n):nice(n);
+const degEW=d=>`${Math.abs(d).toFixed(1)}° ${d<0?'west':'east'}`;
 const gridRef=p=>{const [E,N]=nztm(p.lat,p.lng);return E+' '+N};
 
 // ================= map =================
@@ -1081,7 +1113,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v9'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v10'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1197,19 +1229,19 @@ async function dlGo(){
 {const l=getAreas();if(l.some(a=>!a.b)){l.forEach(a=>{if(!a.id)a.id=uid();if(!a.b){const c=lib.find(x=>x.cps.length&&keyOf(x)===a.key);if(c)a.b=courseBox(c)}});putAreas(l)}}
 
 // ================= print =================
-const PAPER={A4:[210,297],A3:[297,420]},SCALES=[5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
+const PAPER={A4:[210,297],A3:[297,420]},SCALES=[2500,5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
 const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
 function printPlan(o){
   const q=allPts(C),la=q.map(p=>p.lat),ln=q.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
   const clat=(S_+N_)/2,clng=(W_+E_)/2,wM=dist(clat,W_,clat,E_),hM=dist(S_,clng,N_,clng);
   const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
-  const MG=8,FOOT=44,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
-  if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}else fits=(wM+pad*.5)*1000/S<=mw&&(hM+pad*.5)*1000/S<=mh;
-  return{pw,ph,MG,FOOT,mw,mh,S,fits,clat,clng,land};
+  const MG=8,FOOT=54,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
+  if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}else fits=wM*1000/S<=mw-20&&hM*1000/S<=mh-20;
+  return{pw,ph,MG,FOOT,mw,mh,S,fits,clat,clng,land,grid:[100,200,500,1000,2000].find(g=>g*1000/S>=20)||2000};
 }
 async function renderPrint(o,prog){
   const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
-  const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,W,H);
   const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp)))),k=(156543.03392*cosl/2**z)/mpp;
   const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh),[cx,cy]=merc(P.clat,P.clng,z),left=cx-mwp/2/k,top=cy-mhp/2/k,jobs=[];
   for(let tx=Math.floor(left/256);tx<=Math.floor((left+mwp/k)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+mhp/k)/256);ty++)jobs.push([tx,ty]);
@@ -1219,6 +1251,22 @@ async function renderPrint(o,prog){
     try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}done++;prog(done,jobs.length)}};
   await Promise.all(Array.from({length:6},work));
   const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
+  // NZTM grid, labelled outside the frame the way Topo50 sheets are
+  if(o.grid){
+    const back=(x,y)=>{const s=256*2**z,X=(left+(x-x0)/k)/s,Y=(top+(y-y0)/k)/s;return[Math.atan(Math.sinh(Math.PI*(1-2*Y)))*180/Math.PI,X*360-180]};
+    const cor=[[0,0],[1,0],[0,1],[1,1]].map(([i,j])=>toNZTM(...back(x0+i*mwp,y0+j*mhp))),step=P.grid,labels=[];
+    const lo=q=>Math.floor(Math.min(...cor.map(c=>c[q]))/step)*step,hi=q=>Math.ceil(Math.max(...cor.map(c=>c[q]))/step)*step,E0=lo(0),E1=hi(0),N0=lo(1),N1=hi(1);
+    const at=(E,N)=>P2(...fromNZTM(E,N));
+    g.lineCap='butt';
+    for(const vert of [true,false])for(let v=vert?E0:N0;v<=(vert?E1:N1);v+=step){
+      const pts=[];for(let i=0;i<=12;i++)pts.push(vert?at(v,N0+(N1-N0)*i/12):at(E0+(E1-E0)*i/12,v));
+      const main=v%1000===0;g.strokeStyle=main?'rgba(20,80,150,.75)':'rgba(20,80,150,.5)';g.lineWidth=px(main?.22:.13);
+      g.beginPath();pts.forEach((q,i)=>g[i?'lineTo':'moveTo'](q[0],q[1]));g.stroke();
+      // where it meets each side of the frame
+      const a=vert?1:0,b=1-a;for(const [side,edge] of vert?[['t',y0],['b',y0+mhp]]:[['l',x0],['r',x0+mwp]])for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];if((p[a]-edge)*(q[a]-edge)<=0&&p[a]!==q[a]){labels.push([side,v,p[b]+(q[b]-p[b])*(edge-p[a])/(q[a]-p[a])]);break}}
+    }
+    P.labels=labels;
+  }
   const pur='#a3238e',r=px(3),xy=C.cps.map(c=>P2(c.lat,c.lng)),sxy=C.start?P2(C.start.lat,C.start.lng):null,seqP=C.ordered&&sxy?[sxy,...xy]:xy;
   g.strokeStyle=pur;g.lineWidth=px(.4);g.lineCap='round';
   if(C.ordered)for(let j=1;j<seqP.length;j++){const a=seqP[j-1],b=seqP[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;const ra=(sxy&&j===1?r*1.25:r*1.1);g.beginPath();g.moveTo(a[0]+ux*ra,a[1]+uy*ra);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
@@ -1228,19 +1276,37 @@ async function renderPrint(o,prog){
   xy.forEach(([x,y],j)=>{const t=String(j+1);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
   g.restore();g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
   const nx=x0+mwp-px(9),ny=y0+px(5);g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.fill();g.stroke();
-  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(9.5));g.textAlign='left';
+  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(10.4));
+  if(P.labels){ // full number, with the two digits you quote in a grid reference picked out
+    g.fillStyle='#144f96';g.textBaseline='alphabetic';
+    const draw=v=>{const t=String(v),p=[[t.slice(0,2),500,2],[t.slice(2,4),800,3],[t.slice(4),500,2]];let w=0;const f=(b,h)=>g.font=`${b} ${px(h)}px Archivo, Helvetica, Arial, sans-serif`;
+      for(const q of p){f(q[1],q[2]);q[3]=g.measureText(q[0]).width+px(.25);w+=q[3]}let x=-w/2;g.textAlign='left';for(const q of p){f(q[1],q[2]);g.fillText(q[0],x,0);x+=q[3]}};
+    for(const [side,v,c] of P.labels){const pad=px(6),max=side==='t'||side==='b'?[x0+pad,x0+mwp-pad]:[y0+pad,y0+mhp-pad];if(c<max[0]||c>max[1])continue;
+      g.save();if(side==='t')g.translate(c,y0-px(.9));else if(side==='b')g.translate(c,y0+mhp+px(3.1));else{g.translate(side==='l'?x0-px(.9):x0+mwp+px(3.1),c);g.rotate(-Math.PI/2)}draw(v);g.restore()}
+  }
+  g.fillStyle='#000';g.textAlign='left';
   const fy=y0+mhp+px(5);g.textBaseline='top';
   g.font=`800 ${px(6.5)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText(C.name,x0,fy);
   g.font=`400 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;
-  [`Scale 1:${nice(P.S)}. Print on ${o.paper} at 100% (actual size).`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`Grid references NZTM2000. Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3)));
+  [`Scale 1:${sc(P.S)}${P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:'Grid references NZTM2000. '}Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3),px(93)));
   const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(24);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
   g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
-  const hasNotes=C.cps.some(p=>p.note),lx=x0+Math.max(px(92),bl+px(20)),colw=px(hasNotes?100:46),rows=8,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
+  // which north is which
+  {
+    const now=new Date(),D=declination(P.clat,P.clng,now),G=gridNorth(P.clat,P.clng),GM=D-G,ox=x0+px(6.5),oy=fy+px(46.5),ln=px(12),ang=d=>d*Math.PI/180;
+    const ray=(d,len,col,w)=>{const x=ox+Math.sin(ang(d))*len,y=oy-Math.cos(ang(d))*len;g.strokeStyle=g.fillStyle=col;g.lineWidth=px(w);g.beginPath();g.moveTo(ox,oy);g.lineTo(x,y);g.stroke();return[x,y]};
+    const [tx,ty]=ray(0,ln,'#000',.35),[mx,my]=ray(D,ln,'#c8102e',.35);
+    g.font=`700 ${px(2.6)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillStyle='#000';g.fillText('True',tx-px(1),ty-px(3.2));g.fillStyle='#c8102e';g.textAlign='left';g.fillText('Mag',mx-px(.6),my-px(3.2));
+    const tl=x0+px(19),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy+px(32),px(76));
+    g.font=`400 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;
+    [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`].forEach((t,j)=>g.fillText(t,tl,fy+px(36.3+j*4.1),px(76)));
+  }
+  const hasNotes=C.cps.some(p=>p.note),lx=x0+Math.max(px(98),bl+px(20)),colw=px(hasNotes?100:46),rows=11,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
   g.font=`700 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls (NZTM E, N)',lx,fy);
   g.font=`400 ${px(2.8)}px Archivo, Helvetica, Arial, sans-serif`;
   if(C.start){const [E,N]=nztm(C.start.lat,C.start.lng);g.fillText(`Start  ${E}  ${N}`,lx+px(46),fy)}
-  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);let t=`${j+1}.  ${E}  ${N}`+(c.note?'   '+c.note:'');while(g.measureText(t).width>colw-px(3)&&t.length>10)t=t.slice(0,-2);g.fillText(t,lx+Math.floor(j/rows)*colw,fy+px(4.6+(j%rows)*3.9))});
+  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);let t=`${j+1}.  ${E}  ${N}`+(c.note?'   '+c.note:'');while(g.measureText(t).width>Math.min(colw,x0+mwp-lx)-px(3)&&t.length>10)t=t.slice(0,-2);g.fillText(t,lx+Math.floor(j/rows)*colw,fy+px(4.6+(j%rows)*3.9))});
   if(C.cps.length>rows*cols)g.fillText(`and ${C.cps.length-rows*cols} more`,lx,fy+px(4.6+rows*3.9));
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total:jobs.length};
@@ -1259,13 +1325,14 @@ let printOut=null;
 function printSheet(){
   sheet(`<h2>Print map</h2><p class="note" style="font-size:16px">A PDF of the ${esc(curLayer.name)} map with the course drawn on, to navigate from on paper.</p>
   <div class="barrow"><label class="lbl" style="flex:1">Paper<select id="pPaper" class="field"><option>A4</option><option>A3</option></select></label><label class="lbl" style="flex:1">Orientation<select id="pOri" class="field"><option value="auto">Best fit</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
-  <label class="lbl">Scale<select id="pScale" class="field"><option value="">Best fit</option>${SCALES.map(s=>`<option value="${s}">1:${nice(s)}</option>`).join('')}</select></label>
+  <label class="lbl">Scale<select id="pScale" class="field"><option value="">Best fit</option>${SCALES.map(s=>`<option value="${s}">1:${sc(s)}</option>`).join('')}</select></label>
+  <label class="tog"><input type="checkbox" id="pGrid" ${cfg.noGrid?'':'checked'}><span>Grid lines</span></label>
   <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
   <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button>`);
   pInfo();
 }
-const popts=()=>({paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
-function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${nice(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}`}
+const popts=()=>({grid:$('#pGrid').checked,paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
+function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${sc(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}${P.S<=5000&&curLayer.name==='NZ Topo50'?' Topo50 is drawn for 1:50 000, so it looks soft this close up. Satellite is sharper: change it with the Map button first.':''} True north is up. Magnetic north here is ${degEW(declination(P.clat,P.clng))} of true.`}
 async function pGo(){
   const b=$('#pGo');b.disabled=true;b.textContent='Making PDF…';
   try{const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
@@ -1383,7 +1450,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
   else if(t.id==='dz')dlInfo();
-  else if(/^p(Paper|Ori|Scale)$/.test(t.id)){printOut=null;$('#pOut').innerHTML='';pInfo()}
+  else if(/^p(Paper|Ori|Scale|Grid)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd()});
 
