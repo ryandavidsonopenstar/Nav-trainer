@@ -587,7 +587,7 @@ function courseHTML(){
   ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:`<button class="btn go wide" data-a="startSheet" ${n?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
   <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>`}
-  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
+  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
   <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
@@ -657,7 +657,7 @@ function courseSettings(){
   <label class="opt"><input type="radio" name="ord" value="1" ${C.ordered?'checked':''}><span><b>In order</b><small>Visit control 1, then 2, then 3, like a classic orienteering course.</small></span></label>
   <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered?'':'checked'}><span><b>Any order</b><small>Find them in whatever order you like, like a rogaine.</small></span></label></fieldset>
   <label class="lbl">Punch radius<select id="sRad" class="field">${[10,15,20,25,30,40,50,75,100].map(r=>`<option value="${r}" ${r===C.radius?'selected':''}>${r} m</option>`).join('')}</select></label>
-  <p class="note">Moving controls or changing these settings makes it a new course with a fresh leaderboard.</p>
+  <p class="note">Moving controls or changing these settings starts a fresh leaderboard. The old one is kept under Earlier versions.</p>
   <p class="note">How close you need to get for a control to count. Phone GPS is usually within 5–15 m in the open and worse under bush, so 20–30 m suits most courses.</p>
   <button class="btn wide" data-a="close">Done</button>
   <button class="btn wide danger" data-a="delCourseAsk">Delete course</button>`);
@@ -844,6 +844,44 @@ function gpx(){
 
 // ================= leaderboard =================
 const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x',sbH={apikey:SBK,'Content-Type':'application/json'};
+// ---------- earlier versions ----------
+// Changing a course gives it a new key, and so a new leaderboard. Each finished edit files the version
+// it replaced on the course (c.vers), so the old board can always be opened again.
+const snapOf=c=>JSON.parse(JSON.stringify({name:c.name,ordered:c.ordered,radius:c.radius,cps:c.cps,...(c.start?{start:c.start}:{})}));
+const boardN={};
+function startEdit(){LS.set('nt.base',{id:C.id,snap:C.cps.length?snapOf(C):null})}
+// file the version an edit started from. Returns its key if the course really changed.
+function fileVersion(){
+  const b=LS.get('nt.base',null);LS.set('nt.base',null);if(!b||!b.snap)return null;
+  const c=lib.find(x=>x.id===b.id);if(!c||!c.cps.length)return null;
+  const old=keyOf(b.snap),now=keyOf(c);if(old===now)return null;
+  c.vers=[{key:old,until:Date.now(),snap:b.snap},...(c.vers||[]).filter(v=>v.key!==old&&v.key!==now)].slice(0,40);
+  c.updated=Date.now();saveLib();return old;
+}
+// filed versions, plus any older ones this device or account has runs on
+function versionsOf(c){
+  const now=keyOf(c),m=new Map((c.vers||[]).map(v=>[v.key,v]));
+  hist.forEach(h=>{if(h.cid===c.id&&h.key&&h.course&&h.course.cps&&h.course.cps.length&&!m.has(h.key)&&keyOf(h.course)===h.key)m.set(h.key,{key:h.key,until:h.end,snap:h.course})});
+  m.delete(now);return [...m.values()].filter(v=>v.snap&&Array.isArray(v.snap.cps)).sort((a,b)=>b.until-a.until);
+}
+const mergeVers=(a,b)=>{const m=new Map();[...(a||[]),...(b||[])].forEach(v=>{if(v&&v.key&&!m.has(v.key))m.set(v.key,v)});return [...m.values()].sort((x,y)=>y.until-x.until).slice(0,40)};
+const verDate=v=>new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short',year:'numeric'});
+const verMeta=v=>`${v.snap.cps.length} control${v.snap.cps.length===1?'':'s'}, ${lenLabel(v.snap)}, ${v.snap.ordered?'in order':'any order'}`;
+async function versionsSheet(){
+  const c=C,vs=versionsOf(c);
+  sheet(`<h2>Earlier versions</h2><p class="note" style="font-size:16px">Each time “${esc(c.name)}” changes it starts a new leaderboard. The old ones are kept here.</p><div id="vlist" class="note">Loading…</div><button class="btn wide quiet" data-a="board">Back to the current leaderboard</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  let rows=null,err='';
+  try{const r=await fetch(`${SB}/rest/v1/results?course_key=in.(${vs.map(v=>encodeURIComponent(v.key)).join(',')})&select=course_key,runner,time_ms,found,total&order=found.desc,time_ms.asc&limit=1000`,{headers:sbH});if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);rows=await r.json()}catch(e){err=netMsg(e)}
+  const el=$('#vlist');if(!el)return;
+  el.innerHTML=(err?`<p class="warn">${esc(err)}</p>`:'')+`<ul class="courses">${vs.map(v=>{const mine=rows&&rows.filter(x=>x.course_key===v.key),n=mine?new Set(mine.map(x=>String(x.runner).trim().toLowerCase())).size:0,t=mine&&mine[0];
+    return `<li><button class="crow" data-a="openVersion" data-id="${esc(v.key)}">${glyph(v.snap)}<span class="cinfo"><b>Until ${verDate(v)}</b><span class="cmeta"><span>${esc(verMeta(v))}</span></span>${mine?`<span class="${n?'cbest':'cmeta'}">${n?`${n} ${n===1?'person':'people'}, led by ${esc(t.runner)} in ${fmt(+t.time_ms)}`:'No results posted'}</span>`:''}</span></button></li>`}).join('')}</ul>`;
+}
+function versionSheet(key){
+  const v=versionsOf(C).find(x=>x.key===key);if(!v)return;
+  sheet(`<h2>${esc(v.snap.name)}</h2><p class="note" style="font-size:16px">As it was until ${verDate(v)}: ${esc(verMeta(v))}, ${esc(v.snap.radius)} m radius.</p><div id="lbold" class="note">Loading…</div>
+  <button class="btn wide" data-a="copyVersion" data-id="${esc(key)}">Add this version to my courses</button><p class="note">To run it again on this same leaderboard.</p><button class="btn wide quiet" data-a="versions">Back</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  loadBoard('#lbold',500,key);
+}
 async function fetchBoard(key){
   const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${encodeURIComponent(key)}&select=runner,time_ms,found,total,mode,misses,peeks,assisted&order=found.desc,time_ms.asc&limit=500`,{headers:sbH});
   if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);
@@ -855,12 +893,12 @@ function boardHTML(rows,limit){
   const mine=(cfg.runner||'').trim().toLowerCase();
   return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>Found</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}</small></td><td>${esc(x.found)}/${esc(x.total)}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
 }
-async function loadBoard(sel_,limit){
+async function loadBoard(sel_,limit,key=keyOf(C)){
   const el=()=>$(sel_);if(!el())return;
-  try{const rows=await fetchBoard(keyOf(C));if(el())el().innerHTML=rows.length?boardHTML(rows,limit):'No results yet. Run it and post the first time.'}
+  try{const rows=await fetchBoard(key);boardN[key]=rows.length;if(el())el().innerHTML=rows.length?boardHTML(rows,limit):key===keyOf(C)?'No results yet. Run it and post the first time.':'No results were posted on this version.'}
   catch(e){if(el())el().textContent=netMsg(e)}
 }
-function boardSheet(){sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div><button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
+function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
 // 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
 async function sendRun(h){
   const body={run_id:h.id+'-'+h.start.toString(36),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted};
@@ -934,7 +972,7 @@ function sync(){
 }
 async function doSync(who){
   try{
-    const same=()=>AU&&AU.uid===who,meta={course:[],run:[]};let changed=false;
+    const same=()=>AU&&AU.uid===who,meta={course:[],run:[]};let changed=false,syncAgain=false;
     for(const k of ['course','run'])meta[k]=await api(`${IT}?select=id,key,updated,deleted&kind=eq.${k}&order=sort.desc&limit=${k==='run'?300:1000}`);
     if(!same())return false;
     // the same course added separately on two devices becomes one
@@ -962,6 +1000,7 @@ async function doSync(who){
         for(const g of got){
           const x=g.data;if(!x||x.id!==g.id||(isC?!Array.isArray(x.cps):!x.start)||(isC&&g.id===live()))continue;x.updated=g.updated;
           const l=list(),i=l.findIndex(y=>y.id===g.id);if(i>=0&&stamp(l[i])>g.updated)continue;if(dels[kind+':'+g.id]>=g.updated)continue;
+          if(isC&&i>=0&&l[i].vers){const v=mergeVers(x.vers,l[i].vers);if(v.length>(x.vers||[]).length){x.vers=v;x.updated=g.updated+1;syncAgain=true}}
           if(i>=0)l[i]=x;else l.push(x);changed=true;if(isC&&view==='course'&&C&&C.id===x.id)C=x;if(!isC&&V&&V.id===x.id)V=x;
         }
       }
@@ -971,6 +1010,7 @@ async function doSync(who){
     push.forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
     for(const k in dels){const [kind,id]=k.split(':'),m=meta[kind].find(y=>y.id===id);if(!m||m.deleted)delete dels[k]}LS.set('nt.dels',dels);
     if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
+    if(syncAgain)syncSoon();
     // edits made while this was running
     if(lib.some(c=>c.cps.length&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
     return true;
@@ -1160,7 +1200,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v13'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v14'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1424,7 +1464,10 @@ function simTo(ll){
 const SAMPLE=()=>({id:uid(),name:'Sample: Botanic Garden',ordered:true,radius:25,created:Date.now(),cps:[[-41.2806,174.7663,'Path junction'],[-41.2797,174.7701,'Lookout'],[-41.2829,174.7718,'Pond, north end'],[-41.2858,174.7690,'Footbridge'],[-41.2843,174.7652,'Track bend']].map(([lat,lng,note])=>({lat,lng,note}))});
 const A={
   home(){go('home',{fit:true})},
-  newCourse(){C=newCourse();undoStack=[];saveC();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&!C.cps.length)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
+  versions(){versionsSheet()},
+  openVersion(b){versionSheet(b.dataset.id)},
+  copyVersion(b){const v=versionsOf(C).find(x=>x.key===b.dataset.id);if(!v)return;closeSheet();addCourse({...snapOf(v.snap),id:uid(),name:(v.snap.name+' ('+new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').slice(0,60),created:Date.now()})},
+  newCourse(){C=newCourse();undoStack=[];saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&!C.cps.length)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
   sample(){C=SAMPLE();saveC();go('course',{fit:true})},
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
@@ -1444,8 +1487,8 @@ const A={
   areaSave,
   async areaFix(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a||dl)return;if(!navigator.onLine){$('#dlinfo').textContent='You need signal to download maps.';return}document.querySelectorAll('.prog-bar').forEach(x=>x.hidden=false);b.disabled=true;const r=await saveArea({id:a.id,name:a.name,layer:a.layer,z:a.z,b:a.b,key:a.key});if($('#dlinfo'))areasSheet(dlResult(r,a.name))},
   areaDel(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a)return;ask(`Delete “${a.name}”?`,'This removes the saved map from this device. Your courses stay.','Delete map',async()=>{putAreas(getAreas().filter(x=>x.id!==a.id));await dropTiles(a);if(view==='home'||view==='course')render();areasSheet()},true)},share:shareSheet,print:printSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
-  edit(){undoStack=[];placingStart=false;selStart=false;go('edit')},
-  editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();C=null;go('home',{fit:true});return}go('course',{fit:true});sync()},
+  edit(){undoStack=[];placingStart=false;selStart=false;startEdit();go('edit')},
+  editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
   rowSel(b){pickRow(+b.dataset.i)},
@@ -1516,6 +1559,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd()});
 
 // ================= boot =================
+fileVersion(); // an edit that was cut short by the app closing
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
 if(SIM)simInit();
