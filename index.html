@@ -295,7 +295,6 @@ const lenLabel=c=>c.ordered?km(courseLen(c)):km(spread(c))+' across';
 function bestOf(c){const k=keyOf(c),r=hist.filter(h=>h.cid===c.id&&h.key===k&&h.found===h.total);return r.length?Math.min(...r.map(h=>h.end-h.start)):null}
 
 // share links: #c2=name|ordered|radius|lat,lng;...|note^note
-const enc=c=>'c2='+encodeURIComponent([c.name.replace(/\|/g,' '),c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)).join(';'),c.cps.map(p=>encodeURIComponent(p.note||'')).join('^'),c.start?c.start.lat.toFixed(5)+','+c.start.lng.toFixed(5):''].join('|'));
 function dec(s){
   const [n,o,r,p,notes,st]=decodeURIComponent(s).split('|');let start=null;if(st){const [a,b]=st.split(',').map(Number);if(isFinite(a)&&isFinite(b))start={lat:a,lng:b}}const nt=(notes||'').split('^');
   const cps=(p||'').split(';').filter(Boolean).map((x,i)=>{const [lat,lng]=x.split(',').map(Number);let note='';try{note=decodeURIComponent(nt[i]||'').slice(0,60)}catch(e){}return{lat,lng,note}}).filter(q=>isFinite(q.lat)&&isFinite(q.lng));
@@ -1077,21 +1076,43 @@ async function drawQR(url){
     el.innerHTML=`<svg class="qr" ${n>80?'style="width:min(100%,400px)"':''} viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR code for this course"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }catch(e){el.innerHTML='<p class="note">This course is too big for a QR code, or the code couldn’t load. Copy the link instead.</p>'}
 }
+// Short links: the course is kept on the server under a 7-character code. Without signal, the whole course goes in the link.
+const CODE='[a-hjkmnp-z2-9]{7}',codes=LS.get('nt.codes',{});
+async function shortUrl(c){
+  const p=enc3(c).slice(3),k=cyrb(p,3).toString(36);
+  if(!codes[k]&&!SIM){
+    const r=await Promise.race([post('/rest/v1/rpc/share_course',{p}),nap(7000).then(()=>null)]);
+    if(r&&r.ok&&new RegExp('^'+CODE+'$').test(r.j)){codes[k]=r.j;const ks=Object.keys(codes);if(ks.length>200)delete codes[ks[0]];LS.set('nt.codes',codes)}
+  }
+  return codes[k]?linkBase()+'#'+codes[k]:null;
+}
+const shortCode=t=>{const m=String(t).match(new RegExp('#('+CODE+')(?![\\w=%-])','i'));return m?m[1].toLowerCase():null};
+// a course from any kind of link: {c} if found, otherwise {err}
+async function openLink(t){
+  const c=parseLink(t);if(c)return{c};const code=shortCode(t);if(!code)return{err:'That isn’t a course link. Copy the whole link and try again.'};
+  const r=await post('/rest/v1/rpc/open_course',{c:code});
+  if(!r.ok)return{err:'Couldn’t open that course. You need signal the first time you open a link.',retry:true};
+  const d=typeof r.j==='string'?parseLink('#c3='+r.j):null;return d?{c:d}:{err:'No course found for that link. Check it was copied in full.'};
+}
 function shareSheet(){
-  const url=linkBase()+'#'+enc(C);
   sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again.</p>
-  <div id="qr"></div>
+  <div id="qr" style="min-height:min(300px,80vw);display:grid;place-items:center"></div>
   <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link and tap Paste course link there.</p>
-  <input id="shUrl" class="field" readonly value="${esc(url)}" aria-label="Course link">
-  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare">Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink">Copy link</button><button class="btn quiet" data-a="close">Close</button></div>`);
-  drawQR(linkBase()+'#'+enc3(C));
+  <input id="shUrl" class="field" readonly value="Making a link…" aria-label="Course link"><p class="note" id="shNote" role="status" hidden></p>
+  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare" disabled>Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink" disabled>Copy link</button><button class="btn quiet" data-a="close">Close</button></div>`);
+  const box=$('#shUrl'),long=linkBase()+'#'+enc3(C);
+  shortUrl(C).catch(()=>null).then(u=>{
+    if(!box.isConnected)return;box.value=u||long;document.querySelectorAll('#sheet [data-a=nshare],#sheet [data-a=copyLink]').forEach(b=>b.disabled=false);
+    if(!u&&!SIM){const n=$('#shNote');n.hidden=false;n.textContent='No signal, so this is the long version of the link. It works just the same.'}
+    drawQR(u||long);
+  });
 }
 // a course from a link, or null if there isn't one in the text
 function parseLink(t){
   const m=String(t).match(/#(c[23]?)=(\S+)/);if(!m)return null;
   try{const c=m[1]==='c3'?dec3(m[2]):m[1]==='c2'?dec(m[2]):(()=>{const [n,o,r,p]=decodeURIComponent(m[2]).split('|');return dec(encodeURIComponent([n,o,r,p,''].join('|')))})();return c.cps.length?c:null}catch(e){return null}
 }
-function addCourse(nc){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
+function addCourse(nc){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);if(view==='run'||view==='edit'){if(!ex){nc.updated=Date.now();lib.unshift(nc);saveLib()}toast(ex?'You already have that course':'Course added to your list');return}C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
 function pasteSheet(){
   sheet(`<h2>Paste course link</h2><p class="note" style="font-size:16px">Copy a Nav Trainer course link, then paste it here.</p>
   <input id="plink" class="field" placeholder="https://navtrainer.vercel.app/#…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Course link"><p class="note" id="plerr" role="alert" style="color:var(--bad)"></p>
@@ -1113,7 +1134,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v11'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v12'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1440,8 +1461,9 @@ const A={
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
   pasteSheet,
-  pasteAdd(){const c=parseLink($('#plink').value);if(c)addCourse(c);else $('#plerr').textContent='That isn’t a course link. Copy the whole link and try again.'},
+  async pasteAdd(){const b=$('#sheet [data-a=pasteAdd]'),e=$('#plerr');if(b.disabled)return;b.disabled=true;b.textContent='Opening…';e.textContent='';const r=await openLink($('#plink').value);if(!b.isConnected)return;b.disabled=false;b.textContent='Add course';if(r.c)addCourse(r.c);else e.textContent=r.err},
   async pasteClip(){try{$('#plink').value=await navigator.clipboard.readText();A.pasteAdd()}catch(e){$('#plerr').textContent='Couldn’t read the clipboard. Press and hold in the box and choose Paste.'}},
+  openCode(b){closeSheet();openCode(b.dataset.id)},
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
   nshare(){navigator.share({title:C.name,text:`Nav Trainer course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
   offline(){offSheet()},dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
@@ -1471,13 +1493,21 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
 if(SIM)simInit();
+const isLink=()=>/^#c[23]?=/.test(location.hash)||new RegExp('^#'+CODE+'$','i').test(location.hash);
 function takeHash(){
-  const link=location.href;if(!/^#c[23]?=/.test(location.hash))return false;
-  const nc=parseLink(location.hash);history.replaceState(null,'',location.pathname);
-  if(!nc){toast('That course link is damaged');return false}
+  const link=location.href,code=shortCode(location.hash);if(!isLink())return false;
+  history.replaceState(null,'',location.pathname);
+  if(code){setTimeout(()=>openCode(code),0);return false} // show the app straight away and fetch the course behind it
+  const nc=parseLink(link);if(!nc){toast('That course link is damaged');return false}
   addCourse(nc);iosHandoff(link);return true;
 }
-addEventListener('hashchange',()=>{if(view==='run'){if(/^#c[23]?=/.test(location.hash)){history.replaceState(null,'',location.pathname);toast('Finish your run before adding a course')}}else takeHash()});
+async function openCode(code){
+  toast('Opening course…');const r=await openLink('#'+code);
+  if(r.c){const v=view;addCourse(r.c);if(v!=='run'&&v!=='edit')iosHandoff(linkBase()+'#'+code)}
+  else if(view==='run')toast(r.err);
+  else sheet(`<h2>Course not opened</h2><p class="note" style="font-size:16px">${esc(r.err)}</p>${r.retry?`<button class="btn go wide" data-a="openCode" data-id="${esc(code)}">Try again</button>`:''}<button class="btn wide quiet" data-a="close">Close</button>`);
+}
+addEventListener('hashchange',()=>{if(view==='run'){if(isLink()){history.replaceState(null,'',location.pathname);toast('Finish your run before adding a course')}}else takeHash()});
 if(takeHash()){
 }else if(R&&!R.done&&(C=lib.find(c=>c.id===R.cid))){if(R.end)finishRun();else go('run',{fit:true})}
 else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home',{fit:true})}
