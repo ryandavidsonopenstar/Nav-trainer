@@ -1113,7 +1113,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v10'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v11'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1231,13 +1231,24 @@ async function dlGo(){
 // ================= print =================
 const PAPER={A4:[210,297],A3:[297,420]},SCALES=[2500,5000,7500,10000,15000,20000,25000,40000,50000],DPI=200,px=mm=>Math.round(mm/25.4*DPI);
 const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360*s,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]};
+// Footer: details, then north, then control descriptions, side by side. All in mm.
+// The descriptions sit on the right if they fit there, otherwise in columns across the page underneath.
+const FT={north:84,list:180,base:27,row:3.9};
+function footPlan(mw,ph){
+  const list=C.cps.map((c,i)=>({n:i+1,t:c.note})).filter(x=>x.t);if(!list.length)return{h:FT.base,list,cols:0};
+  const g=document.createElement('canvas').getContext('2d');g.font=`400 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;
+  const w=Math.min(70,Math.max(30,Math.max(...list.map(x=>g.measureText(x.t).width))/px(1)+10)),n=list.length,plans=[];
+  const side=Math.floor((mw-FT.list+4)/w);if(side>0){const rows=Math.ceil(n/side);plans.push({h:Math.max(FT.base,5+rows*FT.row),list,cols:side,rows,w,x:FT.list,y:0})}
+  const cols=Math.max(1,Math.floor((mw+4)/w)),rows=Math.min(Math.ceil(n/cols),Math.max(3,Math.floor((ph*.32-FT.base-7)/FT.row)));plans.push({h:FT.base+6.5+rows*FT.row,list,cols,rows,w,x:0,y:FT.base+1.5});
+  return plans.sort((a,b)=>a.h-b.h)[0];
+}
 function printPlan(o){
   const q=allPts(C),la=q.map(p=>p.lat),ln=q.map(p=>p.lng),S_=Math.min(...la),N_=Math.max(...la),W_=Math.min(...ln),E_=Math.max(...ln);
   const clat=(S_+N_)/2,clng=(W_+E_)/2,wM=dist(clat,W_,clat,E_),hM=dist(S_,clng,N_,clng);
   const land=o.orient==='auto'?wM>hM*1.15:o.orient==='L';let [pw,ph]=PAPER[o.paper];if(land)[pw,ph]=[ph,pw];
-  const MG=8,FOOT=54,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
+  const MG=8,foot=footPlan(pw-2*MG,ph),FOOT=5+foot.h,mw=pw-2*MG,mh=ph-2*MG-FOOT,pad=600;let S=+o.scale,fits=true;
   if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}else fits=wM*1000/S<=mw-20&&hM*1000/S<=mh-20;
-  return{pw,ph,MG,FOOT,mw,mh,S,fits,clat,clng,land,grid:[100,200,500,1000,2000].find(g=>g*1000/S>=20)||2000};
+  return{pw,ph,MG,FOOT,foot,mw,mh,S,fits,clat,clng,land,grid:[100,200,500,1000,2000].find(g=>g*1000/S>=20)||2000};
 }
 async function renderPrint(o,prog){
   const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
@@ -1286,28 +1297,30 @@ async function renderPrint(o,prog){
   }
   g.fillStyle='#000';g.textAlign='left';
   const fy=y0+mhp+px(5);g.textBaseline='top';
-  g.font=`800 ${px(6.5)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText(C.name,x0,fy);
+  for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Archivo, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
   g.font=`400 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;
-  [`Scale 1:${sc(P.S)}${P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:'Grid references NZTM2000. '}Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8.5+j*4.3),px(93)));
-  const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(24);
+  [`Scale 1:${sc(P.S)}${P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
+  const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(21.3);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
   g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
   // which north is which
   {
-    const now=new Date(),D=declination(P.clat,P.clng,now),G=gridNorth(P.clat,P.clng),GM=D-G,ox=x0+px(6.5),oy=fy+px(46.5),ln=px(12),ang=d=>d*Math.PI/180;
+    const now=new Date(),D=declination(P.clat,P.clng,now),G=gridNorth(P.clat,P.clng),GM=D-G,nx0=x0+px(FT.north),ox=nx0+px(4),oy=fy+px(17),ln=px(12),ang=d=>d*Math.PI/180;
     const ray=(d,len,col,w)=>{const x=ox+Math.sin(ang(d))*len,y=oy-Math.cos(ang(d))*len;g.strokeStyle=g.fillStyle=col;g.lineWidth=px(w);g.beginPath();g.moveTo(ox,oy);g.lineTo(x,y);g.stroke();return[x,y]};
     const [tx,ty]=ray(0,ln,'#000',.35),[mx,my]=ray(D,ln,'#c8102e',.35);
     g.font=`700 ${px(2.6)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillStyle='#000';g.fillText('True',tx-px(1),ty-px(3.2));g.fillStyle='#c8102e';g.textAlign='left';g.fillText('Mag',mx-px(.6),my-px(3.2));
-    const tl=x0+px(19),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy+px(32),px(76));
+    const tl=nx0+px(17),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy,px(74));
     g.font=`400 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;
-    [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`].forEach((t,j)=>g.fillText(t,tl,fy+px(36.3+j*4.1),px(76)));
+    [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`].forEach((t,j)=>g.fillText(t,tl,fy+px(4.4+j*4.1),px(74)));
   }
-  const hasNotes=C.cps.some(p=>p.note),lx=x0+Math.max(px(98),bl+px(20)),colw=px(hasNotes?100:46),rows=11,cols=Math.max(1,Math.floor((x0+mwp-lx)/colw));
-  g.font=`700 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls (NZTM E, N)',lx,fy);
-  g.font=`400 ${px(2.8)}px Archivo, Helvetica, Arial, sans-serif`;
-  if(C.start){const [E,N]=nztm(C.start.lat,C.start.lng);g.fillText(`Start  ${E}  ${N}`,lx+px(46),fy)}
-  C.cps.slice(0,rows*cols).forEach((c,j)=>{const [E,N]=nztm(c.lat,c.lng);let t=`${j+1}.  ${E}  ${N}`+(c.note?'   '+c.note:'');while(g.measureText(t).width>Math.min(colw,x0+mwp-lx)-px(3)&&t.length>10)t=t.slice(0,-2);g.fillText(t,lx+Math.floor(j/rows)*colw,fy+px(4.6+(j%rows)*3.9))});
-  if(C.cps.length>rows*cols)g.fillText(`and ${C.cps.length-rows*cols} more`,lx,fy+px(4.6+rows*3.9));
+  const F=P.foot;
+  if(F.cols){
+    const lx=x0+px(F.x),ly=fy+px(F.y),max=F.rows*F.cols,more=F.list.length-max;
+    g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
+    F.list.slice(0,max).forEach((q,j)=>{const x=lx+px(Math.floor(j/F.rows)*F.w),y=ly+px(4.8+(j%F.rows)*FT.row);
+      g.font=`800 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
+      g.font=`400 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
+  }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total:jobs.length};
 }
