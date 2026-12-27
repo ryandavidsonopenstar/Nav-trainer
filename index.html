@@ -152,6 +152,9 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .ctl.fin::before{content:'';position:absolute;inset:3px;border:2.5px solid var(--course);border-radius:50%}
 .ctl i{position:absolute;left:29px;top:-19px;font:800 19px/1 var(--f);font-style:normal;color:var(--course);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
 .ctl.done{border-color:var(--ok);background:rgba(20,128,58,.28)}.ctl.done i{color:var(--ok)}.ctl.done::before{border-color:var(--ok)}
+.mid{width:40px;height:40px;display:grid;place-items:center;cursor:pointer}
+.mid b{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--course);color:var(--course);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.mid:hover b{background:var(--course);color:#fff}
 .ctl.sel{border-color:var(--flag);border-width:5px;box-shadow:0 0 0 4px rgba(255,106,0,.3)}.ctl.sel i{color:#000}
 .me{width:18px;height:18px;border-radius:50%;background:var(--me);border:3px solid #fff;box-shadow:0 0 0 2px rgba(21,101,216,.35)}
 .walker{width:24px;height:24px;border-radius:50%;background:var(--flag);border:3px solid #fff;box-shadow:0 0 0 2px var(--flag),0 2px 6px rgba(0,0,0,.3)}
@@ -390,6 +393,10 @@ function drawCourse(){
     m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
     if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
   });
+  if(ed)legMids(p=>map.latLngToLayerPoint([p.lat,p.lng])).forEach(m=>{
+    const k=L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:PLUS,iconSize:[40,40],iconAnchor:[20,20]}),draggable:true,keyboard:false,title:midTitle(m.i),zIndexOffset:-500}).addTo(courseLayer);
+    k.on('click',e=>{L.DomEvent.stop(e);insertCtl(m.i,m.lat,m.lng)});k.on('dragend',()=>{const c=k.getLatLng();insertCtl(m.i,c.lat,c.lng)});
+  });
   if(RR&&(view==='result'||RR.showPos)&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
   showMe();
 }
@@ -422,6 +429,7 @@ async function toggle3(){
         terrain:{source:'dem',exaggeration:1},sky:{'sky-color':'#9cc4de','horizon-color':'#e6eef2','fog-color':'#e6eef2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.9}}});
     m3=g;g.addControl(new G.NavigationControl({visualizePitch:true}),'bottom-right');
     g.on('click',e=>map.fire('click',{latlng:L.latLng(e.lngLat.lat,e.lngLat.lng)}));
+    g.on('zoomend',()=>{if(m3===g)drawCourse()});
     let bad=0,good=false;g.on('data',e=>{if(e.dataType==='source'&&e.tile&&e.sourceId==='base')good=true});
     g.on('error',()=>{if(++bad===8&&!good&&m3===g)toast('The 3D map isn’t loading. Check your signal, or go back to 2D.')});
     g.on('load',()=>{if(m3===g){base3();drawCourse()}});
@@ -453,6 +461,11 @@ function draw3(){
     const m=new G.Marker({element:el,draggable:true,opacityWhenCovered:'0.35'}).setLngLat([p.lng,p.lat]).addTo(g);
     m.on('dragstart',pushUndo);m.on('dragend',()=>{const c=m.getLngLat();move(c.lat,c.lng);pick();saveC();drawCourse();editBar()});mk3.push(m);
   };
+  legMids(p=>g.project([p.lng,p.lat])).forEach(m=>{
+    const el=document.createElement('div');el.innerHTML=PLUS;el.title=midTitle(m.i);el.addEventListener('click',e=>{e.stopPropagation();insertCtl(m.i,m.lat,m.lng)});
+    const k=new G.Marker({element:el,draggable:true,opacityWhenCovered:'0.35'}).setLngLat([m.lng,m.lat]).addTo(g);
+    k.on('dragend',()=>{const c=k.getLngLat();insertCtl(m.i,c.lat,c.lng)});mk3.push(k);
+  });
   C.cps.forEach((c,i)=>add(c,`<div class="ctl${i===sel?' sel':''}${C.ordered&&n>1&&i===n-1?' fin':''}" style="background:rgba(255,255,255,.35)"><i>${i+1}</i></div>`,()=>{sel=i;selStart=false},(a,b)=>{c.lat=a;c.lng=b}));
   if(C.start)add(C.start,`<svg width="44" height="44" viewBox="0 0 44 44" style="display:block"><polygon points="22,5 36.7,30.5 7.3,30.5" fill="rgba(255,255,255,.35)" stroke="${selStart?'#ff6a00':'#a3238e'}" stroke-width="${selStart?5:3.2}" stroke-linejoin="round"/></svg>`,()=>{sel=-1;selStart=true},(a,b)=>{C.start={lat:a,lng:b}});
 }
@@ -473,6 +486,19 @@ map.on('click',e=>{
   if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
   else if(view==='run'&&SIM)simTo(e.latlng);
 });
+// A + in the middle of each leg, to add a control between two others. i = the number it will take, from 0.
+const PLUS='<div class="mid"><b><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></b></div>';
+function insertCtl(i,lat,lng){
+  pushUndo();C.cps.splice(i,0,{lat,lng,note:''});sel=i;selStart=false;placingStart=false;saveC();drawCourse();editBar();
+  toast(`Added control ${i+1}`);
+}
+// legs long enough on screen to have room for a +
+function legMids(px_){
+  if(!C.ordered||placingStart)return [];const q=allPts(C),o=C.start?0:1,out=[];
+  for(let k=1;k<q.length;k++){const a=px_(q[k-1]),b=px_(q[k]);if(Math.hypot(a.x-b.x,a.y-b.y)>=86)out.push({i:k-1+o,lat:(q[k-1].lat+q[k].lat)/2,lng:(q[k-1].lng+q[k].lng)/2})}
+  return out;
+}
+const midTitle=i=>i?`Add a control between ${i} and ${i+1}`:'Add a control between the start and 1';
 function pushUndo(){undoStack.push(JSON.stringify({cps:C.cps,start:C.start||null}));if(undoStack.length>60)undoStack.shift()}
 
 // ================= small UI helpers =================
@@ -580,7 +606,7 @@ function editWide(b,n){
   const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
   el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><button class="xb" data-a="removeStart" title="Remove start" aria-label="Remove start">×</button></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}"><span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span><button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
   b.innerHTML=placingStart?`<p class="tip">Click the map where the start is.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`:
-  `<p class="tip">${n?`Click the map to add control ${n+1}. Drag a control to move it.`:'Click the map where you want control 1.'}</p>
+  `<p class="tip">${n?`Click the map to add control ${n+1}, or a + to add one in between. Drag a control to move it.`:'Click the map where you want control 1.'}</p>
   <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
   <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
   $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;
@@ -618,7 +644,7 @@ function editBar(){
     <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">
     <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
   }else{
-    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' Add a start triangle with Place start.'}</p>
+    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}, or a + to add one in between. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' Add a start triangle with Place start.'}</p>
     <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="addHere">Add here</button><button class="btn quiet" data-a="courseSettings">Settings</button></div>
     <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m punch radius.</div>`;
   }
@@ -1134,7 +1160,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v12'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v13'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
