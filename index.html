@@ -6,22 +6,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Nav Trainer">
+<meta name="apple-mobile-web-app-title" content="Kontour">
 <meta name="theme-color" content="#ffffff">
-<title>Nav trainer</title>
+<title>Kontour</title>
 <meta name="claude:search" content="A navigation training app for orienteering and adventure racing. Set a course of controls on a topo map, share it, print it, then run it with GPS punching or a check button, and compare times on a leaderboard. Like MapRun or virtual orienteering.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' fill='%23fff' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M22.5 1.5v21h-21z' fill='%23ff6a00'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 104 104%22%3E%3Crect width=%22104%22 height=%22104%22 fill=%22%23dcebc6%22/%3E%3Cpath d=%22M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z%22 fill=%22%23ffffff%22 stroke=%22%23c96f26%22 stroke-width=%224%22/%3E%3Cpath d=%22M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0%22 fill=%22none%22 stroke=%22%2314201a%22 stroke-width=%2216%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap" rel="stylesheet">
 <style>
-/* Palette from orienteering maps: overprint magenta, control-flag orange, map black, forest-tint wash */
-:root{--ink:#000;--ink2:#545b54;--rule:#d8ddd5;--paper:#fff;--wash:#eff3ed;--flag:#ff6a00;--course:#a3238e;--ok:#14803a;--bad:#c8102e;--me:#1565d8;--f:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
+/* Kontour. Colours of a paper topo map: map black, contour brown, overprint purple, forest green */
+:root{--ink:#14201a;--ink2:#45544b;--rule:#dfe6d8;--paper:#fff;--wash:#edf4e2;--forest:#dcebc6;--contour:#c96f26;--deep:#0b3442;--snow:#fff4dc;--flag:#ff6a00;--course:#a3238e;--ok:#14803a;--bad:#c8102e;--me:#1565d8;--f:'Overpass',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 var(--f);-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
-h1,h2{margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em;line-height:1.1}
+h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1.08}
 :focus-visible{outline:3px solid var(--course);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -37,25 +37,27 @@ body[data-view=course] #map,body[data-view=result] #map{bottom:auto;height:46vh}
 .leaflet-container{font-family:var(--f)}
 .leaflet-control-attribution{font-size:10px}
 .page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 120px);max-width:640px;margin:0 auto}
-.sheetpage{position:absolute;left:0;right:0;top:46vh;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-top:1px solid var(--rule);padding:20px 20px calc(env(safe-area-inset-bottom) + 28px)}
+.sheetpage{position:absolute;left:0;right:0;top:46vh;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-top:4px solid var(--ink);padding:20px 20px calc(env(safe-area-inset-bottom) + 28px)}
 .sheetpage>*{max-width:600px;margin-left:auto;margin-right:auto}
 .topfloat{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
 .topfloat>*{pointer-events:auto}
-.ibtn{height:44px;min-width:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.18);cursor:pointer}
+.ibtn{height:44px;min-width:44px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:700;cursor:pointer}
 .layerfab{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:none!important}
 .layerfab .ibtn{pointer-events:auto}
-.ibtn[aria-pressed=true]{background:#000;color:#fff}
+.ibtn[aria-pressed=true]{background:var(--ink);color:#fff}
 #map3{position:fixed;left:0;right:0;top:0;bottom:0;z-index:1;background:#cfe0ea;display:none}
 body.three #map3{display:block}
 #map3 .maplibregl-canvas-container{cursor:crosshair}
 #map3 .maplibregl-marker{cursor:pointer}
 #map3 .maplibregl-map{font-family:var(--f)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:6px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
-.btn.go{background:var(--flag);border-color:var(--flag);color:#000}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
+.btn.go{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.go.wide{min-height:56px;font-size:18px}
 .btn.quiet{border-color:var(--rule)}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
 .btn.wide{width:100%}
-.btn.huge{width:100%;min-height:76px;font-size:26px;font-weight:800;font-stretch:115%}
+.btn.huge{width:100%;min-height:72px;font-size:25px;font-weight:800}
+.btn.go.huge{background:var(--course);border-color:var(--course)}
 .btn.sm{min-height:42px;padding:0 12px}
 .btn:disabled{opacity:.4;cursor:default}
 .link{background:none;border:0;padding:10px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -63,23 +65,25 @@ body.three #map3{display:block}
 .field:focus{border-color:var(--ink);outline:none}
 .lbl{display:grid;gap:6px;font-weight:700}
 .note{margin:0;font-size:14px;color:var(--ink2)}
-.warn{margin:0;background:#fff3e8;border-left:4px solid var(--flag);padding:10px 12px;font-size:14px}
+.warn{margin:0;background:#fbf0e4;border-radius:8px;padding:12px 14px;font-size:14px}
 h2.sec{font-size:20px;margin:28px 0 8px}
 </style>
 
 <style>
 /* Courses list */
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-.brand h1{flex:1;white-space:nowrap;font-size:clamp(17px,5.6vw,24px);font-stretch:125%}
+.brand>svg{border-radius:9px;flex:none}
+.brand b{flex:1;white-space:nowrap;font-size:25px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.htitle{font-size:40px;margin:0 0 10px}
 .acct{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:2px solid var(--rule);border-radius:6px;background:#fff;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
-.resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;background:var(--flag);border:0;border-radius:6px;font-weight:700;text-align:left;cursor:pointer}
+.resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;background:var(--course);color:#fff;border:0;border-radius:8px;font-weight:700;text-align:left;cursor:pointer}
 .courses{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
-.crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:14px 0;cursor:pointer}
-.glyph{width:64px;height:64px;flex:none;background:var(--wash);border-radius:6px}
+.crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:12px 0;cursor:pointer}
+.glyph{width:92px;height:92px;flex:none;background:var(--forest);border-radius:6px;outline:1.5px solid #cfdac3;outline-offset:-1px}
 .cinfo{display:grid;gap:3px}
-.cinfo b{font-size:18px;font-stretch:108%;line-height:1.2}
-.cmeta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink2);font-size:14px}
-.cbest{font-size:14px;color:var(--ok);font-weight:700}
+.cinfo b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.cmeta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink2);font-size:15px}
+.cbest{font-size:15px;font-weight:700}
 .empty{padding:8px 0 0;display:grid;gap:16px}
 .empty p{margin:0;color:var(--ink2);max-width:36ch;font-size:17px}
 .dock{position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(env(safe-area-inset-bottom) + 12px);background:#fff;border-top:1px solid var(--rule)}
@@ -88,11 +92,11 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 
 <style>
 /* Course + results */
-.ctitle{font-size:30px;font-stretch:118%;margin-bottom:4px}
+.ctitle{font-size:34px;margin-bottom:4px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0 16px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .stats div{padding:10px 8px 10px 0}
 .stats dt{font-size:13px;color:var(--ink2)}
-.stats dd{margin:0;font-size:clamp(16px,4.7vw,21px);white-space:nowrap;font-weight:800;font-stretch:110%;font-variant-numeric:tabular-nums;line-height:1.2}
+.stats dd{margin:0;font-size:clamp(16px,4.7vw,21px);white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
 @media (max-width:370px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .acts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -101,7 +105,7 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .badge.ok{background:#e3f2e7;color:var(--ok)}
 .clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .clist li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
-.clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;font-stretch:112%}
+.clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;}
 .clist .d{flex:1}.clist .d.none{color:var(--ink2)}
 .clist .g{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -109,11 +113,15 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .tbl td{padding:10px 4px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}
 .tbl .l{text-align:left}
 .tbl small{display:block;color:var(--ink2);font-size:13px;font-weight:400}
-.tbl tr.mine td{background:#fff3e8}
+.tbl tr.mine td{background:var(--forest)}
+.tbl td.sn{color:var(--course);font-weight:800;text-align:left;width:30px}
+.lbar{display:block;height:5px;margin-top:5px;background:var(--contour)}
+.lbar.slow{background:var(--course)}
+.tbl td.lg{font-weight:800}
 .tbl tr.miss td{color:var(--ink2)}
 .rlabel{margin:0 0 6px;font-weight:800;color:var(--ok);font-size:18px}
 .rlabel.part{color:var(--ink2)}
-.bigtime{font-size:68px;font-weight:800;font-stretch:122%;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bigtime{font-size:clamp(56px,19vw,76px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .runs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .runs li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
 .runs b{font-size:18px}
@@ -128,26 +136,31 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 /* Run + edit */
 .hud{position:absolute;top:0;left:0;right:0;background:#fff;border-bottom:1px solid var(--rule);padding:calc(env(safe-area-inset-top) + 8px) 16px 10px}
 .hudrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.timer{font-size:56px;font-weight:800;font-stretch:118%;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.timer{font-size:68px;font-weight:900;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .prog{text-align:right;line-height:1}
-.prog b{display:block;font-size:36px;font-weight:800;font-stretch:112%}
-.prog span{font-size:13px;color:var(--ink2)}
-.next{margin-top:8px;font-size:18px;font-weight:700}
-.next .cn{color:var(--course)}
+.prog{font-size:18px;font-weight:600;color:var(--ink2);padding-bottom:7px}
+.next{margin-top:12px;font-size:21px;font-weight:800;line-height:1.2;display:flex;gap:12px;align-items:center}
+.next .cn{width:48px;height:48px;flex:none;border:4px solid var(--course);border-radius:50%;color:var(--course);display:grid;place-items:center;font-size:23px;line-height:1;padding-top:3px}
+.next .cn.l{font-size:18px}
+.next small{display:block;font-size:15px;font-weight:400;color:var(--ink2)}
+.hud.run{padding-top:calc(env(safe-area-inset-top) + 16px)}
+.hud.run .gps{margin-top:8px}
+/* On a phone the run panel sits below the map */
+@media (max-width:899px){.hud.run{top:auto;border-top:4px solid var(--ink);border-bottom:0;padding:16px 16px 0}.hud.run+.layerfab+.bar{border-top:0}}
 .gps{margin-top:2px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-height:20px}
 .dot{width:10px;height:10px;border-radius:50%;background:#aaa;flex:none}
 .dot.ok{background:var(--ok)}.dot.mid{background:#e0a100}.dot.bad{background:var(--bad)}
-.simnote{font-size:13px;background:#fff3e8;padding:4px 8px;border-radius:4px;margin-bottom:6px}
+.simnote{font-size:13px;background:#fbf0e4;padding:4px 8px;border-radius:4px;margin-bottom:6px}
 .bar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--rule);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
 .barrow{display:flex;gap:8px}
 .barrow .btn{flex:1}
 .hud.edit{display:flex;gap:8px;align-items:center}
-.namein{flex:1;font-size:19px;font-weight:800;font-stretch:108%;border:0;border-bottom:2px solid var(--rule);padding:8px 2px;border-radius:0;background:transparent}
+.namein{flex:1;font-size:19px;font-weight:800;border:0;border-bottom:2px solid var(--rule);padding:8px 2px;border-radius:0;background:transparent}
 .namein:focus{outline:none;border-color:var(--ink)}
 .tip{margin:0;font-size:16px}
 .meta{font-size:14px;color:var(--ink2)}
 .selhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.selhead b{font-size:22px;font-stretch:112%;color:var(--course)}
+.selhead b{font-size:22px;color:var(--course)}
 .ctl{width:34px;height:34px;border:3px solid var(--course);border-radius:50%;position:relative}
 .ctl.fin::before{content:'';position:absolute;inset:3px;border:2.5px solid var(--course);border-radius:50%}
 .ctl i{position:absolute;left:29px;top:-19px;font:800 19px/1 var(--f);font-style:normal;color:var(--course);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
@@ -176,11 +189,11 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
 legend{font-weight:700;padding:0;margin-bottom:8px}
 .opt{display:flex;gap:12px;align-items:flex-start;padding:12px;border:2px solid var(--rule);border-radius:8px;cursor:pointer}
 .opt:has(input:checked){border-color:var(--ink)}
-.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:#000;flex:none}
+.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--ink);flex:none}
 .opt b{display:block;font-size:17px}
 .opt small{display:block;color:var(--ink2);font-size:14px;line-height:1.35}
 .tog{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
-.tog input{width:24px;height:24px;accent-color:#000;flex:none}
+.tog input{width:24px;height:24px;accent-color:var(--ink);flex:none}
 .prog-bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
 .prog-bar i{display:block;height:100%;width:0;background:var(--course);transition:width .2s}
 .list{display:grid;gap:0;border-top:1px solid var(--rule)}
@@ -188,13 +201,31 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #flash{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s;text-align:center}
 #flash.show{opacity:1}
 #flash svg{width:44vmin;height:44vmin;max-width:260px;max-height:260px;margin-bottom:12px}
-#flash b{font-size:46px;font-weight:800;font-stretch:120%;line-height:1}
+#flash b{font-size:46px;font-weight:900;letter-spacing:-.03em;line-height:1}
 #flash span{font-size:21px;color:var(--ink2)}
 #flash.bad{background:var(--bad);color:#fff}
 #flash.bad span{color:#fff}
 #flash.unsure{background:#ffd23f}
 #flash.unsure span{color:#000}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:#000;color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+/* You're there: contour rings in height colours */
+#there{position:fixed;inset:0;z-index:2100;display:flex;flex-direction:column;background:#0f4a5c;color:var(--deep);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;cursor:pointer;overflow:hidden}
+#there.show{opacity:1;visibility:visible}
+#there .top{flex:1;min-height:0;position:relative;display:grid;place-content:center;text-align:center}
+#there .rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#there .rings path{transform-origin:195px 300px}
+#there.show .rings path{animation:rise .55s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i)*55ms)}
+@keyframes rise{from{transform:scale(.2)}}
+#there .num{position:relative;font-size:min(168px,24vh);line-height:.95;font-weight:900;letter-spacing:-.05em}
+#there .num.w{font-size:min(60px,10vh);letter-spacing:-.04em}
+#there .say{position:relative;font-size:27px;font-weight:800;letter-spacing:-.01em}
+#there .edge{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:40px;display:block}
+#there .low{position:relative;background:var(--deep);color:var(--snow);padding:4px 24px calc(env(safe-area-inset-bottom) + 24px)}
+#there .low>*{max-width:560px;margin:0 auto}
+#there .lr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-size:18px;font-weight:600}
+#there .tt{font-size:62px;line-height:.9;font-weight:900;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+#there .lt{margin-top:6px;font-size:17px;font-weight:400;color:#cfe0dc}
+#there .on{display:flex;width:100%;min-height:62px;margin-top:20px;border:0;border-radius:31px;background:#f6b93b;color:var(--deep);font-size:21px;font-weight:800;align-items:center;justify-content:center;text-wrap:balance;line-height:1.12;padding:9px 22px 5px;cursor:pointer}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:16px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 </style>
 
@@ -217,7 +248,7 @@ body[data-view=home] #map{visibility:visible}
 .sheetpage{top:64px;border-top:0;padding-top:12px}
 .hud.edit,.bar{border-right:0}
 .layerfab{top:12px}
-.topfloat .ibtn:first-child{box-shadow:none;border:2px solid var(--rule);border-radius:6px;margin-left:8px}
+.topfloat .ibtn:first-child{border-color:var(--rule);margin-left:8px}
 .btn:not(:disabled):hover,.ibtn:hover{filter:brightness(.95)}
 .crow:hover,.runb:hover{background:var(--wash)}
 #sheet{align-items:center}
@@ -225,7 +256,7 @@ body[data-view=home] #map{visibility:visible}
 .elist{position:absolute;left:0;width:var(--panel);overflow-y:auto}
 .elist ol{list-style:none;margin:0;padding:0}
 .elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 10px 6px 8px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
-.elist li.sel{background:#fff3e8}
+.elist li.sel{background:var(--forest)}
 .elist li.drag{opacity:.4}
 .elist li.before{border-top-color:var(--course)}
 .elist li.after{border-bottom:2px solid var(--course)}
@@ -251,6 +282,7 @@ body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 <div id="screen"></div>
 <div id="sheet" hidden></div>
 <div id="flash" aria-live="assertive"></div>
+<div id="there" aria-live="assertive"></div>
 <div id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -267,7 +299,9 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
-const FLAG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M22.5 1.5v21h-21z" fill="#ff6a00"/></svg>`;
+const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
+const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
+const PIN='<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="#fff" stroke="#a3238e" stroke-width="4"/><circle cx="15" cy="15" r="3.4" fill="#a3238e"/></svg>';
 
 const wideQ=matchMedia('(min-width:900px)'),wide=()=>wideQ.matches;
 
@@ -363,11 +397,11 @@ const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map)
 const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
 const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,interactive:false});
 
-// every course as a flag on the PC map
+// every course as a control on the PC map
 function drawPins(){
   lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
     if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
-    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${FLAG(30)}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
+    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
 }
 function drawCourse(){
   if(m3)draw3();
@@ -507,16 +541,36 @@ const sheet=h=>{$('#sheet').innerHTML=`<div class="card" role="dialog" aria-moda
 const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 function toast(t){const el=$('#toast');el.textContent=t;el.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>el.className='',2600)}
-function flash(big,sub,bad){const f=$('#flash');f.innerHTML=`${bad?'':FLAG(200)}<b>${esc(big)}</b>${sub.map(s=>`<span>${esc(s)}</span>`).join('')}`;f.className=bad==='unsure'?'show unsure':bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',bad?2200:2600)}
+function flash(big,sub,bad){thereOff();const f=$('#flash');f.innerHTML=`<b>${esc(big)}</b>${sub.map(s=>`<span>${esc(s)}</span>`).join('')}`;f.className=bad==='unsure'?'show unsure':bad?'show bad':'show';clearTimeout(flash.t);flash.t=setTimeout(()=>f.className='',bad?2200:2600)}
+const RINGS='<svg class="rings" viewBox="0 0 390 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path style="--i:4" d="M603.2 246.6Q612.6 300 605.3 354Q598 408 574 456.5Q550 505 512.9 542.9Q475.8 580.8 431.3 606.4Q386.7 632.1 339.3 647Q292 661.9 243.5 668.5Q195 675 145.2 673.4Q95.4 671.8 45.1 659.3Q-5.2 646.8 -52 620.3Q-98.8 593.8 -135.4 552.9Q-172.1 512 -192.9 460.7Q-213.7 409.5 -216.6 354.8Q-219.6 300 -206.7 247.9Q-193.8 195.8 -169.2 149.9Q-144.6 103.9 -111.5 65.2Q-78.5 26.5 -38.3 -4.1Q1.8 -34.7 48 -55.4Q94.2 -76.1 144.6 -84.5Q195 -92.8 246.2 -87.3Q297.3 -81.8 345.5 -63Q393.7 -44.2 436 -13.8Q478.4 16.6 512.6 56.8Q546.8 96.9 570.2 145Q593.7 193.2 603.2 246.6Z" fill="#1c7a6c"/><path style="--i:3" d="M531.7 255.9Q539.5 300 533.5 344.5Q527.5 389.1 507.7 429.1Q487.9 469.1 457.3 500.4Q426.7 531.7 389.9 552.8Q353.2 574 314.1 586.3Q275 598.6 235 604Q195 609.4 153.9 608.1Q112.8 606.7 71.3 596.4Q29.8 586.1 -8.8 564.2Q-47.3 542.3 -77.6 508.6Q-107.9 474.9 -125 432.6Q-142.2 390.4 -144.6 345.2Q-147 300 -136.4 257Q-125.8 214 -105.5 176.1Q-85.2 138.2 -57.9 106.3Q-30.6 74.4 2.5 49.1Q35.6 23.9 73.7 6.8Q111.9 -10.3 153.4 -17.2Q195 -24 237.2 -19.5Q279.4 -15 319.2 0.5Q358.9 16 393.9 41.1Q428.8 66.2 457 99.3Q485.2 132.5 504.6 172.2Q523.9 211.9 531.7 255.9Z" fill="#5ea54a"/><path style="--i:2" d="M465.4 264.6Q471.7 300 466.8 335.8Q462 371.5 446.1 403.7Q430.2 435.8 405.6 460.9Q381 486 351.5 503Q322 520 290.6 529.9Q259.2 539.8 227.1 544.1Q195 548.5 162 547.4Q129 546.3 95.7 538Q62.3 529.8 31.4 512.2Q0.4 494.6 -23.9 467.5Q-48.2 440.4 -62 406.5Q-75.8 372.6 -77.7 336.3Q-79.6 300 -71.1 265.5Q-62.6 231 -46.3 200.5Q-30 170.1 -8.1 144.5Q13.8 118.8 40.4 98.5Q67 78.3 97.6 64.5Q128.2 50.8 161.6 45.3Q195 39.8 228.9 43.4Q262.8 47 294.7 59.5Q326.6 72 354.7 92.1Q382.7 112.3 405.4 138.9Q428 165.5 443.6 197.3Q459.1 229.2 465.4 264.6Z" fill="#c3c93f"/><path style="--i:1" d="M403 272.4Q405 300 400.3 326.9Q395.6 353.7 384.6 378.4Q373.6 403.1 356.8 424.1Q340.1 445.1 318.4 460.7Q296.8 476.3 272 485.6Q247.2 494.9 221.1 497.8Q195 500.7 168.9 497.8Q142.8 494.9 117.4 486.6Q92.1 478.2 68.7 464Q45.3 449.7 25.9 429.3Q6.5 408.8 -5.9 383Q-18.3 357.1 -21.3 328.6Q-24.3 300 -17.7 272.4Q-11 244.8 3.2 221.1Q17.5 197.5 36.3 178.9Q55.2 160.2 76.5 146Q97.8 131.7 121 121.1Q144.2 110.6 169.6 104.3Q195 98 222.1 97.9Q249.2 97.9 275.8 105.8Q302.5 113.8 325.6 130Q348.7 146.3 365.6 169Q382.4 191.8 391.7 218.3Q401.1 244.8 403 272.4Z" fill="#f6b93b"/><path style="--i:0" d="M351 279.3Q352.5 300 349 320.2Q345.4 340.3 337.2 358.8Q329 377.3 316.4 393.1Q303.8 408.8 287.6 420.5Q271.4 432.2 252.8 439.2Q234.2 446.2 214.6 448.4Q195 450.5 175.4 448.4Q155.8 446.2 136.8 439.9Q117.8 433.6 100.3 423Q82.7 412.3 68.2 397Q53.6 381.6 44.3 362.2Q35.1 342.9 32.8 321.4Q30.5 300 35.5 279.3Q40.5 258.6 51.2 240.9Q61.9 223.1 76 209.1Q90.2 195.2 106.1 184.5Q122.1 173.8 139.5 165.9Q156.9 157.9 176 153.2Q195 148.5 215.3 148.5Q235.6 148.4 255.6 154.4Q275.6 160.3 293 172.5Q310.3 184.7 322.9 201.8Q335.6 218.9 342.5 238.7Q349.5 258.6 351 279.3Z" fill="#ef7f35"/></svg>';
+const EDGE='<svg class="edge" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26Q30 28.1 45 28.3Q60 28.5 75 27.1Q90 25.6 105 22.7Q120 19.9 135 16.7Q150 13.4 165 11.3Q180 9.1 195 8.8Q210 8.5 225 9.9Q240 11.3 255 13.5Q270 15.6 285 17.4Q300 19.1 315 19.7Q330 20.4 345 20.3Q360 20.2 390 20.4L390 42L0 42Z" fill="#0b3442"/></svg>';
+// Shown on reaching a control. It clears itself, or on a tap anywhere.
+function there(o){
+  const f=$('#there');
+  f.innerHTML=`<div class="top">${wide()?RINGS.replace('slice','meet'):RINGS}${EDGE}<div class="num${o.word?' w':''}">${esc(o.big)}</div><div class="say">${esc(o.say)}</div></div><div class="low"><div class="lr"><div><div class="tt">${o.time}</div><div class="lt">${esc(o.leg)}</div></div><div>${esc(o.count)}</div></div>${o.next?`<button class="on">${esc(o.next)}</button>`:''}</div>`;
+  f.className='show';clearTimeout(there.t);there.t=setTimeout(thereOff,o.ms||5000);
+}
+const thereOff=()=>{clearTimeout(there.t);$('#there').className=''};
+$('#there').addEventListener('click',thereOff);
 let askFn=null;
 function ask(title,body,okLabel,fn,danger){askFn=fn;sheet(`<h2>${esc(title)}</h2><p class="note" style="font-size:16px">${esc(body)}</p><button class="btn wide ${danger?'danger':'go'}" data-a="askOk">${esc(okLabel)}</button><button class="btn wide quiet" data-a="close">Cancel</button>`)}
+// Small picture of the course on the Topo50 map. With no signal the map part just stays green.
 function glyph(c){
   if(!c.cps.length)return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"></svg>`;
   const q=c.ordered?allPts(c):c.cps,hs=c.ordered&&!!c.start;
-  const cl=Math.cos(q[0].lat*Math.PI/180),xs=q.map(p=>p.lng*cl),ys=q.map(p=>-p.lat);
-  const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0||1e-6,h=Math.max(...ys)-y0||1e-6,s=44/Math.max(w,h),ox=(64-w*s)/2,oy=(64-h*s)/2;
-  const P=q.map((p,i)=>[ox+(xs[i]-x0)*s,oy+(ys[i]-y0)*s]),Pc=hs?P.slice(1):P,S0=hs?P[0]:null;
-  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">${c.ordered&&P.length>1?`<polyline points="${P.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#a3238e" stroke-width="1.6"/>`:''}${S0?`<polygon points="${S0[0].toFixed(1)},${(S0[1]-5.5).toFixed(1)} ${(S0[0]+5).toFixed(1)},${(S0[1]+3.5).toFixed(1)} ${(S0[0]-5).toFixed(1)},${(S0[1]+3.5).toFixed(1)}" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8" stroke-linejoin="round"/>`:''}${Pc.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.2" fill="#eff3ed" stroke="#a3238e" stroke-width="1.8"/>`).join('')}</svg>`;
+  const W=q.map(p=>{const r=p.lat*Math.PI/180;return[(p.lng+180)/360,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2]}),xs=W.map(p=>p[0]),ys=W.map(p=>p[1]);
+  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys),cx=Math.min(...xs)+w/2,cy=Math.min(...ys)+h/2,s=Math.min(44/Math.max(w,h,1e-9),256*2**15/2.2);
+  const P=W.map(p=>[32+(p[0]-cx)*s,32+(p[1]-cy)*s]),Pc=hs?P.slice(1):P,S0=hs?P[0]:null,f=v=>v.toFixed(1);
+  let img='';
+  const nz=q.every(p=>p.lat<-34&&p.lat>-48&&p.lng>166&&p.lng<179);
+  if(nz&&!SIM){
+    const z=Math.max(6,Math.min(15,Math.round(Math.log2(s*2.2/256)))),n=2**z,t=s/n;
+    for(let x=Math.floor((cx-32/s)*n);x<=Math.floor((cx+32/s)*n);x++)for(let y=Math.floor((cy-32/s)*n);y<=Math.floor((cy+32/s)*n);y++)
+      img+=`<image href="${LAYERS[0].url.replace('{z}',z).replace('{x}',x).replace('{y}',y)}" x="${f(32+(x/n-cx)*s)}" y="${f(32+(y/n-cy)*s)}" width="${(t+.15).toFixed(2)}" height="${(t+.15).toFixed(2)}" onerror="this.remove()"/>`;
+    img+='<rect width="64" height="64" fill="#fff" opacity=".28"/>';
+  }
+  const many=Pc.length>14,rad=many?2.4:4;
+  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#dcebc6"/>${img}<g fill="none" stroke="#a3238e" stroke-width="${many?1.2:1.7}" stroke-linejoin="round">${c.ordered&&P.length>1?P.slice(1).map((b,i)=>{const a=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),g=rad+.6;if(d<2*g+1)return '';const u=(b[0]-a[0])/d*g,v=(b[1]-a[1])/d*g;return `<path d="M${f(a[0]+u)} ${f(a[1]+v)}L${f(b[0]-u)} ${f(b[1]-v)}"/>`}).join(''):''}${S0?`<path d="M${f(S0[0])} ${f(S0[1]-5)}l4.4 7.6h-8.8z"/>`:''}${Pc.map(q=>`<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${rad}"/>`).join('')}</g></svg>`;
 }
 
 // ================= views =================
@@ -540,7 +594,7 @@ function size2(){
     if(e){e.style.top=h.offsetHeight+'px';e.style.bottom=b.offsetHeight+'px'}
     map.invalidateSize({pan:false});return;
   }
-  if(view==='edit'||view==='run'||view==='area'){const h=$('#hud'),b=$('#bar'),t=h?h.offsetHeight:0,bt=b?b.offsetHeight:0;if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=(t+12)+'px'}
+  if(view==='edit'||view==='run'||view==='area'){const h=$('#hud'),b=$('#bar'),low=view==='run',hh=h?h.offsetHeight:0,bh=b?b.offsetHeight:0,t=low?0:hh,bt=low?bh+hh:bh;if(low&&h)h.style.bottom=bh+'px';if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=low?'calc(env(safe-area-inset-top) + 12px)':(t+12)+'px'}
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{render();fitCourse()});
@@ -550,8 +604,9 @@ addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}
 function homeHTML(){
   const rc=R&&!R.done?lib.find(c=>c.id===R.cid):null;
   return `<div class="page">
-  <header class="brand">${FLAG(38)}<h1>Nav Trainer</h1><button class="acct" id="acct" data-a="account">${acctLabel()}</button></header>
+  <header class="brand">${LOGO(42)}<b>Kontour</b><button class="acct" id="acct" data-a="account">${acctLabel()}</button></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
+  <h1 class="htitle">Courses</h1>
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
   <button class="crow" data-a="areas" style="margin-top:18px;border-top:1px solid var(--rule)"><span class="cinfo"><b>Offline maps</b><span class="cmeta"><span>${areaSummary()}</span></span></span></button>
@@ -695,7 +750,7 @@ function startRun(){
   go('run',{fit:true});
 }
 function runHTML(){
-  return `<div id="hud" class="hud">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
+  return `<div id="hud" class="hud run">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
   <div class="hudrow"><div class="timer" id="tm">${R.waiting?'0:00':fmt(Date.now()-R.start)}</div><div class="prog" id="prog"></div></div>
   <div class="next" id="next"></div><div class="gps" id="gps"></div></div>
   <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div><div id="bar" class="bar"></div>`;
@@ -703,13 +758,14 @@ function runHTML(){
 function runUpdate(force){
   if(view!=='run'||!R)return;
   const n=C.cps.length,tot=n-(R.skips||[]).length,found=R.punches.length,ni=C.ordered?nextIdx():-1,rem=remaining();
-  $('#prog').innerHTML=`<b>${found}/${tot}</b><span>found</span>`;
-  $('#next').innerHTML=R.waiting?'Leave the start to begin':C.ordered?(ni>=0?`Next: control <span class="cn">${ni+1}</span>${C.cps[ni].note?', '+esc(C.cps[ni].note):''}`:'All done'):`${rem.length} control${rem.length===1?'':'s'} left, any order`;
+  $('#prog').textContent=`${found} of ${tot} found`;
+  $('#next').innerHTML=R.waiting?'Leave the start to begin':C.ordered?(ni>=0?`<span class="cn${ni>98?' l':''}">${ni+1}</span><span>${C.cps[ni].note?esc(C.cps[ni].note):'Control '+(ni+1)}</span>`:'All done'):`${rem.length} control${rem.length===1?'':'s'} left, any order`;
   let hint='';
   if(R.hint&&last&&(!isCheck()||R.lastMiss)){const ds=(C.ordered?[ni]:rem).filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=`, about ${km(Math.min(...ds))} to ${C.ordered?'control '+(ni+1):'the nearest'}`}
   let dot='';
   if(!isCheck()){const a=last&&Date.now()-last.t<15000?last.acc:null;dot=`<span class="dot ${a==null?'':a<=15?'ok':a<=Math.max(40,C.radius*2)?'mid':'bad'}"></span>`}
   $('#gps').innerHTML=dot+`<span>${esc(status)}${hint}</span>`;
+  if(!wide()&&$('#hud').offsetHeight!==runUpdate.h){runUpdate.h=$('#hud').offsetHeight;sizeMap()}
   const sig=[isCheck(),checking,watchId===null,R.peeks,ni,C.ordered].join();
   if(force||sig!==barSig){barSig=sig;
     $('#bar').innerHTML=(isCheck()?`<button class="btn go huge" data-a="check" ${checking?'disabled':''}>${checking?'Getting a GPS fix…':'Check here'}</button>`:watchId===null?`<button class="btn go huge" data-a="resumeGps">Resume tracking</button>`:'')+
@@ -772,11 +828,11 @@ function punch(i,t){
   if(R.punches.some(p=>p.i===i))return;
   if(R.waiting){R.waiting=false;R.start=t}
   R.punches.push({i,t});R.lastMiss=false;
-  const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length;
+  const n=R.punches.length,tot=C.cps.length-(R.skips||[]).length,leg='Leg took '+fmt(t-(n>1?R.punches[n-2].t:R.start)),count=`${n} of ${tot} found`;
   try{navigator.vibrate?.([200,100,200])}catch(e){}
   drawCourse();
-  if(n>=tot){R.end=t;saveRun();beep([[880,.12],[1175,.12],[1568,.4]]);flash('Finished',[fmt(t-R.start)]);stopWatch();setTimeout(finishRun,2300)}
-  else{beep([[1046,.1],[1568,.25]]);flash('Control '+(i+1),[fmt(t-R.start),n+' of '+tot+' found'])}
+  if(n>=tot){R.end=t;saveRun();beep([[880,.12],[1175,.12],[1568,.4]]);there({big:'Finished',word:1,say:n===C.cps.length?'All '+n+' found':n+' found',time:fmt(t-R.start),leg,count,ms:2600});stopWatch();setTimeout(finishRun,2300)}
+  else{beep([[1046,.1],[1568,.25]]);const ni=C.ordered?nextIdx():-1;there({big:i+1,say:'You’re there',time:fmt(t-R.start),leg,count,next:ni>=0?`On to ${ni+1}${C.cps[ni].note?', '+C.cps[ni].note:''}`:'Keep going'})}
 }
 // Check-button mode
 function getFix(maxMs=12000,good=12){
@@ -812,10 +868,11 @@ function finishRun(){
 // ---------- Results ----------
 function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
 function splitsHTML(){
-  const rows=[];let prev=V.start;
-  [...V.punches].sort((a,b)=>a.t-b.t).forEach(p=>{rows.push(`<tr><td class="l">Control ${p.i+1}${C.cps[p.i].note?`<small>${esc(C.cps[p.i].note)}</small>`:''}</td><td>${fmt(p.t-prev)}</td><td>${fmt(p.t-V.start)}</td></tr>`);prev=p.t});
-  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="l">Control ${i+1}</td><td colspan="2">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
-  return `<table class="tbl"><thead><tr><th class="l">Control</th><th>Leg</th><th>Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  const ps=[...V.punches].sort((a,b)=>a.t-b.t),legs=ps.map((p,i)=>p.t-(i?ps[i-1].t:V.start)),mx=Math.max(1,...legs);
+  const name=i=>C.cps[i].note?esc(C.cps[i].note):'Control '+(i+1);
+  const rows=ps.map((p,i)=>`<tr><td class="sn">${p.i+1}</td><td class="l">${name(p.i)}<span class="lbar${ps.length>1&&legs[i]===mx?' slow':''}" style="width:${Math.max(2,Math.round(legs[i]/mx*100))}%"></span></td><td class="lg">${fmt(legs[i])}</td><td>${fmt(p.t-V.start)}</td></tr>`);
+  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${name(i)}</td><td colspan="2">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
+  return `<table class="tbl"><thead><tr><th></th><th class="l">Control</th><th>Leg</th><th>Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>${ps.length>1?'<p class="note" style="margin-top:8px">Longer bar, longer leg. The slowest is purple.</p>':''}`;
 }
 const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
 function resultHTML(){
@@ -838,7 +895,7 @@ function resultText(){let s=`${C.name}: ${fmt(V.end-V.start)}, ${V.punches.lengt
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
 function gpx(){
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Nav Trainer" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+V.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Kontour" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+V.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
   saveBlob(new Blob([g],{type:'application/gpx+xml'}),fileName(C.name)+'.gpx');
 }
 
@@ -1033,7 +1090,7 @@ function accountSheet(msg){
   ${AU?'<button class="btn wide quiet" data-a="signOut">Sign out and remove courses from this device</button>':'<button class="btn wide" data-a="signUp">Create account</button>'}<button class="link" data-a="forgot">Forgot your password?</button><button class="btn wide quiet" data-a="close">Not now</button>`);
 }
 const authMsg=r=>{const c=(r.j&&(r.j.error_code||r.j.code))||'',m=(r.j&&(r.j.msg||r.j.message||r.j.error_description))||'';
-  return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Nav Trainer.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
+  return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Kontour.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
 const say=t=>{const e=$('#acMsg');if(e)e.textContent=t};
 const creds=()=>{const f=$('#acForm');if(!f.reportValidity())return null;return{email:$('#acEmail').value.trim(),password:$('#acPass').value}};
 async function signedIn(){closeSheet();if(view==='home')render();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else if(ok)toast('Your courses are synced')}
@@ -1067,16 +1124,15 @@ function tourPic(k){
   const leg=(a,b,c,d)=>{const l=Math.hypot(c-a,d-b),u=(c-a)/l*13,v=(d-b)/l*13;return `<path d="M${a+u} ${b+v}L${c-u} ${d-v}" stroke="#a3238e" stroke-width="2.2"/>`};
   const land=hill(78,58,50)+hill(246,112,58)+'<path d="M-5 128C60 108 118 150 168 96S262 40 325 34" fill="none" stroke="#5aa3cf" stroke-width="2.4"/>';
   const course=(t='')=>`<polygon points="46,122 60,146 32,146" fill="none" stroke="#a3238e" stroke-width="2.6" stroke-linejoin="round"/>`+leg(48,138,96,60)+ctl(96,60,1)+leg(96,60,188,42)+ctl(188,42,2)+t;
-  const flag=(x,y,z)=>`<g transform="translate(${x} ${y}) scale(${z/24})"><rect x="1" y="1" width="22" height="22" fill="#fff" stroke="#000" stroke-width="1.4"/><path d="M23 1v22H1z" fill="#ff6a00"/></g>`;
   const phone=(x,y,w,h,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="#fff" stroke="#000" stroke-width="3"/>${t}`;
   const body={
     set:land+course(leg(188,42,246,112)+ctl(246,112,3))+'<path d="M250 116l0 26 7-6 5 11 6-3-5-10 9-1z" fill="#000" stroke="#fff" stroke-width="1.5"/>',
-    home:`<rect width="320" height="170" fill="#dfe8f3"/>${[0,1,2,3].flatMap(c=>[0,1].map(r=>c===1&&r===1?'':`<rect x="${46+c*62}" y="${22+r*70}" width="42" height="42" rx="10" fill="#fff" opacity=".7"/>`)).join('')}<rect x="108" y="92" width="42" height="42" rx="10" fill="#fff" stroke="#000" stroke-width="1.5"/>${flag(117,101,24)}<text x="129" y="149" text-anchor="middle" font-size="11" font-weight="700">Nav Trainer</text>`,
+    home:`<rect width="320" height="170" fill="#dcebc6"/>${[0,1,2,3].flatMap(c=>[0,1].map(r=>c===1&&r===1?'':`<rect x="${46+c*62}" y="${22+r*70}" width="42" height="42" rx="10" fill="#fff" opacity=".7"/>`)).join('')}<g transform="translate(108 92) scale(.4038)">${MARK}</g><rect x="108" y="92" width="42" height="42" rx="3" fill="none" stroke="#14201a" stroke-width="1.5"/><text x="129" y="149" text-anchor="middle" font-size="11" font-weight="700">Kontour</text>`,
     save:land+course()+'<rect x="16" y="16" width="238" height="138" fill="#14803a" fill-opacity=".1" stroke="#14803a" stroke-width="3" stroke-dasharray="9 6"/><g transform="translate(276 24)"><path d="M0 18h5v6H0zM8 12h5v12H8zM16 6h5v18h-5z" fill="#8a918a"/><path d="M-2 0l26 26" stroke="#c8102e" stroke-width="3.4" stroke-linecap="round"/></g>',
-    run:land+phone(112,10,96,150,`<text x="160" y="42" text-anchor="middle" font-size="21" font-weight="800">24:07</text><text x="160" y="59" text-anchor="middle" font-size="10.5" font-weight="700">Next: control <tspan fill="#a3238e">3</tspan></text><g transform="translate(120 66) scale(.5)">${hill(60,34,30)}<path d="M0 60C40 40 90 70 160 20" fill="none" stroke="#5aa3cf" stroke-width="3"/>${ctl(118,44,3)}</g><rect x="121" y="122" width="78" height="27" rx="5" fill="#ff6a00"/><text x="160" y="140" text-anchor="middle" font-size="12.5" font-weight="800">Check here</text>`),
-    share:`<rect x="26" y="18" width="172" height="112" rx="7" fill="#fff" stroke="#000" stroke-width="3"/><path d="M84 146h56M112 131v14" stroke="#000" stroke-width="3" stroke-linecap="round"/>${[['1','Sam','31:40'],['2','You','33:12'],['3','Alex','38:55']].map((r,i)=>`${i===1?'<rect x="34" y="56" width="156" height="27" fill="#fff3e8"/>':''}<text x="44" y="${46+i*28}" font-size="14" font-weight="800">${r[0]}</text><text x="66" y="${46+i*28}" font-size="14" font-weight="700">${r[1]}</text><text x="182" y="${46+i*28}" text-anchor="end" font-size="14" font-weight="700">${r[2]}</text>`).join('')}`+phone(222,24,72,126,`<g transform="translate(228 44) scale(.42)">${hill(60,50,40)}${leg(26,130,40,60)}${ctl(40,60,1)}${leg(40,60,108,96)}${ctl(108,96,2)}<polygon points="26,118 38,140 14,140" fill="none" stroke="#a3238e" stroke-width="3"/></g>`)
+    run:land+phone(112,10,96,150,`<text x="160" y="42" text-anchor="middle" font-size="21" font-weight="800">24:07</text><text x="160" y="59" text-anchor="middle" font-size="10.5" font-weight="700">Next: control <tspan fill="#a3238e">3</tspan></text><g transform="translate(120 66) scale(.5)">${hill(60,34,30)}<path d="M0 60C40 40 90 70 160 20" fill="none" stroke="#5aa3cf" stroke-width="3"/>${ctl(118,44,3)}</g><rect x="121" y="122" width="78" height="27" rx="5" fill="#a3238e"/><text x="160" y="140" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">Check here</text>`),
+    share:`<rect x="26" y="18" width="172" height="112" rx="7" fill="#fff" stroke="#000" stroke-width="3"/><path d="M84 146h56M112 131v14" stroke="#000" stroke-width="3" stroke-linecap="round"/>${[['1','Sam','31:40'],['2','You','33:12'],['3','Alex','38:55']].map((r,i)=>`${i===1?'<rect x="34" y="56" width="156" height="27" fill="#dcebc6"/>':''}<text x="44" y="${46+i*28}" font-size="14" font-weight="800">${r[0]}</text><text x="66" y="${46+i*28}" font-size="14" font-weight="700">${r[1]}</text><text x="182" y="${46+i*28}" text-anchor="end" font-size="14" font-weight="700">${r[2]}</text>`).join('')}`+phone(222,24,72,126,`<g transform="translate(228 44) scale(.42)">${hill(60,50,40)}${leg(26,130,40,60)}${ctl(40,60,1)}${leg(40,60,108,96)}${ctl(108,96,2)}<polygon points="26,118 38,140 14,140" fill="none" stroke="#a3238e" stroke-width="3"/></g>`)
   }[k];
-  return `<svg class="pic" viewBox="0 0 320 170" font-family="Archivo,system-ui,sans-serif" aria-hidden="true">${body}</svg>`;
+  return `<svg class="pic" viewBox="0 0 320 170" font-family="Overpass,system-ui,sans-serif" aria-hidden="true">${body}</svg>`;
 }
 function tourSteps(){
   const pc=wide(),tap=pc?'Click':'Tap';
@@ -1180,14 +1236,14 @@ function parseLink(t){
 }
 function addCourse(nc){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);if(view==='run'||view==='edit'){if(!ex){nc.updated=Date.now();lib.unshift(nc);saveLib()}toast(ex?'You already have that course':'Course added to your list');return}C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
 function pasteSheet(){
-  sheet(`<h2>Paste course link</h2><p class="note" style="font-size:16px">Copy a Nav Trainer course link, then paste it here.</p>
+  sheet(`<h2>Paste course link</h2><p class="note" style="font-size:16px">Copy a Kontour course link, then paste it here.</p>
   <input id="plink" class="field" placeholder="https://navtrainer.vercel.app/#…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Course link"><p class="note" id="plerr" role="alert" style="color:var(--bad)"></p>
   ${navigator.clipboard&&navigator.clipboard.readText&&!SIM?'<button class="btn wide" data-a="pasteClip">Paste from clipboard</button>':''}<button class="btn go wide" data-a="pasteAdd">Add course</button><button class="btn wide quiet" data-a="close">Cancel</button>`);
 }
 // Safari and the Home Screen app keep separate lists on iPhone, so offer the way across
 function iosHandoff(link){
   if(!/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)return;
-  sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Nav Trainer from your Home Screen, copy this link, open the app there and tap Paste course link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
+  sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Kontour from your Home Screen, copy this link, open the app there and tap Paste course link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
 }
 async function copyText(t,btn,done){try{await navigator.clipboard.writeText(t);if(btn)btn.textContent=done}catch(e){if(btn)btn.textContent='Copy failed. Select the text instead'}}
 
@@ -1200,7 +1256,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v14'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v15'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1323,7 +1379,7 @@ const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360
 const FT={north:84,list:180,base:27,row:3.9};
 function footPlan(mw,ph){
   const list=C.cps.map((c,i)=>({n:i+1,t:c.note})).filter(x=>x.t);if(!list.length)return{h:FT.base,list,cols:0};
-  const g=document.createElement('canvas').getContext('2d');g.font=`400 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;
+  const g=document.createElement('canvas').getContext('2d');g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;
   const w=Math.min(70,Math.max(30,Math.max(...list.map(x=>g.measureText(x.t).width))/px(1)+10)),n=list.length,plans=[];
   const side=Math.floor((mw-FT.list+4)/w);if(side>0){const rows=Math.ceil(n/side);plans.push({h:Math.max(FT.base,5+rows*FT.row),list,cols:side,rows,w,x:FT.list,y:0})}
   const cols=Math.max(1,Math.floor((mw+4)/w)),rows=Math.min(Math.ceil(n/cols),Math.max(3,Math.floor((ph*.32-FT.base-7)/FT.row)));plans.push({h:FT.base+6.5+rows*FT.row,list,cols,rows,w,x:0,y:FT.base+1.5});
@@ -1370,22 +1426,22 @@ async function renderPrint(o,prog){
   if(C.ordered)for(let j=1;j<seqP.length;j++){const a=seqP[j-1],b=seqP[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<2.4*r)continue;const ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;const ra=(sxy&&j===1?r*1.25:r*1.1);g.beginPath();g.moveTo(a[0]+ux*ra,a[1]+uy*ra);g.lineTo(b[0]-ux*r*1.1,b[1]-uy*r*1.1);g.stroke()}
   if(sxy){const t=xy.length?Math.atan2(xy[0][1]-sxy[1],xy[0][0]-sxy[0]):-Math.PI/2,R3=px(3.5);g.beginPath();for(let q=0;q<3;q++){const a=t+q*2*Math.PI/3;g[q?'lineTo':'moveTo'](sxy[0]+R3*Math.cos(a),sxy[1]+R3*Math.sin(a))}g.closePath();g.stroke()}
   xy.forEach(([x,y],j)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke();if(C.ordered&&j===xy.length-1&&xy.length>1){g.beginPath();g.arc(x,y,r*.7,0,7);g.stroke()}});
-  g.font=`800 ${px(4.2)}px Archivo, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
+  g.font=`800 ${px(4.2)}px Overpass, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
   xy.forEach(([x,y],j)=>{const t=String(j+1);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
   g.restore();g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
   const nx=x0+mwp-px(9),ny=y0+px(5);g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.fill();g.stroke();
-  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(10.4));
+  g.fillStyle='#000';g.font=`700 ${px(3.5)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(10.4));
   if(P.labels){ // full number, with the two digits you quote in a grid reference picked out
     g.fillStyle='#144f96';g.textBaseline='alphabetic';
-    const draw=v=>{const t=String(v),p=[[t.slice(0,2),500,2],[t.slice(2,4),800,3],[t.slice(4),500,2]];let w=0;const f=(b,h)=>g.font=`${b} ${px(h)}px Archivo, Helvetica, Arial, sans-serif`;
+    const draw=v=>{const t=String(v),p=[[t.slice(0,2),500,2],[t.slice(2,4),800,3],[t.slice(4),500,2]];let w=0;const f=(b,h)=>g.font=`${b} ${px(h)}px Overpass, Helvetica, Arial, sans-serif`;
       for(const q of p){f(q[1],q[2]);q[3]=g.measureText(q[0]).width+px(.25);w+=q[3]}let x=-w/2;g.textAlign='left';for(const q of p){f(q[1],q[2]);g.fillText(q[0],x,0);x+=q[3]}};
     for(const [side,v,c] of P.labels){const pad=px(6),max=side==='t'||side==='b'?[x0+pad,x0+mwp-pad]:[y0+pad,y0+mhp-pad];if(c<max[0]||c>max[1])continue;
       g.save();if(side==='t')g.translate(c,y0-px(.9));else if(side==='b')g.translate(c,y0+mhp+px(3.1));else{g.translate(side==='l'?x0-px(.9):x0+mwp+px(3.1),c);g.rotate(-Math.PI/2)}draw(v);g.restore()}
   }
   g.fillStyle='#000';g.textAlign='left';
   const fy=y0+mhp+px(5);g.textBaseline='top';
-  for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Archivo, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
-  g.font=`400 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;
+  for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Overpass, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
+  g.font=`400 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;
   [`Scale 1:${sc(P.S)}${P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
   const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(21.3);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
@@ -1395,18 +1451,18 @@ async function renderPrint(o,prog){
     const now=new Date(),D=declination(P.clat,P.clng,now),G=gridNorth(P.clat,P.clng),GM=D-G,nx0=x0+px(FT.north),ox=nx0+px(4),oy=fy+px(17),ln=px(12),ang=d=>d*Math.PI/180;
     const ray=(d,len,col,w)=>{const x=ox+Math.sin(ang(d))*len,y=oy-Math.cos(ang(d))*len;g.strokeStyle=g.fillStyle=col;g.lineWidth=px(w);g.beginPath();g.moveTo(ox,oy);g.lineTo(x,y);g.stroke();return[x,y]};
     const [tx,ty]=ray(0,ln,'#000',.35),[mx,my]=ray(D,ln,'#c8102e',.35);
-    g.font=`700 ${px(2.6)}px Archivo, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillStyle='#000';g.fillText('True',tx-px(1),ty-px(3.2));g.fillStyle='#c8102e';g.textAlign='left';g.fillText('Mag',mx-px(.6),my-px(3.2));
-    const tl=nx0+px(17),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy,px(74));
-    g.font=`400 ${px(3)}px Archivo, Helvetica, Arial, sans-serif`;
+    g.font=`700 ${px(2.6)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillStyle='#000';g.fillText('True',tx-px(1),ty-px(3.2));g.fillStyle='#c8102e';g.textAlign='left';g.fillText('Mag',mx-px(.6),my-px(3.2));
+    const tl=nx0+px(17),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy,px(74));
+    g.font=`400 ${px(3)}px Overpass, Helvetica, Arial, sans-serif`;
     [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`].forEach((t,j)=>g.fillText(t,tl,fy+px(4.4+j*4.1),px(74)));
   }
   const F=P.foot;
   if(F.cols){
     const lx=x0+px(F.x),ly=fy+px(F.y),max=F.rows*F.cols,more=F.list.length-max;
-    g.fillStyle='#000';g.font=`700 ${px(3.1)}px Archivo, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
+    g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
     F.list.slice(0,max).forEach((q,j)=>{const x=lx+px(Math.floor(j/F.rows)*F.w),y=ly+px(4.8+(j%F.rows)*FT.row);
-      g.font=`800 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
-      g.font=`400 ${px(2.9)}px Archivo, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
+      g.font=`800 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
+      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total:jobs.length};
@@ -1534,7 +1590,7 @@ const A={
   async pasteClip(){try{$('#plink').value=await navigator.clipboard.readText();A.pasteAdd()}catch(e){$('#plerr').textContent='Couldn’t read the clipboard. Press and hold in the box and choose Paste.'}},
   openCode(b){closeSheet();openCode(b.dataset.id)},
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
-  nshare(){navigator.share({title:C.name,text:`Nav Trainer course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
+  nshare(){navigator.share({title:C.name,text:`Kontour course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
   offline(){offSheet()},dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
   dlclear(){ask('Delete all offline maps?','Every saved map on this device will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course'||view==='home')render()},true)},
   pgo:pGo,
