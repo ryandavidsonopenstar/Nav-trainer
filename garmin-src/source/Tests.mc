@@ -45,8 +45,10 @@ function scoresARun(log as Test.Logger) as Boolean {
 function screensDraw(log as Test.Logger) as Boolean {
     Application.Storage.clearValues();
     net = new Net();
-    var ref = Graphics.createBufferedBitmap({ :width => 260, :height => 260 });
-    var dc = (ref.get() as BufferedBitmap).getDc();
+    var opts = { :width => 260, :height => 260 };
+    // Fenix 6 predates createBufferedBitmap
+    var bmp = Graphics has :createBufferedBitmap ? (Graphics.createBufferedBitmap(opts).get() as Graphics.BufferedBitmap) : new Graphics.BufferedBitmap(opts);
+    var dc = bmp.getDc();
     new HomeView().onUpdate(dc);
     (net as Net).onSync(200, { "code" => "k7m2pa", "linked" => false, "runner" => "", "courses" => [] });
     new HomeView().onUpdate(dc);
