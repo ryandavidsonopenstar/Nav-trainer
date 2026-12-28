@@ -1,1 +1,1 @@
-{"name":"kontour-watch","version":"1.0.0","private":true,"scripts":{"build":"zeus build"},"dependencies":{"@zeppos/zml":"0.0.50"},"devDependencies":{"@zeppos/zeus-cli":"1.10.3"}}
+{"name":"kontour-watch","version":"1.0.0","private":true,"scripts":{"build":"zeus build"},"dependencies":{"@zeppos/zml": "0.0.43"},"devDependencies":{"@zeppos/zeus-cli":"1.10.3"}}
