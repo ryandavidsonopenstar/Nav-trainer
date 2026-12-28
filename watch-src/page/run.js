@@ -5,7 +5,7 @@ import { replace } from '@zos/router'
 import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_STRONG_REMINDER, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
 import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, pausePalmScreenOff, resetPalmScreenOff } from '@zos/display'
 import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from '@zos/interaction'
-import { K, text, button, rect, circle, show, setText, remove } from '../lib/look'
+import { K, text, button, rect, circle, show, setText, remove, later } from '../lib/look'
 import { store } from '../lib/store'
 import { fmt, nextIdx, remaining, target, fixFrom, judge } from '../lib/core'
 
@@ -62,7 +62,7 @@ Page(BasePage({
     S.rtm = text({ x: 40, y: 170, w: 400, h: 100, size: 84, color: K.dim })
     S.rnx = text({ x: 90, y: 270, w: 300, h: 44, size: 30, color: K.dim })
     S.rest.push(cover, S.rtm, S.rnx)
-    S.rest.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, () => this.touch()))
+    S.rest.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, later(() => this.touch())))
     show(S.rest, false)
     this.info(); this.tick()
   },
@@ -167,7 +167,7 @@ Page(BasePage({
       o.push(text({ x: 40, y: 130, w: 400, h: 130, size: no ? 76 : 54, color: no ? K.paper : 0, wrap: true, text: big }))
       o.push(text({ x: 70, y: 270, w: 340, h: 90, size: 30, color: no ? K.paper : 0, wrap: true, text: sub }))
     }
-    o.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, () => this.closeResult()))
+    o.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, later(() => this.closeResult())))
     S.mode = 'result'; S.resultFrom = Date.now(); S.resultTo = S.resultFrom + (kind === 'yes' ? 6000 : 4000)
   },
   closeResult() {
