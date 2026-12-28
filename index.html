@@ -298,6 +298,8 @@ const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Ma
 const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
+// shown on screen and on prints; goes up with the cache number in sw.js at each release
+const VERSION='19';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -647,7 +649,7 @@ function courseHTML(){
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
   <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
-  <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.</p>
+  <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.<br>Kontour version ${VERSION}</p>
   </div>`;
 }
 
@@ -1288,7 +1290,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v18'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v19'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1605,7 +1607,7 @@ async function renderPrint(o,prog){
   const fy=y0+mhp+px(5);g.textBaseline='top';
   for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Overpass, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
   g.font=`400 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;
-  [`Scale 1:${sc(P.S)}${!clean&&P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${clean?'. Contour interval 10 m.':curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${clean?'(c) LINZ CC BY 4.0':curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
+  [`Scale 1:${sc(P.S)}${!clean&&P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${clean?'. Contour interval 10 m.':curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${clean?'(c) LINZ CC BY 4.0':curLayer.attr.replace(/©/g,'(c)')}. Kontour v${VERSION}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
   const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(21.3);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
   g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
@@ -1648,7 +1650,7 @@ function printSheet(){
   <label class="tog" id="pCleanRow"><input type="checkbox" id="pClean" checked><span>Clean map with 10 m contours</span></label>
   <label class="tog"><input type="checkbox" id="pGrid" ${cfg.noGrid?'':'checked'}><span>Grid lines</span></label>
   <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
-  <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button>`);
+  <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button><p class="credit">Kontour version ${VERSION}</p>`);
   pInfo();
 }
 const popts=()=>({grid:$('#pGrid').checked,clean:$('#pClean').checked,paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
