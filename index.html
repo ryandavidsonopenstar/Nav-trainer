@@ -299,7 +299,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='21';
+const VERSION='22';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -317,12 +317,19 @@ let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl
 let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
 const saveLib=()=>{LS.set('nt.courses',lib);syncSoon();watchSoon()};
-function saveC(){C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
+// Every course needs a start triangle. Courses made before version 22 can still be run without one, so their
+// links and leaderboards keep working, until an edit changes them. needStart marks a course that has to get one.
+const needsStart=c=>!!c.needStart&&!c.start;
+function markStart(){
+  if(C.start)delete C.needStart;
+  else if(view==='edit'){const b=LS.get('nt.base',null);if(b&&b.id===C.id&&b.snap&&!b.need&&keyOf(b.snap)===keyOf(C))delete C.needStart;else C.needStart=true}
+}
+function saveC(){markStart();C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
 const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
 function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
 let V=null; // the finished run being viewed
-const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],created:Date.now()});
+const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],needStart:true,created:Date.now()});
 
 // course identity: same controls, order type and radius = same course (and same leaderboard)
 const cyrb=(s,seed)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)};
@@ -330,6 +337,7 @@ function keyOf(c){const s=[c.ordered?1:0,c.radius,c.cps.map(p=>p.lat.toFixed(5)+
 const allPts=c=>c.start?[c.start,...c.cps]:c.cps;
 function courseLen(c){const p=c.ordered?allPts(c):c.cps;let d=0;for(let i=1;i<p.length;i++)d+=dist(p[i-1].lat,p[i-1].lng,p[i].lat,p[i].lng);return d}
 function spread(c){const q=allPts(c);if(q.length<2)return 0;const la=q.map(p=>p.lat),ln=q.map(p=>p.lng),m=(Math.min(...la)+Math.max(...la))/2;return Math.max(dist(Math.min(...la),ln[0],Math.max(...la),ln[0]),dist(m,Math.min(...ln),m,Math.max(...ln)))}
+const startZone=c=>Math.max(c.radius,20); // the start area, in metres around the triangle
 const lenLabel=c=>c.ordered?km(courseLen(c)):km(spread(c))+' across';
 function bestOf(c){const k=keyOf(c),r=hist.filter(h=>h.cid===c.id&&h.key===k&&h.found===h.total);return r.length?Math.min(...r.map(h=>h.end-h.start)):null}
 
@@ -414,6 +422,7 @@ function drawCourse(){
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
+  if(ed&&C.start)L.circle([C.start.lat,C.start.lng],{radius:startZone(C),color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer);
   const seq=C.ordered?allPts(C):C.cps,off0=C.ordered&&C.start?1:0;
   if(C.ordered&&seq.length>1){const rp=19;for(let i=1;i<seq.length;i++){const a=map.latLngToLayerPoint([seq[i-1].lat,seq[i-1].lng]),b=map.latLngToLayerPoint([seq[i].lat,seq[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
   if(C.start){
@@ -487,9 +496,9 @@ function base3(){
 }
 function draw3(){
   const g=m3,G=window.maplibregl;if(!g||!C||!g.getSource('legs'))return;
-  const n=C.cps.length,q=allPts(C),ring=p=>{const o=[],a=C.radius/111320,b=a/Math.cos(p.lat*Math.PI/180);for(let i=0;i<=36;i++){const t=i*Math.PI/18;o.push([p.lng+b*Math.cos(t),p.lat+a*Math.sin(t)])}return o};
+  const n=C.cps.length,q=allPts(C),ring=(p,m=C.radius)=>{const o=[],a=m/111320,b=a/Math.cos(p.lat*Math.PI/180);for(let i=0;i<=36;i++){const t=i*Math.PI/18;o.push([p.lng+b*Math.cos(t),p.lat+a*Math.sin(t)])}return o};
   g.getSource('legs').setData(fc(C.ordered&&q.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:q.map(p=>[p.lng,p.lat])}}]:[]));
-  g.getSource('zones').setData(fc(C.cps.map(p=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring(p)]}}))));
+  g.getSource('zones').setData(fc([...C.cps.map(p=>ring(p)),...(C.start?[ring(C.start,startZone(C))]:[])].map(o=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[o]}}))));
   mk3.forEach(m=>m.remove());mk3=[];
   const add=(p,html,pick,move)=>{
     const el=document.createElement('div');el.innerHTML=html;
@@ -632,19 +641,20 @@ function areasFor(c){
   const k=keyOf(c);return all.filter(a=>a.key===k&&!a.b);
 }
 function courseHTML(){
-  const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C);
+  const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C),need=needsStart(C),ok=n&&!need;
   const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
   return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <h1 class="ctitle">${esc(C.name)}</h1>
   ${off.length?`<span class="badge ok">Offline map saved</span>`:''}
   <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
+  ${need?`<p class="warn" style="margin-bottom:10px">Place a start triangle to finish this course. Then you can run, share and print it.</p>`:''}
   ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
-  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn" data-a="print" ${n?'':'disabled'}>Print</button></div>
-  ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${n?'':'disabled'}>Run on this device</button></div>`}`:`
-  ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:`<button class="btn go wide" data-a="startSheet" ${n?'':'disabled'}>Start run</button>`}
+  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>
+  ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${ok?'':'disabled'}>Run on this device</button></div>`}`:`
+  ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:need?'<button class="btn go wide" data-a="edit">Place start</button>':`<button class="btn go wide" data-a="startSheet" ${ok?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
-  <div class="acts"><button class="btn quiet" data-a="share" ${n?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${n?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>`}
+  <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>`}
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
@@ -660,11 +670,11 @@ function editHTML(){
 }
 // PC editor: the control list is always there, beside the map
 function editWide(b,n){
-  const el=$('#elist'),top=el.scrollTop;
+  const el=$('#elist'),top=el.scrollTop,first=firstStart();
   const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
-  el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><button class="xb" data-a="removeStart" title="Remove start" aria-label="Remove start">×</button></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}"><span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span><button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
-  b.innerHTML=placingStart?`<p class="tip">Click the map where the start is.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`:
-  `<p class="tip">${n?`Click the map to add control ${n+1}, or a + to add one in between. Drag a control to move it.`:'Click the map where you want control 1.'}</p>
+  el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}"><span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span><button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
+  b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'}</p><div class="barrow">${first?'<button class="btn quiet" data-a="courseSettings">Course settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
+  `<p class="tip">${n?`Click the map to add control ${n+1}, or a + to add one in between. Drag a control to move it.`:'Click the map where you want control 1.'}${C.start?'':' This course still needs a start: click Place start.'}</p>
   <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
   <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
   $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;
@@ -688,21 +698,23 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){placingStart=false;if(t.blur)t.blur();A.desel();return}
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();A.undo()}
-  else if(e.key==='Delete'||e.key==='Backspace'){if(selStart&&C.start){e.preventDefault();A.removeStart()}else if(sel>=0&&sel<C.cps.length){e.preventDefault();A.delCtl()}}
+  else if(e.key==='Delete'||e.key==='Backspace'){if(selStart&&C.start){e.preventDefault();toast('Every course needs a start. Drag it to move it.')}else if(sel>=0&&sel<C.cps.length){e.preventDefault();A.delCtl()}}
 });
+// a new course begins with its start
+const firstStart=()=>!C.start&&!C.cps.length;
 function editBar(){
-  const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;
+  const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;if(firstStart())placingStart=true;
   if(wide()){editWide(b,n);return}
   if(placingStart){
-    b.innerHTML=`<p class="tip">Tap the map where the start is. Runners begin here and head to control 1.</p><div class="barrow"><button class="btn quiet" data-a="cancelStart">Cancel</button></div>`;
+    b.innerHTML=`<p class="tip">Tap the map where the start is. Everyone has to be here to begin their run.</p><div class="barrow"><button class="btn quiet" data-a="startHere">Use my position</button>${firstStart()?'<button class="btn quiet" data-a="courseSettings">Settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`;
   }else if(selStart&&C.start){
-    b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn danger" data-a="removeStart">Remove start</button><button class="btn" data-a="desel">Done</button></div>`;
+    b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn quiet" data-a="placeStart">Move start</button><button class="btn" data-a="desel">Done</button></div>`;
   }else if(sel>=0&&sel<n){const p=C.cps[sel];
     b.innerHTML=`<div class="selhead"><b>Control ${sel+1}</b><span class="meta">${gridRef(p)}</span></div>
     <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">
     <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
   }else{
-    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}, or a + to add one in between. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' Add a start triangle with Place start.'}</p>
+    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}, or a + to add one in between. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' This course still needs a start: tap Place start.'}</p>
     <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="addHere">Add here</button><button class="btn quiet" data-a="courseSettings">Settings</button></div>
     <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m punch radius.</div>`;
   }
@@ -728,6 +740,7 @@ const punched=()=>new Set(R?R.punches.map(p=>p.i):[]);
 const nextIdx=()=>{const d=punched(),s=R.skips||[];for(let i=0;i<C.cps.length;i++)if(!d.has(i)&&!s.includes(i))return i;return -1};
 const remaining=()=>{const d=punched(),s=R.skips||[];return C.cps.map((_,i)=>i).filter(i=>!d.has(i)&&!s.includes(i))};
 function startSheet(){
+  const lc=lib.find(c=>c.id===C.id)||C;if(needsStart(lc)){toast('Place a start triangle on this course first');return}
   const off=areasFor(C).length,other=R&&!R.done&&R.cid!==C.id;
   sheet(`<h2>Start run</h2>
   <fieldset><legend>How controls are checked</legend>
@@ -737,18 +750,35 @@ function startSheet(){
   <label class="tog"><input type="checkbox" id="stHint" ${cfg.hint?'checked':''}><span>Show distance to the control</span></label>
   <label class="tog"><input type="checkbox" id="stPos" ${cfg.showPos?'checked':''}><span>Show my position on the map</span></label>
   <p class="note">Runs with help turned on are marked “assisted” on the leaderboard.</p></fieldset>
-  ${C.start?`<p class="note" style="font-size:15px;color:var(--ink)">Go to the start triangle before you tap Go. In Automatic, your clock starts when you leave it.</p>`:''}
+  <p class="note" style="font-size:15px;color:var(--ink)">${lc.start?'Stand at the start triangle, then tap Go. Your GPS has to show you’re there. In Automatic, your clock starts when you leave it.':'This older course has no start triangle, so you can start anywhere. To add one, use Edit. That starts a fresh leaderboard.'}</p>
   ${off?'':`<p class="warn">No offline map saved for this course. If you might lose signal, save one first. <button class="link" data-a="offline" style="padding:0">Save offline map</button></p>`}
   ${other?`<p class="warn">This discards your unfinished run on another course.</p>`:''}
+  <p class="warn" id="stMsg" role="alert" hidden></p>
   <button class="btn go wide" data-a="go">Go</button>`);
 }
-function startRun(){
-  C=lib.find(c=>c.id===C.id)||C;
+// Is this fix inside the start area? Returns '' if so, or what to tell the runner.
+function startCheck(c,lat,lng,acc){
+  const d=dist(lat,lng,c.start.lat,c.start.lng),zone=startZone(c),good=acc<=Math.max(40,c.radius*2);
+  if(good&&d<=zone)return '';
+  if(d>zone+(acc<=zone?0:acc))return `You’re ${km(d)} from the start triangle. Get within ${zone} m of it, then tap Go again.`;
+  return `GPS is only good to ±${Math.round(acc)} m, so it can’t tell if you’re at the start. Wait a moment in the open, then tap Go again.`;
+}
+async function startRun(b){
+  const c=lib.find(x=>x.id===C.id)||C;if(needsStart(c))return;
   const pm=(document.querySelector('input[name=pm]:checked')||{}).value||'auto';
   cfg.punch=pm;cfg.hint=$('#stHint').checked;cfg.showPos=$('#stPos').checked;saveCfg();
-  stopWatch();unlock();
-  R={cid:C.id,key:keyOf(C),start:Date.now(),waiting:pm==='auto'&&!!C.start,punches:[],skips:[],track:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
-  saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'Your clock starts when you leave the start.':'Waiting for GPS…';
+  unlock();let fix=null;
+  if(c.start){
+    const m=$('#stMsg'),no=t=>{m.textContent=t;m.hidden=false;b.disabled=false;b.textContent='Go';b.scrollIntoView({block:'nearest'})};
+    m.hidden=true;b.disabled=true;b.textContent='Checking you’re at the start…';
+    if(!SIM&&!navigator.geolocation){no('This device has no GPS access, so it can’t check you’re at the start.');return}
+    try{const p=await getFix();fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){if(b.isConnected)no(e.message);return}
+    if(!b.isConnected)return; // closed while waiting
+    last=fix;const t=startCheck(c,fix.lat,fix.lng,fix.acc);if(t){no(t);return}
+  }
+  C=c;stopWatch();const now=Date.now();
+  R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start,atStart:!!fix,punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
+  saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'At the start. Your clock starts when you leave.':'Waiting for GPS…';
   if(pm==='auto'){startWatch();wake()}
   go('run',{fit:true});
 }
@@ -812,7 +842,7 @@ function onPos(p){
   last={lat,lng,acc:accuracy,t};
   if(!R||R.done||isCheck()){showMe();return}
   if(R.waiting){
-    const ds=dist(lat,lng,C.start.lat,C.start.lng),zone=Math.max(C.radius,20),good=accuracy<=Math.max(40,C.radius*2);
+    const ds=dist(lat,lng,C.start.lat,C.start.lng),zone=startZone(C),good=accuracy<=Math.max(40,C.radius*2);
     if(good&&ds<=zone)R.atStart=true;
     if(R.atStart&&good&&ds>zone){R.waiting=false;R.start=t;R.track=[];beep([[784,.12],[1046,.2]]);toast('Clock started')}
     else{status=R.atStart?`At the start. Your clock starts when you leave.`:`You’re ${km(ds)} from the start triangle. Go there first.`;R.track=[[+lat.toFixed(6),+lng.toFixed(6),t]];saveRun();runUpdate();showMe();return}
@@ -909,7 +939,7 @@ const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0Q
 // it replaced on the course (c.vers), so the old board can always be opened again.
 const snapOf=c=>JSON.parse(JSON.stringify({name:c.name,ordered:c.ordered,radius:c.radius,cps:c.cps,...(c.start?{start:c.start}:{})}));
 const boardN={};
-function startEdit(){LS.set('nt.base',{id:C.id,snap:C.cps.length?snapOf(C):null})}
+function startEdit(){LS.set('nt.base',{id:C.id,snap:C.cps.length?snapOf(C):null,need:needsStart(C)})}
 // file the version an edit started from. Returns its key if the course really changed.
 function fileVersion(){
   const b=LS.get('nt.base',null);LS.set('nt.base',null);if(!b||!b.snap)return null;
@@ -1140,7 +1170,7 @@ function tourPic(k){
 function tourSteps(){
   const pc=wide(),tap=pc?'Click':'Tap';
   return [
-    {k:'set',h:'Set a course',t:[`${tap} the map to place controls, the points people have to find. Drag one to move it, and give it a description like “stream junction”.`,`Use <b>Place start</b> to show where everyone begins.${pc?' <b>3D</b> shows you the shape of the hills.':''}`]},
+    {k:'set',h:'Set a course',t:[`${tap} the map to place the start triangle. Everyone has to be there to begin their run.`,`Then ${tap.toLowerCase()} to place controls, the points people have to find. Drag one to move it, and give it a description like “stream junction”.${pc?' <b>3D</b> shows you the shape of the hills.':''}`]},
     ...(iosSafari()?[{k:'home',h:'Put it on your Home Screen',t:['In Safari, tap the Share button, then <b>Add to Home Screen</b>. It opens full screen, and it’s the one to use outside.','Sign in there too. It keeps its maps separate from Safari.']}]:[]),
     {k:'save',h:'Save the map before you go',t:[`There’s often no signal in the hills. ${pc?'On your phone, open':'Open'} <b>Offline maps</b>, move the map to where you’re going and save it.`,'GPS works without signal, and so does everything else you need on a run.']},
     {k:'run',h:pc?'Run it on your phone':'Run it',t:['The map won’t show where you are. Finding out is the point.','Choose <b>Check button</b> to pocket your phone and tap <b>Check here</b> when you think you’ve arrived. Or choose <b>Automatic</b> to have it beep at each control, with the screen on.']},
@@ -1223,7 +1253,7 @@ async function openLink(t){
 // The watch shows a code. Entering it here links them, and from then on this device keeps the watch's
 // course list up to date. The watch collects it when you tap Refresh.
 let W=LS.get('nt.watch',null),wTm=null;
-const watchCourses=()=>lib.filter(c=>c.cps.length).map(c=>enc3(c).slice(3)).filter(p=>p.length<=12000&&/^[^\s|]+\|[01]\|[0-9]{1,3}\|[-0-9a-z._]+\|[^\s|]*\|[-0-9a-z.]*$/.test(p)).slice(0,12);
+const watchCourses=()=>lib.filter(c=>c.cps.length&&!needsStart(c)).map(c=>enc3(c).slice(3)).filter(p=>p.length<=12000&&/^[^\s|]+\|[01]\|[0-9]{1,3}\|[-0-9a-z._]+\|[^\s|]*\|[-0-9a-z.]*$/.test(p)).slice(0,12);
 function watchSoon(){if(typeof W!=='undefined'&&W&&!applying&&!SIM){clearTimeout(wTm);wTm=setTimeout(()=>view==='edit'?watchSoon():watchPush().catch(()=>{}),4000)}}
 // 'ok', 'gone' if the code isn't known, or 'retry'
 async function watchPush(force){
@@ -1852,13 +1882,20 @@ function simTo(ll){
 }
 
 // ================= actions =================
-const SAMPLE=()=>({id:uid(),name:'Sample: Botanic Garden',ordered:true,radius:25,created:Date.now(),cps:[[-41.2806,174.7663,'Path junction'],[-41.2797,174.7701,'Lookout'],[-41.2829,174.7718,'Pond, north end'],[-41.2858,174.7690,'Footbridge'],[-41.2843,174.7652,'Track bend']].map(([lat,lng,note])=>({lat,lng,note}))});
+const SAMPLE=()=>({id:uid(),name:'Sample: Botanic Garden',ordered:true,radius:25,created:Date.now(),start:{lat:-41.2836,lng:174.7675},cps:[[-41.2806,174.7663,'Path junction'],[-41.2797,174.7701,'Lookout'],[-41.2829,174.7718,'Pond, north end'],[-41.2858,174.7690,'Footbridge'],[-41.2843,174.7652,'Track bend']].map(([lat,lng,note])=>({lat,lng,note}))});
+// put a point where you are standing
+function here(b,put){
+  const c=C,add=(lat,lng,acc)=>{if(view!=='edit'||C!==c)return;pushUndo();const t=put(lat,lng);saveC();map.setView([lat,lng],Math.max(map.getZoom(),16));look({lat,lng});drawCourse();editBar();toast(`${t} (±${Math.round(acc)} m)`)};
+  if(SIM){add(simPos.lat,simPos.lng,5);return}
+  if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
+  getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
+}
 const A={
   home(){go('home',{fit:true})},
   versions(){versionsSheet()},
   openVersion(b){versionSheet(b.dataset.id)},
   copyVersion(b){const v=versionsOf(C).find(x=>x.key===b.dataset.id);if(!v)return;closeSheet();addCourse({...snapOf(v.snap),id:uid(),name:(v.snap.name+' ('+new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').slice(0,60),created:Date.now()})},
-  newCourse(){C=newCourse();undoStack=[];saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&!C.cps.length)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
+  newCourse(){C=newCourse();undoStack=[];placingStart=true;selStart=false;saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&firstStart())map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
   sample(){C=SAMPLE();saveC();go('course',{fit:true})},
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
@@ -1878,8 +1915,10 @@ const A={
   areaSave,
   async areaFix(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a||dl)return;if(!navigator.onLine){$('#dlinfo').textContent='You need signal to download maps.';return}document.querySelectorAll('.prog-bar').forEach(x=>x.hidden=false);b.disabled=true;const r=await saveArea({id:a.id,name:a.name,layer:a.layer,z:a.z,b:a.b,key:a.key});if($('#dlinfo'))areasSheet(dlResult(r,a.name))},
   areaDel(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a)return;ask(`Delete “${a.name}”?`,'This removes the saved map from this device. Your courses stay.','Delete map',async()=>{putAreas(getAreas().filter(x=>x.id!==a.id));await dropTiles(a);if(view==='home'||view==='course')render();areasSheet()},true)},share:shareSheet,print:printSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
-  edit(){undoStack=[];placingStart=false;selStart=false;startEdit();go('edit')},
-  editDone(){placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
+  edit(){undoStack=[];placingStart=needsStart(C);selStart=false;startEdit();go('edit')},
+  editDone(){
+    if(C.cps.length&&needsStart(C)){A.placeStart();toast('Place the start triangle first');return}
+    placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
   rowSel(b){pickRow(+b.dataset.i)},
@@ -1887,16 +1926,11 @@ const A={
   rowDel(b){sel=+b.dataset.i;A.delCtl()},
   placeStart(){sel=-1;selStart=false;placingStart=true;drawCourse();editBar()},
   cancelStart(){placingStart=false;editBar()},
-  removeStart(){pushUndo();delete C.start;selStart=false;saveC();drawCourse();editBar()},
   delCtl(){pushUndo();C.cps.splice(sel,1);sel=-1;saveC();drawCourse();editBar()},
   earlier(){pushUndo();const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
-  addHere(b){
-    const add=(lat,lng,acc)=>{pushUndo();C.cps.push({lat,lng,note:''});saveC();map.setView([lat,lng],Math.max(map.getZoom(),16));look({lat,lng});drawCourse();editBar();toast(`Added control ${C.cps.length} (±${Math.round(acc)} m)`)};
-    if(SIM){add(simPos.lat,simPos.lng,5);return}
-    if(!navigator.geolocation)return;b.textContent='Finding you…';b.disabled=true;
-    getFix(15000,10).then(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};add(last.lat,last.lng,last.acc)}).catch(e=>{toast(e.message);editBar()});
-  },
+  addHere(b){here(b,(lat,lng)=>{C.cps.push({lat,lng,note:''});return `Added control ${C.cps.length}`})},
+  startHere(b){here(b,(lat,lng)=>{C.start={lat,lng};placingStart=false;return 'Start placed'})},
   delCourseAsk(){ask('Delete this course?',`“${C.name}” and your runs on it will be removed${AU?' from all your devices':''}. Results already on the leaderboard stay there.`,'Delete course',()=>{tomb('course',C.id);hist.forEach(h=>{if(h.cid===C.id)tomb('run',h.id)});lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
