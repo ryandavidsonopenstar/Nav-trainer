@@ -299,7 +299,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='22';
+const VERSION='23';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -727,7 +727,7 @@ function courseSettings(){
   <label class="opt"><input type="radio" name="ord" value="1" ${C.ordered?'checked':''}><span><b>In order</b><small>Visit control 1, then 2, then 3, like a classic orienteering course.</small></span></label>
   <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered?'':'checked'}><span><b>Any order</b><small>Find them in whatever order you like, like a rogaine.</small></span></label></fieldset>
   <label class="lbl">Punch radius<select id="sRad" class="field">${[10,15,20,25,30,40,50,75,100].map(r=>`<option value="${r}" ${r===C.radius?'selected':''}>${r} m</option>`).join('')}</select></label>
-  <p class="note">Moving controls or changing these settings starts a fresh leaderboard. The old one is kept under Earlier versions.</p>
+  <p class="note">Moving controls or changing these settings starts a fresh leaderboard. Earlier results are listed separately below it.</p>
   <p class="note">How close you need to get for a control to count. Phone GPS is usually within 5–15 m in the open and worse under bush, so 20–30 m suits most courses.</p>
   <button class="btn wide" data-a="close">Done</button>
   <button class="btn wide danger" data-a="delCourseAsk">Delete course</button>`);
@@ -979,14 +979,35 @@ async function fetchBoard(key){
   return rows.filter(x=>{const n=String(x.runner).trim().toLowerCase();if(seen.has(n))return false;seen.add(n);return true});
 }
 const netMsg=e=>/fetch|network|load failed/i.test(e.message)?'Can’t reach the leaderboard. Check your signal and try again.':e.message;
+const runMeta=x=>`${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}`;
 function boardHTML(rows,limit){
   const mine=(cfg.runner||'').trim().toLowerCase();
-  return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>Found</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}</small></td><td>${esc(x.found)}/${esc(x.total)}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>Found</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${runMeta(x)}</small></td><td>${esc(x.found)}/${esc(x.total)}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
 }
 async function loadBoard(sel_,limit,key=keyOf(C)){
   const el=()=>$(sel_);if(!el())return;
-  try{const rows=await fetchBoard(key);boardN[key]=rows.length;if(el())el().innerHTML=rows.length?boardHTML(rows,limit):key===keyOf(C)?'No results yet. Run it and post the first time.':'No results were posted on this version.'}
-  catch(e){if(el())el().textContent=netMsg(e)}
+  const c=C,cur=key===keyOf(c);
+  try{const rows=await fetchBoard(key);boardN[key]=rows.length;if(el())el().innerHTML=rows.length?boardHTML(rows,limit):cur?'No results yet. Run it and post the first time.':'No results were posted on this version.'}
+  catch(e){if(el())el().textContent=netMsg(e);return}
+  if(!cur)return;
+  const t=el(),o=await otherVersions(c,key);
+  if(t&&t.isConnected&&t===el()&&C===c&&keyOf(c)===key){t.querySelectorAll('.others').forEach(x=>x.remove());if(o.length)t.insertAdjacentHTML('beforeend',othersHTML(o,limit))}
+}
+// Results on other versions of this course: ones this device knows of, plus any that share at least half
+// the controls. They get their own list, never ranked with this version. Nothing shows if this can't load.
+async function otherVersions(c,key){
+  if(!c.cps.length)return[];
+  const r=await post('/rest/v1/rpc/other_versions',{k:key,ps:c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)),r:c.radius,o:!!c.ordered,s:!!c.start,ks:versionsOf(c).map(v=>v.key).slice(0,60)});
+  if(!r.ok||!Array.isArray(r.j))return[];
+  const m=new Map();r.j.forEach(x=>{if(!m.has(x.course_key))m.set(x.course_key,[]);m.get(x.course_key).push(x)});
+  return [...m.values()].sort((a,b)=>b.length-a.length);
+}
+function othersHTML(vs,limit){
+  let left=limit;const all=vs.reduce((n,v)=>n+v.length,0),mine=(cfg.runner||'').trim().toLowerCase();
+  const body=vs.map(v=>{const rows=v.slice(0,left);left-=rows.length;if(!rows.length)return '';const x=v[0],n=x.controls||x.total;
+    const what=`${n} control${+n===1?'':'s'}${x.radius?`, ${x.radius} m radius, ${x.ordered?'in order':'any order'}${x.has_start?'':', no start triangle'}`:''}`;
+    return `<table class="tbl"><thead><tr><th class="l">${esc(what)}</th><th>Found</th><th>Time</th></tr></thead><tbody>${rows.map(y=>`<tr class="${mine&&String(y.runner).trim().toLowerCase()===mine?'mine':''}"><td class="l"><b>${esc(y.runner)}</b><small>${runMeta(y)}</small></td><td>${esc(y.found)}/${esc(y.total)}</td><td>${fmt(+y.time_ms)}</td></tr>`).join('')}</tbody></table>`}).join('');
+  return `<div class="others" style="margin-top:22px"><b style="color:var(--ink)">Other versions of this course</b><p class="note" style="margin:4px 0 8px">These runs had different controls or settings, so they aren’t ranked with the ones above.</p>${body}${all>limit?`<p class="note">${all-limit} more in the full leaderboard.</p>`:''}</div>`;
 }
 function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
 // 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
