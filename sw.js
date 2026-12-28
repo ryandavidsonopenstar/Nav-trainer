@@ -1,5 +1,5 @@
 // Kontour service worker: keeps the app and downloaded map tiles available offline.
-const APP = 'nt-app-v19';
+const APP = 'nt-app-v20';
 const TILES = 'nt-tiles';
 const SHELL = [
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
 const EXTRAS = [
   './icon.png',
   './qr.js',
+  './lerc.js',
   'https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap'
 ];
 const SLOW = 3000; // on weak signal, open the saved copy after this long

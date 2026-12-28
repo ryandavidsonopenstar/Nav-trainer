@@ -299,7 +299,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='19';
+const VERSION='20';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -1428,10 +1428,10 @@ function printPlan(o){
   return{pw,ph,MG,FOOT,foot,mw,mh,S,fits,clat,clng,land,grid:[100,200,500,1000,2000].find(g=>g*1000/S>=20)||2000};
 }
 // ---- clean background for the big-scale prints ----
-// Topo50 turns to blur at 1:2500, so these are drawn fresh: LINZ's vector map data, with 10 m
-// contours traced from its height tiles.
+// Topo50 turns to blur at 1:2500, so these are drawn fresh: LINZ's vector map data over ground
+// shape and bush from its LiDAR, with 10 m contours and dashed 5 m lines between them.
 const VEC='https://basemaps.linz.govt.nz/v1/tiles/topographic/WebMercatorQuad/{z}/{x}/{y}.pbf?api='+TOPO_KEY;
-const CLEAN_MAX=5000,CONTOUR=10;
+const CLEAN_MAX=5000;
 // just enough of the Mapbox vector tile format to read a tile
 function readMVT(buf){
   const td=new TextDecoder();
@@ -1451,110 +1451,289 @@ function readMVT(buf){
       return{type,p,paths}})}});
   return layers;
 }
-// how each thing is drawn: {fill}, or lines from the bottom up as [colour, width mm, dash mm]
+const isWood=p=>p.landuse==='wood'||p.landuse==='forest'||p.tree==='native'||p.tree==='exotic';
+// how each thing is drawn: {fill}, or lines from the bottom up as [colour, width mm, dash mm].
+// Bush and streams are drawn with the ground.
 function cleanStyle(layer,p){
   const c=p.class;
   if(layer==='landcover'){
-    if(p.landuse==='wood'||p.tree==='native')return{o:0,fill:p.tree==='exotic'?'#cbe3ad':'#d5e9b8'};
-    if(p.natural==='scrub')return{o:0,fill:'#e6f0d2'};
-    if(c==='wetland')return{o:0,fill:'#dcefee'};
-    if(c==='sand'||c==='shingle'||c==='scree')return{o:0,fill:'#ebe9e4'};
-    if(p.barrier==='fence')return{o:4,lines:[['#8a8a8a',.16]]};
+    if(isWood(p)||p.natural==='scrub')return null;
+    if(c==='wetland')return{o:0,fill:'#dcefee',soft:1};
+    if(c==='sand'||c==='shingle'||c==='scree')return{o:0,fill:'#ebe9e4',soft:1};
+    if(p.barrier==='fence')return{o:4,lines:[['#2b2b2b',.24]],tick:1};
     if(p.sand_feature==='cliff'||p.sand_feature==='slip'||p.rock_feature==='embankment')return{o:4,lines:[['#333',.3]]};
     return null;
   }
   if(layer==='water')return c==='reef'||c==='shoal'?null:{o:1,fill:'#bfe0f5',edge:['#2f86c4',.2]};
   if(layer==='coastline')return{o:3,edge:['#2f86c4',.3]};
-  if(layer==='waterway')return{o:3,lines:[['#2f86c4',c==='river'?.5:.28]]};
-  if(layer==='building')return{o:5,fill:'#555'};
+  if(layer==='landuse')return c==='powerline'?{o:4,lines:[['#333',.18]]}:null;
+  if(layer==='poi')return c==='pylon'?{o:4,spot:1}:null;
+  if(layer==='building')return{o:5,fill:'#444'};
   if(layer==='transportation'){
     if(c==='ferry')return null;
-    if(c==='track'){const car=p.track_use==='vehicle';return{o:6,lines:[['#222',car?.42:.3,car?[2.2,.8]:[1.2,.7]]]}}
-    if(c==='rail')return{o:7,lines:[['#222',.6]]};
-    if(c==='motorway'||p.lane_count>0||p.surface)return{o:7,lines:[['#333',1.5],[p.surface==='unmetalled'||p.surface==='metalled'?'#fff':'#eab464',1]]};
-    return{o:6,lines:[['#333',.25]]};
+    if(c==='track'){const car=p.track_use==='vehicle';return{o:6,round:1,lines:[['#222',car?.42:.32,car?[2.4,.9]:[1.2,.8]]]}}
+    if(c==='rail')return{o:7,round:1,lines:[['#222',.6]]};
+    if(c==='motorway'||p.lane_count>0||p.surface)return{o:7,round:1,lines:[['#222',1.8],[p.surface==='unmetalled'||p.surface==='metalled'?'#fff':'#f0b35c',1.25]]};
+    return{o:6,round:1,lines:[['#333',.25]]};
   }
   return null;
 }
-function drawVector(g,tiles,over){
+// draws the map data whose order is between lo and hi
+function drawVector(g,tiles,lo,hi){
   const items=[];
-  for(const t of tiles)for(const [name,l] of Object.entries(t.layers))for(const f of l.features){if(f.type<2)continue;const s=cleanStyle(name,f.p);if(s)items.push({s,f,t,e:l.extent})}
+  for(const t of tiles)for(const [name,l] of Object.entries(t.layers))for(const f of l.features){const s=cleanStyle(name,f.p);if(s&&(f.type>1||s.spot)&&s.o>=lo&&s.o<=hi)items.push({s,f,t,e:l.extent})}
   items.sort((a,b)=>a.s.o-b.s.o);
   g.lineCap='round';g.lineJoin='round';
-  for(let o=0;o<8;o++){
-    if(o===3)over();
+  for(let o=lo;o<=hi;o++){
     const some=items.filter(i=>i.s.o===o);
     // every casing before every fill, so roads join cleanly
     for(let pass=0;pass<2;pass++)for(const {s,f,t,e} of some){
-      const X=x=>t.x+x/e*t.size,Y=y=>t.y+y/e*t.size,trace=()=>{g.beginPath();for(const path of f.paths)path.forEach(([x,y],j)=>g[j?'lineTo':'moveTo'](X(x),Y(y)))};
+      const X=x=>t.x+x/e*t.size,Y=y=>t.y+y/e*t.size,trace=()=>{g.beginPath();for(const path of f.paths)path.forEach(([x,y],j)=>{
+        const n=path[j+1];if(!s.round||!j||!n)return g[j?'lineTo':'moveTo'](X(x),Y(y));
+        // round the bend, but never cut more than 2.5 mm of it
+        const m=path[j-1],by=q=>{const d=Math.hypot(q[0]-x,q[1]-y)||1,r=Math.min(.5,px(2.5)/(d/e*t.size));return[X(x+(q[0]-x)*r),Y(y+(q[1]-y)*r)]};g.lineTo(...by(m));g.quadraticCurveTo(X(x),Y(y),...by(n))})};
       g.save();g.beginPath();g.rect(t.x,t.y,t.size+1,t.size+1);g.clip();
+      if(s.spot&&f.type===1&&pass)for(const path of f.paths)for(const [a,b] of path)if(a>=0&&b>=0&&a<e&&b<e){const r=px(.55);g.fillStyle='#fff';g.fillRect(X(a)-r,Y(b)-r,2*r,2*r);g.strokeStyle='#222';g.lineWidth=px(.25);g.strokeRect(X(a)-r,Y(b)-r,2*r,2*r)}
+      if(s.soft)g.globalCompositeOperation='multiply';
       if(s.fill&&!pass&&f.type===3){trace();g.fillStyle=s.fill;g.fill('evenodd')}
       if(s.edge&&pass){g.strokeStyle=s.edge[0];g.lineWidth=px(s.edge[1]);g.beginPath();
         // leave out the sides that are only where the tile cuts the shape
         for(const path of f.paths)for(let j=1;j<path.length;j++){const [a,b]=path[j-1],[c,d]=path[j];if((a<=0&&c<=0)||(a>=e&&c>=e)||(b<=0&&d<=0)||(b>=e&&d>=e))continue;g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(d))}g.stroke()}
       const line=s.lines&&s.lines[pass];
-      if(line&&f.type===2){trace();g.strokeStyle=line[0];g.lineWidth=px(line[1]);g.setLineDash(line[2]?line[2].map(px):[]);g.stroke();g.setLineDash([])}
+      if(line&&f.type===2){trace();g.strokeStyle=line[0];g.lineWidth=px(line[1]);g.setLineDash(line[2]?line[2].map(px):[]);g.stroke();g.setLineDash([]);
+        // fences get small crosses, so they can't be mistaken for a track or a grid line
+        if(s.tick){g.beginPath();for(const path of f.paths){let left=px(3);for(let j=1;j<path.length;j++){const a=[X(path[j-1][0]),Y(path[j-1][1])],b=[X(path[j][0]),Y(path[j][1])],n=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!n)continue;const u=(b[0]-a[0])/n*px(.7),v=(b[1]-a[1])/n*px(.7);
+          for(;left<n;left+=px(6)){const x=a[0]+(b[0]-a[0])*left/n,y=a[1]+(b[1]-a[1])*left/n;g.moveTo(x-u-v,y-v+u);g.lineTo(x+u+v,y+v-u)}left-=n}}g.stroke()}}
       g.restore();
     }
   }
 }
-// marching squares over a grid of heights; NaN means no data, and nothing is drawn there
-function drawContours(g,h,nx,ny,x0,y0,step){
-  const labels=[];g.lineCap='round';g.setLineDash([]);
+// ---- LINZ's 1 m LiDAR, read straight from its open height files ----
+// Each Topo50 sheet is one big GeoTIFF of LERC tiles; only the tiles under the page are fetched.
+const LIDAR='https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/';
+let lercJs=null;
+const needLerc=()=>lercJs||(lercJs=new Promise((res,rej)=>{const s=document.createElement('script');s.src='lerc.js';s.onload=()=>res(window.Lerc);s.onerror=()=>{lercJs=null;s.remove();rej(new Error('lerc'))};document.head.appendChild(s)}));
+// the sheet under an NZTM point: rows AS to CK (no I or O) are 36 km tall, columns are 24 km wide
+function topoSheet(E,N){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ',i=Math.floor((E-1084000)/24000),j=Math.ceil((6234000-N)/36000)-1,r=j+A.indexOf('S'),n=i+4;
+  return r<0||n<1||n>99?null:{name:A[Math.floor(r/24)]+A[r%24]+String(n).padStart(2,'0'),E:1084000+i*24000,N:6234000-j*36000};
+}
+const getRange=async(u,a,b)=>{const r=await fetch(u,{mode:'cors',headers:{Range:`bytes=${a}-${b}`}});if(r.status===403||r.status===404)return null;if(r.status!==206)throw new Error('range');return r.arrayBuffer()};
+// the tile index of one sheet, at 1 m (level 0) or 2 m (level 1); null if the sheet has no LiDAR
+async function sheetIndex(url,level){
+  const buf=await getRange(url,0,65535);if(!buf)return null;
+  const d=new DataView(buf);if(d.getUint16(0,true)!==0x4949||d.getUint16(2,true)!==42)throw new Error('tiff');
+  let o=d.getUint32(4,true),t;
+  for(let l=0;l<=level;l++){if(!o)throw new Error('tiff');t={};const n=d.getUint16(o,true);for(let k=0;k<n;k++){const q=o+2+12*k,ty=d.getUint16(q+2,true);t[d.getUint16(q,true)]={n:d.getUint32(q+4,true),v:ty===3?d.getUint16(q+8,true):d.getUint32(q+8,true)}}o=d.getUint32(o+2+12*n,true)}
+  if(t[259].v!==34887||t[50674]&&d.getUint32(t[50674].v+4,true))throw new Error('tiff');
+  const list=async e=>{if(e.n===1)return[e.v];const b=e.v+e.n*4<=buf.byteLength?buf.slice(e.v,e.v+e.n*4):await getRange(url,e.v,e.v+e.n*4-1);return new Uint32Array(b)};
+  return{ts:t[322].v,cols:Math.ceil(t[256].v/t[322].v),off:await list(t[324]),len:await list(t[325])};
+}
+// heights for a box of ground, as rows from the north west corner; NaN where there is no LiDAR
+function lidarJobs(kind,E0,N0,E1,N1,level){
+  const res=2**level,x0=Math.floor(E0/res)*res,y1=Math.ceil(N1/res)*res,w=Math.ceil((E1-x0)/res)+1,h=Math.ceil((y1-N0)/res)+1,a=new Float32Array(w*h).fill(NaN),sheets=[];
+  for(let e=x0;;e+=24000){const E=Math.min(e,E1);for(let n=y1;;n-=36000){const s=topoSheet(E,Math.max(n,N0));if(s&&!sheets.some(q=>q.name===s.name))sheets.push(s);if(n<=N0)break}if(e>=E1)break}
+  const open=async s=>{
+    const url=`${LIDAR}${kind}/2193/${s.name}.tiff`,ix=await sheetIndex(url,level);if(!ix)return[];
+    const T=ix.ts*res,out=[],c0=Math.max(0,Math.floor((x0-s.E)/T)),c1=Math.min(ix.cols-1,Math.floor((x0+w*res-s.E)/T)),r0=Math.max(0,Math.floor((s.N-y1)/T)),r1=Math.floor((s.N-(y1-h*res))/T);
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const q=r*ix.cols+c;if(!ix.len[q])continue;
+      out.push(async()=>{const b=await getRange(url,ix.off[q],ix.off[q]+ix.len[q]-1);if(!b)throw new Error('gone');
+        const m=(await needLerc()).decode(b),P=m.pixels[0],gx=Math.round((s.E+c*T-x0)/res),gy=Math.round((y1-s.N+r*T)/res);
+        for(let j=Math.max(0,-gy);j<m.height&&gy+j<h;j++)for(let i=Math.max(0,-gx);i<m.width&&gx+i<w;i++){const v=P[j*m.width+i];if((!m.mask||m.mask[j*m.width+i])&&v>-500&&v<4000)a[(gy+j)*w+gx+i]=v}})}
+    return out};
+  return{a,w,h,x0,y1,res,open:sheets.map(s=>()=>open(s))};
+}
+// ---- drawing the ground ----
+const CONTOUR=10,HALF=5;
+// contour lines at one height, joined end to end so they can be smoothed, dashed and labelled
+function traceLevel(H,nx,ny,l){
+  const at=new Map(),seg=[],add=(k,s)=>{const q=at.get(k);if(q)q.push(s);else at.set(k,[s])};
   for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
-    const v=[h[j*nx+i],h[j*nx+i+1],h[(j+1)*nx+i+1],h[(j+1)*nx+i]];if(v.some(Number.isNaN))continue;
-    const lo=Math.min(...v),hi=Math.max(...v);
-    for(let l=Math.max(CONTOUR,Math.ceil(lo/CONTOUR)*CONTOUR);l<=hi;l+=CONTOUR){
-      const c=[[0,0],[1,0],[1,1],[0,1]],pts=[];
-      for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4];if((a<l)!==(b<l)){const f=(l-a)/(b-a),p=c[e],q=c[(e+1)%4];pts.push([x0+(i+p[0]+(q[0]-p[0])*f)*step,y0+(j+p[1]+(q[1]-p[1])*f)*step])}}
-      const major=l%(CONTOUR*5)===0;g.strokeStyle=major?'#a8561a':'#c9792f';g.lineWidth=px(major?.32:.16);
-      for(let k=0;k+1<pts.length;k+=2){const a=pts[k],b=pts[k+1];g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
-        if(major&&Math.hypot(b[0]-a[0],b[1]-a[1])>step*.6){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(!labels.some(q=>Math.hypot(q.x-m[0],q.y-m[1])<px(q.l===l?55:14)))labels.push({x:m[0],y:m[1],l,a:Math.atan2(b[1]-a[1],b[0]-a[0])})}}
-    }
+    const q=j*nx+i,a=H[q],b=H[q+1],c=H[q+nx+1],d=H[q+nx],n=(a<l)+(b<l)+(c<l)+(d<l);
+    if(n===0||n===4||a!==a||b!==b||c!==c||d!==d)continue;
+    const e=[];
+    if((a<l)!==(b<l))e.push([q*2,[i+(l-a)/(b-a),j]]);
+    if((b<l)!==(c<l))e.push([(q+1)*2+1,[i+1,j+(l-b)/(c-b)]]);
+    if((c<l)!==(d<l))e.push([(q+nx)*2,[i+(l-d)/(c-d),j+1]]);
+    if((d<l)!==(a<l))e.push([q*2+1,[i,j+(l-a)/(d-a)]]);
+    for(let m=0;m+1<e.length;m+=2){const s={a:e[m],b:e[m+1],u:false};seg.push(s);add(s.a[0],s);add(s.b[0],s)}
   }
-  g.font=`700 ${px(2.4)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.textBaseline='middle';
-  for(const q of labels){let a=q.a;if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;g.save();g.translate(q.x,q.y);g.rotate(a);g.lineWidth=px(.8);g.strokeStyle='#fff';g.strokeText(q.l,0,0);g.fillStyle='#8a4310';g.fillText(q.l,0,0);g.restore()}
+  const walk=k=>{const r=[];for(;;){const n=at.get(k).find(t=>!t.u);if(!n)return r;n.u=true;const e=n.a[0]===k?n.b:n.a;r.push(e[1]);k=e[0]}},out=[];
+  for(const s of seg){if(s.u)continue;s.u=true;const f=walk(s.b[0]),b=walk(s.a[0]);out.push([...b.reverse(),s.a[1],s.b[1],...f])}
+  return out;
+}
+const isRing=p=>p.length>3&&Math.hypot(p[0][0]-p[p.length-1][0],p[0][1]-p[p.length-1][1])<1e-6;
+const lineLen=p=>{let t=0;for(let i=1;i<p.length;i++)t+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return t};
+// keep every nth point, then round the corners off
+function smoothLine(p,every,times){
+  const ring=isRing(p);p=p.filter((_,i)=>i===0||i===p.length-1||i%every===0);
+  for(;times--;){const r=ring?[]:[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];r.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}r.push(ring?r[0]:p[p.length-1]);p=r}
+  return p;
+}
+function blurGrid(a,nx,ny,s){
+  const n=Math.ceil(s*2.5),ker=[];let t=0;for(let i=-n;i<=n;i++){const v=Math.exp(-i*i/2/s/s);ker.push(v);t+=v}
+  const b=new Float32Array(nx*ny),c=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let q=0;for(let m=-n;m<=n;m++){const k=i+m;q+=a[j*nx+(k<0?0:k>=nx?nx-1:k)]*ker[m+n]}b[j*nx+i]=q/t}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let q=0;for(let m=-n;m<=n;m++){const k=j+m;q+=b[(k<0?0:k>=ny?ny-1:k)*nx+i]*ker[m+n]}c[j*nx+i]=q/t}
+  return c;
+}
+// smallest or largest value within r cells
+function spread(a,nx,ny,r,f){
+  const p=(a,dx,dy)=>{const o=new Float32Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let v=a[j*nx+i];for(let m=-r;m<=r;m++)v=f(v,a[Math.min(ny-1,Math.max(0,j+m*dy))*nx+Math.min(nx-1,Math.max(0,i+m*dx))]);o[j*nx+i]=v}return o};
+  return p(p(a,1,0),0,1);
+}
+// Mapped streams can sit well up the bank at this scale. Move each into the bottom of its gully:
+// the cheapest low route that stays within reach of the mapped line.
+function snapStream(line,G,reach){
+  const {nx,ny,low,rel}=G,N=nx*ny,inside=p=>p[0]>2&&p[1]>2&&p[0]<nx-3&&p[1]<ny-3;
+  const parts=[];let cur=[];
+  for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
+    for(let k=i===1?0:1;k<=n;k++){const p=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n];if(inside(p))cur.push(p);else if(cur.length){parts.push(cur);cur=[]}}}
+  if(cur.length)parts.push(cur);
+  return parts.filter(p=>p.length>3).map(p=>{
+    const near=new Map();for(let k=0;k<p.length;k+=2)for(let q=-reach;q<=reach;q++)for(let r=-reach;r<=reach;r++){const d=Math.hypot(q,r),i=Math.round(p[k][0])+r,j=Math.round(p[k][1])+q;if(d>reach||i<1||j<1||i>nx-2||j>ny-2)continue;const c=j*nx+i,o=near.get(c);if(o===undefined||d<o)near.set(c,d)}
+    const end=e=>{let best=Math.round(e[1])*nx+Math.round(e[0]),bv=1e9;const R=Math.round(reach*.6);for(let q=-R;q<=R;q++)for(let r=-R;r<=R;r++){const c=(Math.round(e[1])+q)*nx+Math.round(e[0])+r;if(!near.has(c))continue;const v=low[c]+Math.hypot(q,r)*.08;if(v<bv){bv=v;best=c}}return best};
+    const a=end(p[0]),b=end(p[p.length-1]),cost=new Map([[a,0]]),from=new Map(),heap=[[0,a]];
+    const push=e=>{heap.push(e);let i=heap.length-1;while(i){const u=(i-1)>>1;if(heap[u][0]<=heap[i][0])break;[heap[u],heap[i]]=[heap[i],heap[u]];i=u}};
+    const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[i][0]<=heap[c][0])break;[heap[c],heap[i]]=[heap[i],heap[c]];i=c}}return t};
+    while(heap.length){const [d,c]=pop();if(c===b)break;if(d>cost.get(c))continue;
+      for(let q=-1;q<=1;q++)for(let r=-1;r<=1;r++){const m=c+q*nx+r,off=near.get(m);if(off===undefined||m===c)continue;const v=d+Math.hypot(q,r)*(.15+Math.exp(Math.min(20,rel[m]*1.3)))+off*.004,o=cost.get(m);if(o===undefined||v<o){cost.set(m,v);from.set(m,c);push([v,m])}}}
+    if(!cost.has(b))return p;
+    const path=[];for(let c=b;c!==undefined;c=from.get(c))path.push([c%nx,Math.floor(c/nx)]);
+    return path.length>3?smoothLine(path,4,3):p});
+}
+// stream lines from all the tiles, in page pixels, joined where a tile edge cut them
+function gatherStreams(tiles){
+  const out=[];
+  for(const t of tiles)for(const f of (t.layers.waterway||{features:[]}).features){if(f.type!==2)continue;const e=t.layers.waterway.extent,s=t.size/e;
+    for(const path of f.paths){let cur=[];const done=()=>{if(cur.length>1)out.push(cur);cur=[]},add=p=>cur.push([t.x+p[0]*s,t.y+p[1]*s]);
+      // cut at the tile edge: tiles overlap a little
+      for(let i=1;i<path.length;i++){const [a,b]=[path[i-1],path[i]];let u=0,v=1;for(const k of [0,1]){const d=b[k]-a[k];if(!d){if(a[k]<0||a[k]>e){u=2}continue}const p=(0-a[k])/d,q=(e-a[k])/d;u=Math.max(u,Math.min(p,q));v=Math.min(v,Math.max(p,q))}
+        if(u>v){done();continue}const at=w=>[a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*w];if(!cur.length)add(at(u));add(at(v));if(v<1)done()}
+      done()}}
+  const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<px(.3),edge=p=>tiles.some(t=>[p[0]-t.x,p[0]-t.x-t.size].some(d=>Math.abs(d)<px(.1))||[p[1]-t.y,p[1]-t.y-t.size].some(d=>Math.abs(d)<px(.1)));
+  for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length;j++){const a=out[i],b=out[j],p=a[0],q=a[a.length-1],r=b[0],s=b[b.length-1];let m=null;
+    if(near(q,r)&&edge(q))m=[...a,...b.slice(1)];else if(near(s,p)&&edge(p))m=[...b,...a.slice(1)];else if(near(q,s)&&edge(q))m=[...a,...b.slice(0,-1).reverse()];else if(near(p,r)&&edge(p))m=[...a.slice().reverse(),...b.slice(1)];
+    if(m){out[i]=m;out.splice(j,1);j=i}}
+  return out;
 }
 // the whole background for one frame: x, y, w, h in page pixels, centred on the course
 async function drawClean(g,P,x,y,w,h,prog){
   const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),Z=15,k=(156543.03392*cosl/2**Z)/mpp;
-  const [cx,cy]=merc(P.clat,P.clng,Z),left=cx-w/2/k,top=cy-h/2/k,T=[],jobs=[];
+  const [cx,cy]=merc(P.clat,P.clng,Z),left=cx-w/2/k,top=cy-h/2/k,T=[],seen=[];
   const tx0=Math.floor(left/256),tx1=Math.floor((left+w/k)/256),ty0=Math.floor(top/256),ty1=Math.floor((top+h/k)/256);
-  // one extra ring of height tiles, so contours reach the edge of the frame
-  for(let tx=tx0-1;tx<=tx1+1;tx++)for(let ty=ty0-1;ty<=ty1+1;ty++){jobs.push(['dem',tx,ty]);if(tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1)jobs.push(['vec',tx,ty])}
-  const nc=tx1-tx0+3,dem=document.createElement('canvas');dem.width=nc*256;dem.height=(ty1-ty0+3)*256;
-  const dg=dem.getContext('2d',{willReadFrequently:true});
-  let done=0,fail=0,i=0;
-  const work=async()=>{while(i<jobs.length){const [kind,tx,ty]=jobs[i++],u=(kind==='dem'?DEM:VEC).replace('{z}',Z).replace('{x}',tx).replace('{y}',ty);
-    try{const r=await fetch(u,{mode:'cors'});
-      if(kind==='dem'){if(!r.ok)throw 0;dg.drawImage(await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),(tx-tx0+1)*256,(ty-ty0+1)*256,256,256)}
-      // no vector tile means there is nothing mapped there
-      else if(r.status!==404&&r.status!==204){if(!r.ok)throw 0;let b=new Uint8Array(await r.arrayBuffer());
-        if(b[0]===31&&b[1]===139)b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-        T.push({x:x+(tx*256-left)*k,y:y+(ty*256-top)*k,size:256*k,layers:readMVT(b)})}
-    }catch(e){fail++}done++;prog(done,jobs.length)}};
-  await Promise.all(Array.from({length:6},work));
-  // sample the heights every 4 m on the ground
-  const step=4/mpp,nx=Math.ceil(w/step)+2,ny=Math.ceil(h/step)+2,D=dg.getImageData(0,0,dem.width,dem.height).data,H=new Float32Array(nx*ny);
-  const at=(px_,py)=>{const o=(py*dem.width+px_)*4;if(D[o+3]<255)return NaN;const v=-10000+(D[o]*65536+D[o+1]*256+D[o+2])*.1;return v<-500||v>4000?NaN:v};
-  for(let b=0;b<ny;b++)for(let a=0;a<nx;a++){
-    const sx=left+(a-.5)*step/k-(tx0-1)*256-.5,sy=top+(b-.5)*step/k-(ty0-1)*256-.5,u=Math.floor(sx),v=Math.floor(sy),fx=sx-u,fy=sy-v;
-    H[b*nx+a]=at(u,v)*(1-fx)*(1-fy)+at(u+1,v)*fx*(1-fy)+at(u,v+1)*(1-fx)*fy+at(u+1,v+1)*fx*fy;
+  let done=0,fail=0,total=0;
+  const run=async jobs=>{let i=0;total+=jobs.length;prog(done,total);await Promise.all(Array.from({length:6},async()=>{while(i<jobs.length){try{await jobs[i++]()}catch(e){fail++}prog(++done,total)}}))};
+  // The working grid: one cell is 0.4 mm of paper, with a margin so smoothing reaches the frame
+  const level=P.S>2500?1:0,cell=P.S*.0004,step=cell/mpp,PAD=24,nx=Math.ceil(w/step)+2*PAD+1,ny=Math.ceil(h/step)+2*PAD+1,N=nx*ny,X0=x-PAD*step,Y0=y-PAD*step;
+  const ground=(X,Y)=>{const s=256*2**Z,u=(left+(X-x)/k)/s,v=(top+(Y-y)/k)/s;return toNZTM(Math.atan(Math.sinh(Math.PI*(1-2*v)))*180/Math.PI,u*360-180)};
+  const c0=ground(X0,Y0),c1=ground(X0+(nx-1)*step,Y0),c2=ground(X0,Y0+(ny-1)*step),c3=[c1[0]+c2[0]-c0[0],c1[1]+c2[1]-c0[1]],Es=[c0,c1,c2,c3].map(c=>c[0]),Ns=[c0,c1,c2,c3].map(c=>c[1]);
+  const box=[Math.min(...Es)-4,Math.min(...Ns)-4,Math.max(...Es)+4,Math.max(...Ns)+4],dem=lidarJobs('dem_1m',...box,level),dsm=lidarJobs('dsm_1m',...box,level),more=[],vec=[];
+  for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++)vec.push(async()=>{
+    const r=await fetch(VEC.replace('{z}',Z).replace('{x}',tx).replace('{y}',ty),{mode:'cors'});
+    const at={x:x+(tx*256-left)*k,y:y+(ty*256-top)*k,size:256*k,layers:{}};
+    if(r.status===404||r.status===204){seen.push(at);return} // nothing is mapped there, so it's open sea
+    if(!r.ok)throw 0;let b=new Uint8Array(await r.arrayBuffer());
+    if(b[0]===31&&b[1]===139)b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    at.layers=readMVT(b);seen.push(at);T.push(at)});
+  await run([...vec,...[...dem.open,...dsm.open].map(f=>async()=>{more.push(...await f())})]);
+  await run(more);
+  const sample=L=>{const r=new Float32Array(N);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const u=i/(nx-1),v=j/(ny-1),E=c0[0]+(c1[0]-c0[0])*u+(c2[0]-c0[0])*v,n=c0[1]+(c1[1]-c0[1])*u+(c2[1]-c0[1])*v;
+    const sx=(E-L.x0)/L.res-.5,sy=(L.y1-n)/L.res-.5,a=Math.floor(sx),b=Math.floor(sy),fx=sx-a,fy=sy-b,q=b*L.w+a;
+    r[j*nx+i]=a<0||b<0||a>L.w-2||b>L.h-2?NaN:(L.a[q]*(1-fx)+L.a[q+1]*fx)*(1-fy)+(L.a[q+L.w]*(1-fx)+L.a[q+L.w+1]*fx)*fy}return r};
+  const D=sample(dem),S=sample(dsm),real=new Uint8Array(N);let have=0;for(let q=0;q<N;q++)if(D[q]===D[q]){real[q]=1;have++}
+  // No LiDAR for some of it: fill in from the national height tiles, which are coarser
+  if(have<N){
+    const nc=tx1-tx0+3,cv=document.createElement('canvas');cv.width=nc*256;cv.height=(ty1-ty0+3)*256;const dg=cv.getContext('2d',{willReadFrequently:true}),jobs=[];
+    for(let tx=tx0-1;tx<=tx1+1;tx++)for(let ty=ty0-1;ty<=ty1+1;ty++)jobs.push(async()=>{const r=await fetch(DEM.replace('{z}',Z).replace('{x}',tx).replace('{y}',ty),{mode:'cors'});if(r.status===404||r.status===204)return;if(!r.ok)throw 0;
+      dg.drawImage(await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),(tx-tx0+1)*256,(ty-ty0+1)*256,256,256)});
+    await run(jobs);
+    const I=dg.getImageData(0,0,cv.width,cv.height).data,at=(a,b)=>{const o=(b*cv.width+a)*4;if(!(I[o+3]===255))return NaN;const v=-10000+(I[o]*65536+I[o+1]*256+I[o+2])*.1;return v<-500||v>4000?NaN:v};
+    const F=new Float32Array(N);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const sx=left+(i-PAD)*step/k-(tx0-1)*256-.5,sy=top+(j-PAD)*step/k-(ty0-1)*256-.5,u=Math.floor(sx),v=Math.floor(sy),fx=sx-u,fy=sy-v;F[j*nx+i]=at(u,v)*(1-fx)*(1-fy)+at(u+1,v)*fx*(1-fy)+at(u,v+1)*(1-fx)*fy+at(u+1,v+1)*fx*fy}
+    // the open sea has no height
+    for(let q=0;q<N;q++){if(F[q]!==F[q])F[q]=0;if(!real[q])D[q]=F[q]}
   }
-  // take the LiDAR speckle out before tracing
-  const S=H.map((v,n)=>{const a=n%nx,b=(n-a)/nx;let t=0,c=0;for(let q=-1;q<=1;q++)for(let r=-1;r<=1;r++){const i2=a+r,j2=b+q;if(i2<0||j2<0||i2>=nx||j2>=ny)continue;const z=H[j2*nx+i2];if(!Number.isNaN(z)){t+=z;c++}}return Number.isNaN(v)?NaN:t/c});
-  g.fillStyle='#fff';g.fillRect(x,y,w,h);
-  drawVector(g,T,()=>drawContours(g,S,nx,ny,x-step/2,y-step/2,step));
-  return{fail,total:jobs.length,left,top,k,z:Z};
+  const page=(p)=>[X0+p[0]*step,Y0+p[1]*step],sig=m=>Math.max(.8,m/cell);
+  const D1=blurGrid(D,nx,ny,sig(1.5)),D3=blurGrid(D,nx,ny,sig(3)),gx=(a,q)=>(a[q+1]-a[q-1])/2/cell,gy=(a,q)=>(a[q+nx]-a[q-nx])/2/cell;
+  // what LINZ has mapped as bush, scrub and buildings, for places with no LiDAR and to tell houses from trees
+  const mask=(want,grow,type=3)=>{const cv=document.createElement('canvas');cv.width=nx;cv.height=ny;const c=cv.getContext('2d',{willReadFrequently:true});c.lineWidth=grow*2;c.lineJoin='round';
+    for(const t of T)for(const [name,l] of Object.entries(t.layers))for(const f of l.features){if(f.type!==type||!want(name,f.p))continue;c.beginPath();for(const path of f.paths)path.forEach(([a,b],j)=>c[j?'lineTo':'moveTo']((t.x+a/l.extent*t.size-X0)/step,(t.y+b/l.extent*t.size-Y0)/step));if(type===3)c.fill('evenodd');if(grow)c.stroke()}
+    const I=c.getImageData(0,0,nx,ny).data;return q=>I[q*4+3]>127};
+  const wood=mask((n,p)=>n==='landcover'&&isWood(p),0),shrub=mask((n,p)=>n==='landcover'&&p.natural==='scrub',0),house=mask(n=>n==='building',2/cell),wet=mask((n,p)=>n==='water',0);
+  // the coastline layer is the shape of the land, so whatever it leaves out is sea
+  const seaPath=(c,t,X,Y,s)=>{c.save();c.beginPath();c.rect((t.x-X)/s,(t.y-Y)/s,t.size/s,t.size/s);c.clip();c.beginPath();c.rect((t.x-X)/s-t.size,(t.y-Y)/s-t.size,t.size/s+t.size*2,t.size/s+t.size*2);
+    const l=t.layers.coastline;if(l)for(const f of l.features)if(f.type===3)for(const path of f.paths)path.forEach(([a,b],j)=>c[j?'lineTo':'moveTo']((t.x+a/l.extent*t.size-X)/s,(t.y+b/l.extent*t.size-Y)/s));c.fill('evenodd');c.restore()};
+  const sv=document.createElement('canvas');sv.width=nx;sv.height=ny;const sg=sv.getContext('2d',{willReadFrequently:true});for(const t of seen)seaPath(sg,t,X0,Y0,step);
+  const sI=sg.getImageData(0,0,nx,ny).data,sea=q=>sI[q*4+3]>127;
+  // wires look like a hedge to LiDAR, so be stricter close to a mapped power line
+  const wire=mask((n,p)=>n==='landuse'&&p.class==='powerline',15/cell,2);
+  // how tall things stand above the ground, without power lines and other thin things
+  const tall=new Float32Array(N);for(let q=0;q<N;q++){const v=S[q]-D[q];tall[q]=!real[q]||v!==v?(wood(q)?6:shrub(q)?1.2:0):house(q)||wet(q)||sea(q)?0:Math.max(0,v)}
+  const thin=Math.max(1,Math.round(2/cell)),open=spread(spread(tall,nx,ny,thin,Math.min),nx,ny,thin,Math.max),wr=Math.ceil(5/cell),broad=spread(spread(tall,nx,ny,wr,Math.min),nx,ny,wr,Math.max);
+  const low_=new Float32Array(N),high=new Float32Array(N);for(let q=0;q<N;q++){const v=tall[q]>5&&open[q]<3||tall[q]>2.2&&broad[q]<2.2&&wire(q)?0:tall[q];low_[q]=v>.5?1:0;high[q]=v>2.2?1:0}
+  const V1=blurGrid(low_,nx,ny,Math.max(1.4,2.2/cell)),V2=blurGrid(high,nx,ny,Math.max(1.2,1.8/cell));
+  const shade=new Float32Array(N).fill(.714);for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const q=j*nx+i,a=gx(D1,q),b=gy(D1,q),n=Math.hypot(a,b,1);
+    shade[q]=(.55*Math.max(0,.495*(a+b)*1+.714)+.2*Math.max(0,.7*a+.714)+.25*Math.max(0,.7*b+.714))/n}
+  // open ground, scrub and trees, darkened a little on the slopes facing away from the north west
+  const im=g.createImageData(w,h),I=im.data,ss=v=>{const t=Math.min(1,Math.max(0,(v-.42)/.08));return t*t*(3-2*t)},C0=[255,253,240],Cs=[222,239,200],Ct=[172,215,146];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const sx=i/step+PAD,sy=j/step+PAD,a=Math.floor(sx),b=Math.floor(sy),fx=sx-a,fy=sy-b,q=b*nx+a,w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy;
+    const s1=ss(V1[q]*w0+V1[q+1]*w1+V1[q+nx]*w2+V1[q+nx+1]*w3),s2=ss(V2[q]*w0+V2[q+1]*w1+V2[q+nx]*w2+V2[q+nx+1]*w3),l=shade[q]*w0+shade[q+1]*w1+shade[q+nx]*w2+shade[q+nx+1]*w3;
+    const f=Math.min(1,1+Math.max(-1,(l-.714)/.6)*.3),o=(j*w+i)*4;
+    for(let m=0;m<3;m++){let c=C0[m]+(Cs[m]-C0[m])*s1;c+=(Ct[m]-c)*s2;I[o+m]=c*f}I[o+3]=255}
+  g.putImageData(im,x,y);
+  g.fillStyle='#bfe0f5';for(const t of seen)seaPath(g,t,0,0,1);
+  drawVector(g,T,0,1);
+  const line=(p,col,mm,dash)=>{if(p.length<2)return;g.beginPath();p.forEach((c,i)=>{const [u,v]=page(c);g[i?'lineTo':'moveTo'](u,v)});g.strokeStyle=col;g.lineWidth=px(mm);g.setLineDash(dash?dash.map(px):[]);g.stroke();g.setLineDash([])};
+  g.lineCap='round';g.lineJoin='round';
+  let hi=-1e9;for(const v of D3)if(v>hi)hi=v;
+  // 5 m lines only where LiDAR can back them up
+  const fine=have?D3.map((v,q)=>real[q]?v:NaN):null,majors=[],small=22*P.S/2500/cell;
+  for(let l=HALF;l<hi;l+=HALF){const half=l%CONTOUR!==0;if(half&&!fine)continue;
+    for(const t of traceLevel(half?fine:D3,nx,ny,l)){if(isRing(t)&&lineLen(t)<small)continue;const p=smoothLine(t,3,2);
+      if(half)line(p,'#bf7a3c',.17,[2.2,.75]);else if(l%(CONTOUR*5))line(p,'#b0591c',.27);else majors.push([l,p])}}
+  indexContours(g,majors,{nx,ny,PAD,step,page,line,slope:c=>{const q=Math.round(c[1])*nx+Math.round(c[0]);return[gx(D3,q)||0,gy(D3,q)||0]},ctl:C.cps.concat(C.start||[]).map(c=>{const [u,v]=merc(c.lat,c.lng,Z);return[x+(u-left)*k,y+(v-top)*k]})});
+  // very steep ground: short ticks running downhill
+  if(have){
+    const st=new Float32Array(N);for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const q=j*nx+i;st[q]=real[q]?Math.hypot(gx(D1,q),gy(D1,q)):0}
+    const sb=blurGrid(st,nx,ny,2.2),gap=2.6;
+    for(let j=PAD,r=0;j<ny-PAD;j+=gap,r++)for(let i=PAD+(r%2)*gap/2;i<nx-PAD;i+=gap){const q=Math.round(j)*nx+Math.round(i);if(sb[q]<1.15)continue;const a=gx(D3,q),b=gy(D3,q),n=Math.hypot(a,b)||1;line([[i+a/n*.75,j+b/n*.75],[i-a/n*1.5,j-b/n*1.5]],'#3a332c',.2)}
+  }
+  const wide=blurGrid(D,nx,ny,sig(8)),G={nx,ny,low:D1,rel:D1.map((v,q)=>v-wide[q])};
+  for(const s of gatherStreams(T)){const c=s.map(p=>[(p[0]-X0)/step,(p[1]-Y0)/step]),q=c.filter(p=>p[0]>0&&p[1]>0&&p[0]<nx-1&&p[1]<ny-1).map(p=>Math.round(p[1])*nx+Math.round(p[0]));
+    // leave rivers wide enough to have banks, and places without LiDAR, as they are mapped
+    const snap=q.length&&q.every(c=>real[c])&&!q.some(wet);for(const p of snap?snapStream(c,G,Math.round(16/cell)):[c])line(p,'#1f7fc0',.45)}
+  drawVector(g,T,3,9);
+  return{fail,total,left,top,k,z:Z,lidar:have/N};
+}
+// heavier line every 50 m, broken for its height, with the digits reading uphill
+function indexContours(g,majors,o){
+  const {nx,ny,PAD,step,page,line,slope,ctl}=o,placed=[],col='#9c4a14',mm=.5;g.font=`700 ${px(2.7)}px Overpass, Helvetica, Arial, sans-serif`;
+  for(const [l,p] of majors){
+    const run=[0];for(let i=1;i<p.length;i++)run.push(run[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+    const L=run[run.length-1],gap=(g.measureText(String(l)).width+px(1))/step,n=Math.max(1,Math.round(L/(px(95)/step))),edge=PAD+px(6)/step;let from=0;
+    for(let c=0;c<n;c++){let best=null;
+      for(let i=0,j=0;i<p.length;i++){if(run[i]<L*c/n||run[i]+gap>L*(c+1)/n)continue;while(j<p.length-1&&run[j]<run[i]+gap)j++;
+        const mid=[(p[i][0]+p[j][0])/2,(p[i][1]+p[j][1])/2];if(mid[0]<edge||mid[1]<edge||mid[0]>nx-edge||mid[1]>ny-edge)continue;
+        const straight=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])/(run[j]-run[i]);if(straight<.985||best&&straight<best.straight+.004)continue;
+        const m=page(mid);if(ctl.some(q=>Math.hypot(q[0]-m[0],q[1]-m[1])<px(8))||placed.some(q=>Math.hypot(q[0]-m[0],q[1]-m[1])<px(28)))continue;best={i,j,mid,m,straight}}
+      if(!best)continue;placed.push(best.m);line(p.slice(from,best.i+1),col,mm);from=best.j;
+      // the top of the digits points up the slope
+      const a=p[best.i],b=p[best.j],s=slope(best.mid);let t=Math.atan2(b[1]-a[1],b[0]-a[0]);if(Math.sin(t)*s[0]-Math.cos(t)*s[1]<0)t+=Math.PI;
+      g.save();g.translate(...best.m);g.rotate(t);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#8f4310';g.fillText(l,0,px(.15));g.restore();
+    }
+    line(p.slice(from),col,mm);
+  }
 }
 async function renderPrint(o,prog){
   const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,W,H);
-  let clean=o.clean&&P.S<=CLEAN_MAX,fellBack=false;
+  let clean=o.clean&&P.S<=CLEAN_MAX,fellBack=false,lidar=0;
   const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh);
   let z,k,left,top,fail=0,total=0;
   g.save();g.beginPath();g.rect(x0,y0,mwp,mhp);g.clip();
-  if(clean){({z,k,left,top,fail,total}=await drawClean(g,P,x0,y0,mwp,mhp,prog));
+  if(clean){({z,k,left,top,fail,total,lidar}=await drawClean(g,P,x0,y0,mwp,mhp,prog));
     // nothing loaded (no signal): use the map that may already be saved on the phone
     if(fail===total){clean=false;fellBack=true;fail=0}}
   if(!clean){
@@ -1607,7 +1786,7 @@ async function renderPrint(o,prog){
   const fy=y0+mhp+px(5);g.textBaseline='top';
   for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Overpass, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
   g.font=`400 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;
-  [`Scale 1:${sc(P.S)}${!clean&&P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${clean?'. Contour interval 10 m.':curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${clean?'(c) LINZ CC BY 4.0':curLayer.attr.replace(/©/g,'(c)')}. Kontour v${VERSION}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
+  [`Scale 1:${sc(P.S)}${!clean&&P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${clean?lidar>0?'. 10 m contours, dashed at 5 m.':'. Contour interval 10 m.':curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${clean?'(c) LINZ CC BY 4.0':curLayer.attr.replace(/©/g,'(c)')}. Kontour v${VERSION}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
   const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(21.3);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
   g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
@@ -1630,7 +1809,7 @@ async function renderPrint(o,prog){
       g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
-  return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
+  return{lidar:clean?lidar:null,pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
 }
 function pdfJpeg(jpg,wPt,hPt,pw,ph){
   const te=new TextEncoder(),parts=[],xr=[];let off=0;const put=x=>{const b=typeof x==='string'?te.encode(x):x;parts.push(b);off+=b.length};const obj=(n,f)=>{xr[n]=off;put(n+' 0 obj\n');f();put('\nendobj\n')};
@@ -1647,7 +1826,7 @@ function printSheet(){
   sheet(`<h2>Print map</h2><p class="note" style="font-size:16px">A PDF of the ${esc(curLayer.name)} map with the course drawn on, to navigate from on paper.</p>
   <div class="barrow"><label class="lbl" style="flex:1">Paper<select id="pPaper" class="field"><option>A4</option><option>A3</option></select></label><label class="lbl" style="flex:1">Orientation<select id="pOri" class="field"><option value="auto">Best fit</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
   <label class="lbl">Scale<select id="pScale" class="field"><option value="">Best fit</option>${SCALES.map(s=>`<option value="${s}">1:${sc(s)}</option>`).join('')}</select></label>
-  <label class="tog" id="pCleanRow"><input type="checkbox" id="pClean" checked><span>Clean map with 10 m contours</span></label>
+  <label class="tog" id="pCleanRow"><input type="checkbox" id="pClean" checked><span>Detailed map with 10 m contours</span></label>
   <label class="tog"><input type="checkbox" id="pGrid" ${cfg.noGrid?'':'checked'}><span>Grid lines</span></label>
   <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
   <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button><p class="credit">Kontour version ${VERSION}</p>`);
@@ -1659,7 +1838,7 @@ async function pGo(){
   const b=$('#pGo');b.disabled=true;b.textContent='Making PDF…';
   try{const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
     printOut=new File([r.pdf],fileName(C.name)+' '+popts().paper+'.pdf',{type:'application/pdf'});
-    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load, so there are gaps. Try again with signal.`:r.fellBack?'PDF ready, but the contour data didn’t load, so this uses your selected map. Try again with signal for 10 m contours.':'PDF ready. Print at 100% (actual size) so the scale is right.';
+    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load, so there are gaps. Try again with signal.`:r.fellBack?'PDF ready, but the contour data didn’t load, so this uses your selected map. Try again with signal for 10 m contours.':r.lidar!=null&&r.lidar<.98?`PDF ready. LINZ has no detailed height data for ${r.lidar?'part of ':''}this area, so ${r.lidar?'that part':'the map'} is plainer. Print at 100% (actual size) so the scale is right.`:'PDF ready. Print at 100% (actual size) so the scale is right.';
     $('#pOut').innerHTML=(navigator.canShare&&navigator.canShare({files:[printOut]})?'<button class="btn go" data-a="pshare">Share or print</button>':'')+'<button class="btn" data-a="psave">Save PDF</button>';
   }catch(e){$('#pInfo').textContent='Couldn’t make the PDF: '+e.message}
   b.disabled=false;b.textContent='Make PDF';
