@@ -3,7 +3,8 @@ import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
 import { replace } from '@zos/router'
 import { setWakeUpRelaunch } from '@zos/display'
-import { K, text, button, remove } from '../lib/look'
+import { Geolocation } from '@zos/sensor'
+import { K, text, button, remove, setText } from '../lib/look'
 import { store, flush } from '../lib/store'
 import { km, lengthOf } from '../lib/core'
 
@@ -18,7 +19,20 @@ Page(BasePage({
     this.draw()
     this.refresh()
   },
-  onDestroy() { this.state.dead = true },
+  onDestroy() { this.state.dead = true; this.warm(false) },
+  // Find GPS while you're on the Go screen, so the clock isn't running while it searches.
+  warm(on) {
+    if (!on) { if (this.poll) clearInterval(this.poll); if (this.geo) this.geo.stop(); this.poll = this.geo = null; return }
+    if (this.geo) return
+    this.geo = new Geolocation(); this.geo.start()
+    this.poll = setInterval(() => this.gps(), 500)
+  },
+  gps() {
+    const S = this.state
+    if (!this.geo || !S.pick || !S.gpsT) return
+    const ok = this.geo.getStatus() === 'A', g = ok ? 'GPS ready' : this.geo.getEnabled && !this.geo.getEnabled() ? 'Location is turned off' : 'Finding GPS…'
+    if (g !== S.g) { S.g = g; setText(S.gpsT, g) }
+  },
   // Ask the phone for the courses, and send any results that were waiting.
   async refresh() {
     const S = this.state
@@ -33,6 +47,7 @@ Page(BasePage({
   },
   draw() {
     const S = this.state, w = S.w
+    S.gpsT = null
     remove(w)
     if (S.pick) return this.drawPick()
     const cs = store.courses(), n = store.pending().length
@@ -44,7 +59,7 @@ Page(BasePage({
       y += 204
     } else {
       for (const c of cs) {
-        w.push(button({ x: 44, y, w: 392, h: 92, r: 22, text: c.name, size: 30, tap: () => { S.pick = c; this.draw() } }))
+        w.push(button({ x: 44, y, w: 392, h: 92, r: 22, text: c.name, size: 30, tap: () => { S.pick = c; this.warm(true); this.draw() } }))
         y += 104
       }
       y += 6
@@ -60,9 +75,10 @@ Page(BasePage({
     const S = this.state, w = S.w, c = S.pick
     w.push(text({ x: 60, y: 62, w: 360, h: 96, size: 34, wrap: true, text: c.name.length > 32 ? c.name.slice(0, 31) + '…' : c.name }))
     w.push(text({ x: 50, y: 164, w: 380, h: 36, size: 26, color: K.grey, text: c.cps.length + ' controls, ' + (c.ordered ? km(lengthOf(c)) : 'any order') }))
-    w.push(text({ x: 56, y: 206, w: 368, h: 70, size: 24, color: K.grey, wrap: true, text: c.start ? 'Go to the start, then tap Go. The clock starts straight away.' : 'Your clock starts on Go.' }))
+    w.push(text({ x: 56, y: 202, w: 368, h: 36, size: 24, color: K.grey, text: c.start ? 'Tap Go at the start triangle' : 'Your clock starts on Go' }))
+    S.gpsT = text({ x: 110, y: 242, w: 260, h: 36, size: 24, color: K.lilac, text: 'Finding GPS…' }); S.g = ''; w.push(S.gpsT); this.gps()
     w.push(button({ x: 90, y: 288, w: 300, h: 88, text: 'Go', size: 38, bg: K.purple, press: 0x7d186c, tap: () => this.go(c) }))
-    w.push(button({ x: 150, y: 388, w: 180, h: 56, text: 'Back', size: 25, tap: () => { S.pick = null; this.draw() } }))
+    w.push(button({ x: 150, y: 388, w: 180, h: 56, text: 'Back', size: 25, tap: () => { S.pick = null; this.warm(false); this.draw() } }))
   },
   go(c) {
     const t = Date.now()
