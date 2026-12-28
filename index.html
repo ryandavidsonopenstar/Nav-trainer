@@ -192,7 +192,7 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 .opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--ink);flex:none}
 .opt b{display:block;font-size:17px}
 .opt small{display:block;color:var(--ink2);font-size:14px;line-height:1.35}
-.tog{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.tog{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.tog[hidden]{display:none}
 .tog input{width:24px;height:24px;accent-color:var(--ink);flex:none}
 .prog-bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
 .prog-bar i{display:block;height:100%;width:0;background:var(--course);transition:width .2s}
@@ -1288,7 +1288,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v17'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v18'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1425,17 +1425,148 @@ function printPlan(o){
   if(!S){S=SCALES.find(s=>(wM+pad)*1000/s<=mw&&(hM+pad)*1000/s<=mh);if(!S){S=SCALES[SCALES.length-1];fits=false}}else fits=wM*1000/S<=mw-20&&hM*1000/S<=mh-20;
   return{pw,ph,MG,FOOT,foot,mw,mh,S,fits,clat,clng,land,grid:[100,200,500,1000,2000].find(g=>g*1000/S>=20)||2000};
 }
+// ---- clean background for the big-scale prints ----
+// Topo50 turns to blur at 1:2500, so these are drawn fresh: LINZ's vector map data, with 10 m
+// contours traced from its height tiles.
+const VEC='https://basemaps.linz.govt.nz/v1/tiles/topographic/WebMercatorQuad/{z}/{x}/{y}.pbf?api='+TOPO_KEY;
+const CLEAN_MAX=5000,CONTOUR=10;
+// just enough of the Mapbox vector tile format to read a tile
+function readMVT(buf){
+  const td=new TextDecoder();
+  const msg=(b,f)=>{let i=0;const vi=()=>{let n=0,m=1,c;do{c=b[i++];n+=(c&127)*m;m*=128}while(c&128);return n};
+    while(i<b.length){const k=vi(),w=k&7,tag=Math.floor(k/8);
+      if(w===0)f(tag,vi());else if(w===2){const n=vi();f(tag,b.subarray(i,i+n));i+=n}else if(w===5){f(tag,new DataView(b.buffer,b.byteOffset+i,4).getFloat32(0,true));i+=4}else if(w===1){f(tag,new DataView(b.buffer,b.byteOffset+i,8).getFloat64(0,true));i+=8}else throw new Error('bad tile')}};
+  const nums=b=>{const out=[];let n=0,m=1;for(const c of b){n+=(c&127)*m;if(c&128)m*=128;else{out.push(n);n=0;m=1}}return out};
+  const zz=n=>n%2?-(n+1)/2:n/2;
+  const layers={};
+  msg(buf,(t,lb)=>{if(t!==3)return;let name='',extent=4096;const keys=[],vals=[],feats=[];
+    msg(lb,(t,v)=>{if(t===1)name=td.decode(v);else if(t===2)feats.push(v);else if(t===3)keys.push(td.decode(v));else if(t===4){let x;msg(v,(t,y)=>{x=t===1?td.decode(y):t===6?zz(y):t===7?!!y:y});vals.push(x)}else if(t===5)extent=v});
+    layers[name]={extent,features:feats.map(fb=>{let tags=[],type=0,geo=[];msg(fb,(t,v)=>{if(t===2)tags=nums(v);else if(t===3)type=v;else if(t===4)geo=nums(v)});
+      const p={};for(let j=0;j<tags.length;j+=2)p[keys[tags[j]]]=vals[tags[j+1]];
+      const paths=[];let x=0,y=0,cur=null,i=0;
+      while(i<geo.length){const c=geo[i++],id=c&7,n=c>>3;if(id===7){if(cur&&cur.length)cur.push(cur[0]);continue}
+        for(let k=0;k<n;k++){x+=zz(geo[i++]);y+=zz(geo[i++]);if(id===1){cur=[[x,y]];paths.push(cur)}else cur.push([x,y])}}
+      return{type,p,paths}})}});
+  return layers;
+}
+// how each thing is drawn: {fill}, or lines from the bottom up as [colour, width mm, dash mm]
+function cleanStyle(layer,p){
+  const c=p.class;
+  if(layer==='landcover'){
+    if(p.landuse==='wood'||p.tree==='native')return{o:0,fill:p.tree==='exotic'?'#cbe3ad':'#d5e9b8'};
+    if(p.natural==='scrub')return{o:0,fill:'#e6f0d2'};
+    if(c==='wetland')return{o:0,fill:'#dcefee'};
+    if(c==='sand'||c==='shingle'||c==='scree')return{o:0,fill:'#ebe9e4'};
+    if(p.barrier==='fence')return{o:4,lines:[['#8a8a8a',.16]]};
+    if(p.sand_feature==='cliff'||p.sand_feature==='slip'||p.rock_feature==='embankment')return{o:4,lines:[['#333',.3]]};
+    return null;
+  }
+  if(layer==='water')return c==='reef'||c==='shoal'?null:{o:1,fill:'#bfe0f5',edge:['#2f86c4',.2]};
+  if(layer==='coastline')return{o:3,edge:['#2f86c4',.3]};
+  if(layer==='waterway')return{o:3,lines:[['#2f86c4',c==='river'?.5:.28]]};
+  if(layer==='building')return{o:5,fill:'#555'};
+  if(layer==='transportation'){
+    if(c==='ferry')return null;
+    if(c==='track'){const car=p.track_use==='vehicle';return{o:6,lines:[['#222',car?.42:.3,car?[2.2,.8]:[1.2,.7]]]}}
+    if(c==='rail')return{o:7,lines:[['#222',.6]]};
+    if(c==='motorway'||p.lane_count>0||p.surface)return{o:7,lines:[['#333',1.5],[p.surface==='unmetalled'||p.surface==='metalled'?'#fff':'#eab464',1]]};
+    return{o:6,lines:[['#333',.25]]};
+  }
+  return null;
+}
+function drawVector(g,tiles,over){
+  const items=[];
+  for(const t of tiles)for(const [name,l] of Object.entries(t.layers))for(const f of l.features){if(f.type<2)continue;const s=cleanStyle(name,f.p);if(s)items.push({s,f,t,e:l.extent})}
+  items.sort((a,b)=>a.s.o-b.s.o);
+  g.lineCap='round';g.lineJoin='round';
+  for(let o=0;o<8;o++){
+    if(o===3)over();
+    const some=items.filter(i=>i.s.o===o);
+    // every casing before every fill, so roads join cleanly
+    for(let pass=0;pass<2;pass++)for(const {s,f,t,e} of some){
+      const X=x=>t.x+x/e*t.size,Y=y=>t.y+y/e*t.size,trace=()=>{g.beginPath();for(const path of f.paths)path.forEach(([x,y],j)=>g[j?'lineTo':'moveTo'](X(x),Y(y)))};
+      g.save();g.beginPath();g.rect(t.x,t.y,t.size+1,t.size+1);g.clip();
+      if(s.fill&&!pass&&f.type===3){trace();g.fillStyle=s.fill;g.fill('evenodd')}
+      if(s.edge&&pass){g.strokeStyle=s.edge[0];g.lineWidth=px(s.edge[1]);g.beginPath();
+        // leave out the sides that are only where the tile cuts the shape
+        for(const path of f.paths)for(let j=1;j<path.length;j++){const [a,b]=path[j-1],[c,d]=path[j];if((a<=0&&c<=0)||(a>=e&&c>=e)||(b<=0&&d<=0)||(b>=e&&d>=e))continue;g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(d))}g.stroke()}
+      const line=s.lines&&s.lines[pass];
+      if(line&&f.type===2){trace();g.strokeStyle=line[0];g.lineWidth=px(line[1]);g.setLineDash(line[2]?line[2].map(px):[]);g.stroke();g.setLineDash([])}
+      g.restore();
+    }
+  }
+}
+// marching squares over a grid of heights; NaN means no data, and nothing is drawn there
+function drawContours(g,h,nx,ny,x0,y0,step){
+  const labels=[];g.lineCap='round';g.setLineDash([]);
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const v=[h[j*nx+i],h[j*nx+i+1],h[(j+1)*nx+i+1],h[(j+1)*nx+i]];if(v.some(Number.isNaN))continue;
+    const lo=Math.min(...v),hi=Math.max(...v);
+    for(let l=Math.max(CONTOUR,Math.ceil(lo/CONTOUR)*CONTOUR);l<=hi;l+=CONTOUR){
+      const c=[[0,0],[1,0],[1,1],[0,1]],pts=[];
+      for(let e=0;e<4;e++){const a=v[e],b=v[(e+1)%4];if((a<l)!==(b<l)){const f=(l-a)/(b-a),p=c[e],q=c[(e+1)%4];pts.push([x0+(i+p[0]+(q[0]-p[0])*f)*step,y0+(j+p[1]+(q[1]-p[1])*f)*step])}}
+      const major=l%(CONTOUR*5)===0;g.strokeStyle=major?'#a8561a':'#c9792f';g.lineWidth=px(major?.32:.16);
+      for(let k=0;k+1<pts.length;k+=2){const a=pts[k],b=pts[k+1];g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+        if(major&&Math.hypot(b[0]-a[0],b[1]-a[1])>step*.6){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(!labels.some(q=>Math.hypot(q.x-m[0],q.y-m[1])<px(q.l===l?55:14)))labels.push({x:m[0],y:m[1],l,a:Math.atan2(b[1]-a[1],b[0]-a[0])})}}
+    }
+  }
+  g.font=`700 ${px(2.4)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  for(const q of labels){let a=q.a;if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;g.save();g.translate(q.x,q.y);g.rotate(a);g.lineWidth=px(.8);g.strokeStyle='#fff';g.strokeText(q.l,0,0);g.fillStyle='#8a4310';g.fillText(q.l,0,0);g.restore()}
+}
+// the whole background for one frame: x, y, w, h in page pixels, centred on the course
+async function drawClean(g,P,x,y,w,h,prog){
+  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),Z=15,k=(156543.03392*cosl/2**Z)/mpp;
+  const [cx,cy]=merc(P.clat,P.clng,Z),left=cx-w/2/k,top=cy-h/2/k,T=[],jobs=[];
+  const tx0=Math.floor(left/256),tx1=Math.floor((left+w/k)/256),ty0=Math.floor(top/256),ty1=Math.floor((top+h/k)/256);
+  // one extra ring of height tiles, so contours reach the edge of the frame
+  for(let tx=tx0-1;tx<=tx1+1;tx++)for(let ty=ty0-1;ty<=ty1+1;ty++){jobs.push(['dem',tx,ty]);if(tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1)jobs.push(['vec',tx,ty])}
+  const nc=tx1-tx0+3,dem=document.createElement('canvas');dem.width=nc*256;dem.height=(ty1-ty0+3)*256;
+  const dg=dem.getContext('2d',{willReadFrequently:true});
+  let done=0,fail=0,i=0;
+  const work=async()=>{while(i<jobs.length){const [kind,tx,ty]=jobs[i++],u=(kind==='dem'?DEM:VEC).replace('{z}',Z).replace('{x}',tx).replace('{y}',ty);
+    try{const r=await fetch(u,{mode:'cors'});
+      if(kind==='dem'){if(!r.ok)throw 0;dg.drawImage(await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),(tx-tx0+1)*256,(ty-ty0+1)*256,256,256)}
+      // no vector tile means there is nothing mapped there
+      else if(r.status!==404&&r.status!==204){if(!r.ok)throw 0;let b=new Uint8Array(await r.arrayBuffer());
+        if(b[0]===31&&b[1]===139)b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+        T.push({x:x+(tx*256-left)*k,y:y+(ty*256-top)*k,size:256*k,layers:readMVT(b)})}
+    }catch(e){fail++}done++;prog(done,jobs.length)}};
+  await Promise.all(Array.from({length:6},work));
+  // sample the heights every 4 m on the ground
+  const step=4/mpp,nx=Math.ceil(w/step)+2,ny=Math.ceil(h/step)+2,D=dg.getImageData(0,0,dem.width,dem.height).data,H=new Float32Array(nx*ny);
+  const at=(px_,py)=>{const o=(py*dem.width+px_)*4;if(D[o+3]<255)return NaN;const v=-10000+(D[o]*65536+D[o+1]*256+D[o+2])*.1;return v<-500||v>4000?NaN:v};
+  for(let b=0;b<ny;b++)for(let a=0;a<nx;a++){
+    const sx=left+(a-.5)*step/k-(tx0-1)*256-.5,sy=top+(b-.5)*step/k-(ty0-1)*256-.5,u=Math.floor(sx),v=Math.floor(sy),fx=sx-u,fy=sy-v;
+    H[b*nx+a]=at(u,v)*(1-fx)*(1-fy)+at(u+1,v)*fx*(1-fy)+at(u,v+1)*(1-fx)*fy+at(u+1,v+1)*fx*fy;
+  }
+  // take the LiDAR speckle out before tracing
+  const S=H.map((v,n)=>{const a=n%nx,b=(n-a)/nx;let t=0,c=0;for(let q=-1;q<=1;q++)for(let r=-1;r<=1;r++){const i2=a+r,j2=b+q;if(i2<0||j2<0||i2>=nx||j2>=ny)continue;const z=H[j2*nx+i2];if(!Number.isNaN(z)){t+=z;c++}}return Number.isNaN(v)?NaN:t/c});
+  g.fillStyle='#fff';g.fillRect(x,y,w,h);
+  drawVector(g,T,()=>drawContours(g,S,nx,ny,x-step/2,y-step/2,step));
+  return{fail,total:jobs.length,left,top,k,z:Z};
+}
 async function renderPrint(o,prog){
   const P=printPlan(o),W=px(P.pw),H=px(P.ph),cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,W,H);
-  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp)))),k=(156543.03392*cosl/2**z)/mpp;
-  const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh),[cx,cy]=merc(P.clat,P.clng,z),left=cx-mwp/2/k,top=cy-mhp/2/k,jobs=[];
+  let clean=o.clean&&P.S<=CLEAN_MAX,fellBack=false;
+  const x0=px(P.MG),y0=px(P.MG),mwp=px(P.mw),mhp=px(P.mh);
+  let z,k,left,top,fail=0,total=0;
+  g.save();g.beginPath();g.rect(x0,y0,mwp,mhp);g.clip();
+  if(clean){({z,k,left,top,fail,total}=await drawClean(g,P,x0,y0,mwp,mhp,prog));
+    // nothing loaded (no signal): use the map that may already be saved on the phone
+    if(fail===total){clean=false;fellBack=true;fail=0}}
+  if(!clean){
+  const mpp=P.S*0.0254/DPI,cosl=Math.cos(P.clat*Math.PI/180),jobs=[];
+  z=Math.max(10,Math.min(curLayer.nat,Math.ceil(Math.log2(156543.03392*cosl/mpp))));k=(156543.03392*cosl/2**z)/mpp;
+  const [cx,cy]=merc(P.clat,P.clng,z);left=cx-mwp/2/k;top=cy-mhp/2/k;
   for(let tx=Math.floor(left/256);tx<=Math.floor((left+mwp/k)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+mhp/k)/256);ty++)jobs.push([tx,ty]);
-  g.save();g.beginPath();g.rect(x0,y0,mwp,mhp);g.clip();g.fillStyle='#eeeae0';g.fillRect(x0,y0,mwp,mhp);
-  let done=0,fail=0,i=0;
+  g.fillStyle='#eeeae0';g.fillRect(x0,y0,mwp,mhp);
+  let done=0,i=0;
   const work=async()=>{while(i<jobs.length){const [tx,ty]=jobs[i++];const sd=curLayer.sub?curLayer.sub[Math.abs(tx+ty)%curLayer.sub.length]:'';const u=curLayer.url.replace('{s}',sd).replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
     try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const im=await createImageBitmap(await r.blob());g.drawImage(im,x0+(tx*256-left)*k,y0+(ty*256-top)*k,256*k+1,256*k+1)}catch(e){fail++}done++;prog(done,jobs.length)}};
   await Promise.all(Array.from({length:6},work));
+  total=jobs.length;
+  }
   const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
   // NZTM grid, labelled outside the frame the way Topo50 sheets are
   if(o.grid){
@@ -1474,7 +1605,7 @@ async function renderPrint(o,prog){
   const fy=y0+mhp+px(5);g.textBaseline='top';
   for(let h=6.5;h>=3.5;h-=.25){g.font=`800 ${px(h)}px Overpass, Helvetica, Arial, sans-serif`;if(g.measureText(C.name).width<=px(80))break}g.fillText(C.name,x0,fy,px(80));
   g.font=`400 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;
-  [`Scale 1:${sc(P.S)}${P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
+  [`Scale 1:${sc(P.S)}${!clean&&P.S<=10000&&curLayer.name==='NZ Topo50'?', enlarged from 1:50 000':''}. Print on ${o.paper} at 100%.`,`${C.cps.length} controls, ${C.ordered?'visit in order':'any order'}${clean?'. Contour interval 10 m.':curLayer.name==='NZ Topo50'?'. Contour interval 20 m.':'.'}`,`${o.grid?`Grid lines every ${P.grid>=1000?P.grid/1000+' km':P.grid+' m'}, NZTM2000. `:''}Map ${clean?'(c) LINZ CC BY 4.0':curLayer.attr.replace(/©/g,'(c)')}.`].forEach((t,j)=>g.fillText(t,x0,fy+px(8+j*4.1),px(80)));
   const bm=[100,200,250,500,1000,2000].find(m=>m*1000/P.S>=25)||1000,bl=px(bm*1000/P.S),by=fy+px(21.3);
   for(let j=0;j<4;j++){g.fillStyle=j%2?'#fff':'#000';g.fillRect(x0+bl/4*j,by,bl/4,px(1.6))}
   g.strokeStyle='#000';g.lineWidth=px(.25);g.strokeRect(x0,by,bl,px(1.6));g.fillStyle='#000';g.fillText('0',x0-px(.8),by+px(2.4));g.textAlign='right';g.fillText(bm>=1000?bm/1000+' km':bm+' m',x0+bl+px(2),by+px(2.4));g.textAlign='left';
@@ -1497,7 +1628,7 @@ async function renderPrint(o,prog){
       g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
-  return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total:jobs.length};
+  return{pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
 }
 function pdfJpeg(jpg,wPt,hPt,pw,ph){
   const te=new TextEncoder(),parts=[],xr=[];let off=0;const put=x=>{const b=typeof x==='string'?te.encode(x):x;parts.push(b);off+=b.length};const obj=(n,f)=>{xr[n]=off;put(n+' 0 obj\n');f();put('\nendobj\n')};
@@ -1514,18 +1645,19 @@ function printSheet(){
   sheet(`<h2>Print map</h2><p class="note" style="font-size:16px">A PDF of the ${esc(curLayer.name)} map with the course drawn on, to navigate from on paper.</p>
   <div class="barrow"><label class="lbl" style="flex:1">Paper<select id="pPaper" class="field"><option>A4</option><option>A3</option></select></label><label class="lbl" style="flex:1">Orientation<select id="pOri" class="field"><option value="auto">Best fit</option><option value="P">Portrait</option><option value="L">Landscape</option></select></label></div>
   <label class="lbl">Scale<select id="pScale" class="field"><option value="">Best fit</option>${SCALES.map(s=>`<option value="${s}">1:${sc(s)}</option>`).join('')}</select></label>
+  <label class="tog" id="pCleanRow"><input type="checkbox" id="pClean" checked><span>Clean map with 10 m contours</span></label>
   <label class="tog"><input type="checkbox" id="pGrid" ${cfg.noGrid?'':'checked'}><span>Grid lines</span></label>
   <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
   <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button>`);
   pInfo();
 }
-const popts=()=>({grid:$('#pGrid').checked,paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
-function pInfo(){const el=$('#pInfo');if(!el)return;const P=printPlan(popts());el.textContent=`1:${sc(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}${P.S<=5000&&curLayer.name==='NZ Topo50'?' Topo50 is drawn for 1:50 000, so it looks soft this close up. Satellite is sharper: change it with the Map button first.':''} True north is up. Magnetic north here is ${degEW(declination(P.clat,P.clng))} of true.`}
+const popts=()=>({grid:$('#pGrid').checked,clean:$('#pClean').checked,paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
+function pInfo(){const el=$('#pInfo');if(!el)return;const o=popts(),P=printPlan(o),big=P.S<=CLEAN_MAX;$('#pCleanRow').hidden=!big;el.textContent=`1:${sc(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}${big&&o.clean?' Drawn from LINZ map and height data, in place of the map you have selected.':P.S<=5000&&curLayer.name==='NZ Topo50'?' Topo50 is drawn for 1:50 000, so it looks soft this close up. Satellite is sharper: change it with the Map button first.':''} True north is up. Magnetic north here is ${degEW(declination(P.clat,P.clng))} of true.`}
 async function pGo(){
   const b=$('#pGo');b.disabled=true;b.textContent='Making PDF…';
   try{const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
     printOut=new File([r.pdf],fileName(C.name)+' '+popts().paper+'.pdf',{type:'application/pdf'});
-    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load, so there are gaps. Try again with signal.`:'PDF ready. Print at 100% (actual size) so the scale is right.';
+    $('#pInfo').textContent=r.fail?`PDF ready, but ${r.fail} of ${r.total} map tiles didn’t load, so there are gaps. Try again with signal.`:r.fellBack?'PDF ready, but the contour data didn’t load, so this uses your selected map. Try again with signal for 10 m contours.':'PDF ready. Print at 100% (actual size) so the scale is right.';
     $('#pOut').innerHTML=(navigator.canShare&&navigator.canShare({files:[printOut]})?'<button class="btn go" data-a="pshare">Share or print</button>':'')+'<button class="btn" data-a="psave">Save PDF</button>';
   }catch(e){$('#pInfo').textContent='Couldn’t make the PDF: '+e.message}
   b.disabled=false;b.textContent='Make PDF';
@@ -1646,7 +1778,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
   else if(t.id==='dz')dlInfo();
-  else if(/^p(Paper|Ori|Scale|Grid)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
+  else if(/^p(Paper|Ori|Scale|Grid|Clean)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
 
