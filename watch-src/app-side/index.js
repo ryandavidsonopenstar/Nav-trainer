@@ -1,46 +1,41 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
-import { decodeCourse, readLink } from '../lib/core'
+import { decodeCourse } from '../lib/core'
 
 const SB = 'https://haiwzatofhubcqxarlwi.supabase.co'
 const KEY = 'sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x'
 const post = (url, body, extra) => fetch({ url: SB + url, method: 'POST', headers: Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, extra), body: JSON.stringify(body) })
 const box = () => settings.settingsStorage
-const get = (k, d) => { const v = box().getItem(k); if (!v) return d; try { return JSON.parse(v) } catch (e) { return v } }
-// Text typed on the settings page is saved raw, so don't let "2e34567" be read as a number
-const text = (k) => { const v = box().getItem(k); if (v == null) return ''; if (String(v)[0] === '"') try { return JSON.parse(v) } catch (e) {} return String(v) }
+const get = (k, d) => { const v = box().getItem(k); if (!v) return d; try { return JSON.parse(v) } catch (e) { return d } }
+const put = (k, v) => box().setItem(k, JSON.stringify(v))
+// Zepp hands some phones a string and others the parsed value
+const value = (b) => { if (typeof b === 'string') try { return JSON.parse(b) } catch (e) {} return b }
+async function rpc(name, body) {
+  const r = await post('/rest/v1/rpc/' + name, body)
+  if (r.status && (r.status < 200 || r.status > 299)) throw new Error('Server said ' + r.status)
+  return value(r.body)
+}
 
-// Settings holds the link you pasted. Turn it into a course and put it at the top of the list.
-let queue = Promise.resolve()
-const addLink = () => (queue = queue.then(add).catch(() => {}))
-async function add() {
-  const raw = text('link').trim()
-  if (!raw) return
-  const l = readLink(raw), say = (m) => box().setItem('note', JSON.stringify(m))
-  if (!l) { say('That isn’t a Kontour course link. Copy the whole link and try again.'); box().setItem('link', ''); return }
-  let p = l.long
-  if (!p) {
-    let r
-    try { r = await post('/rest/v1/rpc/open_course', { c: l.code }) } catch (e) { say('No signal. The course will load next time you open Kontour on the watch.'); return }
-    if (r.status && r.status >= 500) { say('The course server isn’t answering. Try again shortly.'); return }
-    let b = r.body
-    if (typeof b === 'string') { try { b = JSON.parse(b) } catch (e) {} }
-    p = typeof b === 'string' ? b : null
+// The watch is linked to Kontour by a code. The first time, ask the server for one. After that,
+// collect whatever Kontour has put under it.
+async function collect() {
+  let code = get('code', ''), g = code ? value(await rpc('watch_get', { c: code })) : null
+  if (!g) {
+    code = await rpc('watch_new', {})
+    if (typeof code !== 'string' || code.length !== 6) throw new Error('No code came back')
+    put('code', code)
+    g = { runner: '', courses: [], linked: false }
   }
-  box().setItem('link', '')
-  if (!p) { say('No course found for that link. Check it was copied in full.'); return }
-  try {
-    const c = decodeCourse(p)
-    box().setItem('courses', JSON.stringify([c].concat(get('courses', []).filter((x) => x.key !== c.key)).slice(0, 12)))
-    say('Added ' + c.name)
-  } catch (e) { say('That course couldn’t be read. Share it again from Kontour.') }
+  const courses = []
+  for (const p of g.courses || []) try { courses.push(decodeCourse(p)) } catch (e) {}
+  put('state', { linked: !!g.linked, courses, runner: g.runner || '' })
 }
 
 AppSideService(BaseSideService({
-  onInit() { addLink() },
-  onSettingsChange({ key }) { if (key === 'link') addLink() },
+  onInit() {},
   onRequest(req, res) {
     if (req.method === 'courses') {
-      Promise.resolve(addLink()).then(() => res(null, { courses: get('courses', []), runner: text('runner').trim(), note: '' }), (e) => res(String(e)))
+      const answer = (note) => res(null, Object.assign({ linked: false, courses: [], runner: '' }, get('state', {}), { code: get('code', ''), note }))
+      collect().then(() => { put('err', ''); answer('') }, (e) => { const m = String((e && e.message) || e).slice(0, 60); put('err', m); answer((get('state', {}).courses || []).length ? 'No internet on your phone. Saved courses still work.' : 'Phone can’t reach Kontour: ' + m) })
     } else if (req.method === 'post') {
       // 409 means this run is already on the board
       post('/rest/v1/results', req.params, { Prefer: 'return=minimal' }).then(

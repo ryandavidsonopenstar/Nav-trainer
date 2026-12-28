@@ -1,5 +1,5 @@
 // Kontour service worker: keeps the app and downloaded map tiles available offline.
-const APP = 'nt-app-v16';
+const APP = 'nt-app-v17';
 const TILES = 'nt-tiles';
 const SHELL = [
   './index.html',

@@ -39,10 +39,10 @@ Page(BasePage({
     S.msg = 'Checking your phone…'; this.draw()
     try {
       const a = await this.request({ method: 'courses' }, { timeout: 20000 })
-      store.setCourses(a.courses || []); store.setRunner(a.runner || '')
+      store.setCourses(a.courses || []); store.setRunner(a.runner || ''); store.setLink({ code: a.code || '', linked: !!a.linked })
       S.msg = a.note || ''
       await flush(this)
-    } catch (e) { S.msg = store.courses().length ? 'Phone not in reach. Saved courses still work.' : 'Can’t reach your phone.' }
+    } catch (e) { S.msg = store.courses().length ? 'Phone not in reach. Saved courses still work.' : 'Can’t reach your phone. Open the Zepp app on it, then tap Refresh.' }
     if (!S.dead) this.draw()
   },
   draw() {
@@ -50,12 +50,17 @@ Page(BasePage({
     S.gpsT = null
     remove(w)
     if (S.pick) return this.drawPick()
-    const cs = store.courses(), n = store.pending().length
+    const cs = store.courses(), L = store.link(), n = store.pending().length
     w.push(hmUI.createWidget(hmUI.widget.IMG, { x: px(204), y: px(34), src: 'img/mark.png' }))
     let y = 118
-    if (!cs.length) {
+    if (!cs.length && !L.linked) {
+      w.push(text({ x: 90, y: y - 4, w: 300, h: 36, size: 26, color: K.grey, text: L.code ? 'Your watch code' : 'Link to Kontour' }))
+      w.push(text({ x: 40, y: y + 30, w: 400, h: 80, size: L.code ? 68 : 28, color: L.code ? K.lilac : K.paper, text: L.code ? L.code.slice(0, 3).toUpperCase() + ' ' + L.code.slice(3).toUpperCase() : 'Getting a code…' }))
+      w.push(text({ x: 50, y: y + 112, w: 380, h: 106, size: 24, color: K.grey, wrap: true, text: L.code ? 'In Kontour on your phone, tap Amazfit watch and enter this. Then tap Refresh.' : 'This needs your phone nearby with the Zepp app open.' }))
+      y += 226
+    } else if (!cs.length) {
       w.push(text({ x: 60, y, w: 360, h: 48, size: 34, text: 'No courses yet' }))
-      w.push(text({ x: 50, y: y + 50, w: 380, h: 140, size: 25, color: K.grey, wrap: true, text: 'In the Zepp app, open Kontour’s settings and paste a course link. Then tap Refresh.' }))
+      w.push(text({ x: 50, y: y + 50, w: 380, h: 140, size: 25, color: K.grey, wrap: true, text: 'Set a course in Kontour on your phone, then tap Refresh.' }))
       y += 204
     } else {
       for (const c of cs) {

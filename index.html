@@ -314,7 +314,7 @@ let placingStart=false,selStart=false;
 let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl=null,ac=null,status='',checking=false,barSig='';
 let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
-const saveLib=()=>{LS.set('nt.courses',lib);syncSoon()};
+const saveLib=()=>{LS.set('nt.courses',lib);syncSoon();watchSoon()};
 function saveC(){C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
 const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
@@ -610,6 +610,7 @@ function homeHTML(){
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button></div>`}
   <button class="crow" data-a="areas" style="margin-top:18px;border-top:1px solid var(--rule)"><span class="cinfo"><b>Offline maps</b><span class="cmeta"><span>${areaSummary()}</span></span></span></button>
+  <button class="crow" data-a="watch"><span class="cinfo"><b>Amazfit watch</b><span class="cmeta"><span>${W?'Linked. Courses are sent automatically':'Check in at controls from your wrist'}</span></span></span></button>
   <button class="crow" data-a="tour"><span class="cinfo"><b>How it works</b><span class="cmeta"><span>A one-minute tour</span></span></span></button>
   </div>
   <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
@@ -1062,7 +1063,7 @@ async function doSync(who){
         }
       }
     }
-    if(changed){applying=true;lib.sort((a,b)=>(b.created||0)-(a.created||0));hist.sort((a,b)=>b.start-a.start);saveLib();saveHist();applying=false}
+    if(changed){applying=true;lib.sort((a,b)=>(b.created||0)-(a.created||0));hist.sort((a,b)=>b.start-a.start);saveLib();saveHist();applying=false;watchSoon()}
     for(let i=0;i<push.length;i+=10){await api(`${IT}?on_conflict=user_id,kind,id`,{method:'POST',body:JSON.stringify(push.slice(i,i+10)),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});if(!same())return false}
     push.forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
     for(const k in dels){const [kind,id]=k.split(':'),m=meta[kind].find(y=>y.id===id);if(!m||m.deleted)delete dels[k]}LS.set('nt.dels',dels);
@@ -1162,7 +1163,7 @@ document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))retu
 
 function wipeDevice(){
   AU=null;saveAuth();dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
-  lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
+  W=null;LS.set('nt.watch',null);lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
 }
 async function signOut(){
   if(R&&!R.done){toast('Finish or discard your run first');return}
@@ -1216,6 +1217,37 @@ async function openLink(t){
   if(!r.ok)return{err:'Couldn’t open that course. You need signal the first time you open a link.',retry:true};
   const d=typeof r.j==='string'?parseLink('#c3='+r.j):null;return d?{c:d}:{err:'No course found for that link. Check it was copied in full.'};
 }
+// ---------- Amazfit watch ----------
+// The watch shows a code. Entering it here links them, and from then on this device keeps the watch's
+// course list up to date. The watch collects it when you tap Refresh.
+let W=LS.get('nt.watch',null),wTm=null;
+const watchCourses=()=>lib.filter(c=>c.cps.length).map(c=>enc3(c).slice(3)).filter(p=>p.length<=12000&&/^[^\s|]+\|[01]\|[0-9]{1,3}\|[-0-9a-z._]+\|[^\s|]*\|[-0-9a-z.]*$/.test(p)).slice(0,12);
+function watchSoon(){if(typeof W!=='undefined'&&W&&!applying&&!SIM){clearTimeout(wTm);wTm=setTimeout(()=>view==='edit'?watchSoon():watchPush().catch(()=>{}),4000)}}
+// 'ok', 'gone' if the code isn't known, or 'retry'
+async function watchPush(force){
+  if(!W||SIM)return 'retry';
+  const w=W,p=watchCourses(),r=(cfg.runner||'').trim().slice(0,40),sig=cyrb(JSON.stringify([w.c,r,p]),7).toString(36);
+  if(!force&&w.sent===sig)return 'ok';
+  const a=await post('/rest/v1/rpc/watch_put',{c:w.c,r,p});
+  if(!a.ok)return 'retry';if(a.j!==true)return 'gone';
+  if(W===w){w.sent=sig;LS.set('nt.watch',w)}return 'ok';
+}
+function watchSheet(msg){
+  if(SIM){sheet('<h2>Amazfit watch</h2><p class="note" style="font-size:16px">Linking a watch works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>');return}
+  const n=watchCourses().length,name=`<label class="lbl">Your name on the leaderboard<input id="wName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px">${esc(msg||'')}</p>`;
+  sheet(W?`<h2>Amazfit watch</h2><p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. Your ${n>1?n+' newest courses are':'courses are'} sent automatically. To collect them, open Kontour on the watch and tap Refresh.</p>${name}${err}<button class="btn go wide" data-a="watchSend">Send now</button><div class="barrow"><button class="btn quiet" data-a="watchOff">Unlink</button><button class="btn quiet" data-a="close">Close</button></div>`
+  :`<h2>Link your watch</h2><p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. You only do this once. <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a></p>
+  <label class="lbl">Watch code<input id="wCode" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase"></label>${name}${err}<button class="btn go wide" data-a="watchLink">Link watch</button><button class="btn wide quiet" data-a="close">Cancel</button>`);
+}
+async function watchDo(b,code){
+  const e=$('#wErr');cfg.runner=$('#wName').value.trim().slice(0,40);saveCfg();
+  if(!cfg.runner){e.textContent='Add your name, so results from the watch can go on the leaderboard.';return}
+  const old=W;if(code!=null){const c=code.toLowerCase().replace(/[^a-z0-9]/g,'');if(!/^[a-hjkmnp-z2-9]{6}$/.test(c)){e.textContent='The code is 6 letters and numbers. It never has I, L, O, 0 or 1.';return}W={c}}
+  const t=b.textContent;b.disabled=true;b.textContent='Sending…';let r='retry';try{r=await watchPush(true)}catch(x){}
+  if(r==='ok'){LS.set('nt.watch',W);if(view==='home')render();closeSheet();toast(code!=null?'Watch linked. Tap Refresh on the watch':'Sent. Tap Refresh on the watch');return}
+  if(code!=null)W=old;b.disabled=false;b.textContent=t;
+  const x=$('#wErr');if(x)x.textContent=r==='gone'?(code!=null?'No watch has that code. Check it and try again.':'That watch code no longer works. Unlink, then enter the code the watch shows now.'):'Couldn’t send. Check your signal and try again.';
+}
 function shareSheet(){
   sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again.</p>
   <div id="qr" style="min-height:min(300px,80vw);display:grid;place-items:center"></div>
@@ -1256,7 +1288,7 @@ function dlBounds(){const b=L.latLngBounds(allPts(C).map(c=>[c.lat,c.lng])),m=15
 function tileUrls(b,l,zmax){const out=[];for(let z=10;z<=Math.min(zmax,l.nat);z++){const x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const sd=l.sub?l.sub[Math.abs(x+y)%l.sub.length]:'';out.push(l.url.replace('{s}',sd).replace('{z}',z).replace('{x}',x).replace('{y}',y))}}return out}
 // Saved tiles are filed without the map key, so changing the key later doesn't orphan them.
 const tileKey=u=>u.replace(/[?&]api=[^&]*/,'');
-async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v16'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
+async function rekeyTiles(){try{if(!navigator.serviceWorker.controller||!await caches.has('nt-app-v17'))return;const c=await caches.open('nt-tiles');for(const q of await c.keys()){if(!/[?&]api=/.test(q.url))continue;const r=await c.match(q);if(r)await c.put(tileKey(q.url),r);await c.delete(q)}}catch(e){}}
 if(OFF)setTimeout(rekeyTiles,5000);
 let dl=null;const MAXT=6000;
 const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(1)+' GB':Math.round(v)+' MB'};
@@ -1571,6 +1603,10 @@ const A={
   finishAsk(){ask('Finish now?','Controls you haven’t found yet will count as missed.','Finish run',finishRun)},
   abandonAsk(){ask('Discard this run?','Your time and progress for this run will be deleted.','Discard run',()=>{stopWatch();try{wl?.release()}catch(e){}R=null;saveRun();go('course',{fit:true})},true)},
   account(){accountSheet()},
+  watch(){watchSheet()},
+  watchLink(b){watchDo(b,$('#wCode').value)},
+  watchSend(b){watchDo(b)},
+  watchOff(){W=null;LS.set('nt.watch',null);if(view==='home')render();closeSheet();toast('Watch unlinked')},
   tour(){tour()},
   tourNext(){tourAt++;tourShow()},
   tourBack(){tourAt--;tourShow()},
@@ -1612,7 +1648,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale|Grid)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
 
 // ================= boot =================
 fileVersion(); // an edit that was cut short by the app closing
@@ -1642,6 +1678,7 @@ takeAuthHash();
 addEventListener('storage',e=>{if(e.key==='nt.auth'){const n=LS.get('nt.auth',null);if(!n&&AU||n&&AU&&n.uid!==AU.uid||n&&!AU)location.reload();else AU=n}});
 setTimeout(sync,300);
 setTimeout(()=>flushQueue(),1500);
+watchSoon();
 }
 </script>
 </body>
