@@ -14,7 +14,7 @@ class Net {
     function send(path as String, body as Dictionary, type, done as Method) as Void {
         Communications.makeWebRequest(URL + path, body, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
-            :headers => { "apikey" => KEY, "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON, "Prefer" => "return=minimal" },
+            :headers => { "apikey" => KEY, "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
             :responseType => type
         }, done);
     }
@@ -63,14 +63,14 @@ class Net {
         if (q == null || q.size() == 0 || !sending.equals("")) { return; }
         var r = q[0] as Dictionary;
         sending = r["run_id"] as String;
-        send("results", r, Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN, method(:onPosted));
+        send("rpc/garmin_post", { "r" => r }, Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON, method(:onPosted));
     }
 
     function onPosted(status as Number, data as Dictionary or String or Null) as Void {
         var id = sending;
         sending = "";
-        // 201 stored, 409 already there, other 4xx refused for good. Anything else waits.
-        if ((status >= 200 && status < 300) || (status >= 400 && status < 500 && status != 408 && status != 429)) {
+        // "ok" or refused for good: either way it no longer waits. No answer: try again later.
+        if (status == 200 && data instanceof Dictionary) {
             var q = Application.Storage.getValue("pending") as Array;
             var keep = [];
             for (var i = 0; i < q.size(); i++) {
