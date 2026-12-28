@@ -2,7 +2,7 @@ import { BasePage } from '@zeppos/zml/base-page'
 import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
 import { replace } from '@zos/router'
-import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_STRONG_REMINDER, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
+import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_DURATION, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
 import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, pausePalmScreenOff, resetPalmScreenOff } from '@zos/display'
 import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from '@zos/interaction'
 import { K, text, button, rect, circle, show, setText, remove, later } from '../lib/look'
@@ -40,6 +40,7 @@ Page(BasePage({
   onDestroy() {
     const S = this.state
     S.gone = true
+    this.hush()
     if (S.timer) clearInterval(S.timer)
     if (this.geo) { if (this.geo.offGnssChange) this.geo.offGnssChange(this.gnss); this.geo.stop() }
     offKey(); offGesture()
@@ -118,21 +119,32 @@ Page(BasePage({
     else this.touch()
     return true
   },
-  buzz(mode) { this.vib.stop(); this.vib.setMode(mode); this.vib.start() },
+  // Some vibration scenes repeat until stopped, so every buzz gets its own stop.
+  buzz(mode, ms) {
+    this.hush()
+    this.vib.setMode(mode); this.vib.start()
+    this.state.quiet = setTimeout(() => this.hush(), ms)
+  },
+  hush() {
+    const S = this.state
+    if (S.quiet) clearTimeout(S.quiet)
+    S.quiet = null
+    if (this.vib) this.vib.stop()
+  },
 
   // ---- check here ----
   check() {
     const S = this.state
     if (S.busy || S.mode !== 'run') return
     S.busy = Date.now()
-    this.buzz(VIBRATOR_SCENE_SHORT_STRONG)
+    this.buzz(VIBRATOR_SCENE_SHORT_STRONG, 250)
     S.btn.setProperty(hmUI.prop.MORE, { x: px(44), y: px(272), w: px(392), h: px(96), text: 'Checking…' })
   },
   verdict(fix) {
     const S = this.state, R = S.R, t = S.busy // your time is when you pressed, not when the GPS answered
     S.busy = null
     S.btn.setProperty(hmUI.prop.MORE, { x: px(44), y: px(272), w: px(392), h: px(96), text: 'Check here' })
-    if (!fix) { this.buzz(VIBRATOR_SCENE_NOTIFICATION); this.result('unsure', 'No GPS', 'Not counted. Try again in the open'); return }
+    if (!fix) { this.buzz(VIBRATOR_SCENE_NOTIFICATION, 900); this.result('unsure', 'No GPS', 'Not counted. Try again in the open'); return }
     const j = judge(R, fix)
     if (j.verdict === 'yes') {
       const prev = R.punches.length ? R.punches[R.punches.length - 1].t : R.start
@@ -140,15 +152,15 @@ Page(BasePage({
       const fin = !remaining(R).length
       if (fin) R.end = t
       store.setRun(R)
-      this.buzz(VIBRATOR_SCENE_DURATION_LONG)
+      this.buzz(VIBRATOR_SCENE_DURATION_LONG, 1100)
       this.info()
       this.result('yes', fin ? 'Finished' : String(j.i + 1), fmt(t - prev), fin)
     } else if (j.verdict === 'no') {
       R.misses++; store.setRun(R)
-      this.buzz(VIBRATOR_SCENE_STRONG_REMINDER)
+      this.buzz(VIBRATOR_SCENE_DURATION, 700)
       this.result('no', 'Not here', R.misses + ' wrong check' + (R.misses === 1 ? '' : 's'))
     } else {
-      this.buzz(VIBRATOR_SCENE_NOTIFICATION)
+      this.buzz(VIBRATOR_SCENE_NOTIFICATION, 900)
       this.result('unsure', 'Too close to call', 'Not counted. Try again in the open')
     }
   },
@@ -173,6 +185,7 @@ Page(BasePage({
   closeResult() {
     const S = this.state
     if (S.mode !== 'result') return
+    this.hush()
     remove(S.over); S.mode = 'run'; S.touched = Date.now()
     if (S.R.end) this.finish()
   },
