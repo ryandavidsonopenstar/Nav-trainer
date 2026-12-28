@@ -1,0 +1,199 @@
+import { BasePage } from '@zeppos/zml/base-page'
+import * as hmUI from '@zos/ui'
+import { px } from '@zos/utils'
+import { replace } from '@zos/router'
+import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_STRONG_REMINDER, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
+import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, pausePalmScreenOff, resetPalmScreenOff } from '@zos/display'
+import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from '@zos/interaction'
+import { K, text, button, rect, circle, show, setText, remove } from '../lib/look'
+import { store } from '../lib/store'
+import { fmt, nextIdx, remaining, target, fixFrom, judge } from '../lib/core'
+
+const REST_AFTER = 30000 // then only a dim clock, to save the battery
+const GIVE_UP = 25000 // longest wait for GPS after pressing check
+
+// The watch only allows GPS while the app is open on screen, so the screen is kept on for the whole run.
+Page(BasePage({
+  state: { R: null, base: [], over: [], rest: [], mode: 'run', seen: [], sats: null, busy: null, touched: 0, timer: null, last: '', gone: false },
+  onInit() {
+    this.state.R = store.run()
+    setWakeUpRelaunch({ relaunch: true }) // if the app does get closed, raising your wrist brings the run back
+    setPageBrightTime({ brightTime: 2147483000 })
+    pauseDropWristScreenOff({ duration: 0 })
+    pausePalmScreenOff({ duration: 0 })
+  },
+  build() {
+    const S = this.state
+    if (hmUI.setStatusBarVisible) hmUI.setStatusBarVisible(false)
+    if (!S.R) { replace({ url: 'page/home' }); return }
+    this.vib = new Vibrator()
+    this.geo = new Geolocation()
+    this.gnss = (i) => { S.sats = i && typeof i.nb_used_satellite === 'number' ? i.nb_used_satellite : null }
+    if (this.geo.onGnssChange) this.geo.onGnssChange(this.gnss)
+    this.geo.start()
+    S.touched = Date.now()
+    this.drawBase()
+    onKey({ callback: (key, ev) => this.key(key, ev) })
+    onGesture({ callback: () => true }) // a stray swipe must not close the run
+    S.timer = setInterval(() => this.tick(), 500)
+  },
+  onDestroy() {
+    const S = this.state
+    S.gone = true
+    if (S.timer) clearInterval(S.timer)
+    if (this.geo) { if (this.geo.offGnssChange) this.geo.offGnssChange(this.gnss); this.geo.stop() }
+    offKey(); offGesture()
+    resetPageBrightTime(); resetDropWristScreenOff(); resetPalmScreenOff()
+  },
+
+  // ---- drawing ----
+  drawBase() {
+    const S = this.state, b = S.base
+    S.tm = text({ x: 50, y: 48, w: 380, h: 104, size: 96, text: '' })
+    S.ring = [circle(108, 214, 40, K.lilac), circle(108, 214, 33, 0x000000)]
+    S.num = text({ x: 68, y: 178, w: 80, h: 76, size: 40, color: K.lilac })
+    S.name = text({ x: 162, y: 168, w: 276, h: 92, size: 30, left: true, wrap: true })
+    S.btn = button({ x: 44, y: 272, w: 392, h: 96, r: 26, text: 'Check here', size: 40, bg: K.purple, press: 0x7d186c, tap: () => { this.touch(); this.hint('Press SELECT, or hold the button') }, hold: () => { this.touch(); this.check() } })
+    S.foot = text({ x: 90, y: 374, w: 300, h: 34, size: 24, color: K.grey })
+    S.gps = text({ x: 130, y: 408, w: 220, h: 32, size: 21, color: K.grey })
+    b.push(S.tm, S.ring[0], S.ring[1], S.num, S.name, S.btn, S.foot, S.gps)
+    // resting face: a dim clock on black
+    const cover = rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 })
+    S.rtm = text({ x: 40, y: 170, w: 400, h: 100, size: 84, color: K.dim })
+    S.rnx = text({ x: 90, y: 270, w: 300, h: 44, size: 30, color: K.dim })
+    S.rest.push(cover, S.rtm, S.rnx)
+    S.rest.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, () => this.touch()))
+    show(S.rest, false)
+    this.info(); this.tick()
+  },
+  info() {
+    const S = this.state, R = S.R, i = R.course.ordered ? nextIdx(R) : -1
+    setText(S.num, i >= 0 ? String(i + 1) : String(remaining(R).length))
+    setText(S.name, i >= 0 ? R.course.cps[i].note || 'Control ' + (i + 1) : 'left, in any order')
+    setText(S.rnx, i >= 0 ? 'Next: ' + (i + 1) : remaining(R).length + ' left')
+    this.foot()
+  },
+  foot() { const S = this.state; setText(S.foot, S.R.punches.length + ' of ' + target(S.R) + ' found') },
+  hint(t) { const S = this.state; setText(S.foot, t); S.hintTo = Date.now() + 3000 },
+  touch() {
+    const S = this.state
+    S.touched = Date.now()
+    if (S.mode === 'rest') { S.mode = 'run'; show(S.rest, false) }
+  },
+
+  // ---- clock and GPS, twice a second ----
+  tick() {
+    const S = this.state, now = Date.now()
+    if (S.gone || !S.R) return
+    const t = fmt((S.R.end || now) - S.R.start)
+    if (t !== S.last) { S.last = t; setText(S.tm, t); setText(S.rtm, t) }
+    if (S.hintTo && now > S.hintTo) { S.hintTo = 0; this.foot() }
+    let ok = false
+    try {
+      if (this.geo.getStatus() === 'A') {
+        const lat = this.geo.getLatitude(), lng = this.geo.getLongitude()
+        if (typeof lat === 'number' && typeof lng === 'number' && (lat || lng)) { S.seen.push({ lat, lng, t: now }); ok = true }
+      }
+    } catch (e) { S.err = String(e) }
+    S.seen = S.seen.filter((x) => now - x.t < 10000)
+    const g = ok ? 'GPS ready' : this.geo.getEnabled && !this.geo.getEnabled() ? 'Location is turned off' : 'Finding GPS…'
+    if (g !== S.g) { S.g = g; setText(S.gps, g) }
+    if (S.busy) {
+      // use positions from the last couple of seconds, so it has caught up with where you stopped
+      const s = S.seen.filter((x) => x.t >= S.busy + 1000)
+      if (s.length >= 5) this.verdict(fixFrom(s, S.sats))
+      else if (now - S.busy > GIVE_UP) this.verdict(null)
+    } else if (S.mode === 'run' && now - S.touched > REST_AFTER) { S.mode = 'rest'; show(S.rest, true) }
+    if (S.mode === 'result' && now > S.resultTo) this.closeResult()
+  },
+
+  // ---- buttons ----
+  key(key, ev) {
+    const S = this.state
+    if (![KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN].includes(key)) return false
+    if (ev !== KEY_EVENT_CLICK) return true
+    if (S.mode === 'result') { if (Date.now() > S.resultFrom + 700) this.closeResult(); return true }
+    if (key === KEY_SELECT) { if (S.mode === 'menu') this.closeMenu(); else { this.touch(); this.check() } }
+    else if (key === KEY_BACK) { if (S.mode === 'menu') this.closeMenu(); else if (!S.busy) { this.touch(); this.menu() } }
+    else this.touch()
+    return true
+  },
+  buzz(mode) { this.vib.stop(); this.vib.setMode(mode); this.vib.start() },
+
+  // ---- check here ----
+  check() {
+    const S = this.state
+    if (S.busy || S.mode !== 'run') return
+    S.busy = Date.now()
+    this.buzz(VIBRATOR_SCENE_SHORT_STRONG)
+    S.btn.setProperty(hmUI.prop.MORE, { x: px(44), y: px(272), w: px(392), h: px(96), text: 'Checking…' })
+  },
+  verdict(fix) {
+    const S = this.state, R = S.R, t = S.busy // your time is when you pressed, not when the GPS answered
+    S.busy = null
+    S.btn.setProperty(hmUI.prop.MORE, { x: px(44), y: px(272), w: px(392), h: px(96), text: 'Check here' })
+    if (!fix) { this.buzz(VIBRATOR_SCENE_NOTIFICATION); this.result('unsure', 'No GPS', 'Not counted. Try again in the open'); return }
+    const j = judge(R, fix)
+    if (j.verdict === 'yes') {
+      const prev = R.punches.length ? R.punches[R.punches.length - 1].t : R.start
+      R.punches.push({ i: j.i, t })
+      const fin = !remaining(R).length
+      if (fin) R.end = t
+      store.setRun(R)
+      this.buzz(VIBRATOR_SCENE_DURATION_LONG)
+      this.info()
+      this.result('yes', fin ? 'Finished' : String(j.i + 1), fmt(t - prev), fin)
+    } else if (j.verdict === 'no') {
+      R.misses++; store.setRun(R)
+      this.buzz(VIBRATOR_SCENE_STRONG_REMINDER)
+      this.result('no', 'Not here', R.misses + ' wrong check' + (R.misses === 1 ? '' : 's'))
+    } else {
+      this.buzz(VIBRATOR_SCENE_NOTIFICATION)
+      this.result('unsure', 'Too close to call', 'Not counted. Try again in the open')
+    }
+  },
+  result(kind, big, sub, fin) {
+    const S = this.state, o = S.over, R = S.R
+    remove(o)
+    if (kind === 'yes') {
+      o.push(hmUI.createWidget(hmUI.widget.IMG, { x: 0, y: 0, src: 'img/rings.png' }))
+      o.push(text({ x: 90, y: fin ? 118 : 72, w: 300, h: fin ? 90 : 150, size: fin ? 66 : 150, color: K.deep, text: big }))
+      o.push(text({ x: 90, y: fin ? 206 : 222, w: 300, h: 48, size: 36, color: K.deep, text: fin ? fmt(R.end - R.start) : 'You’re there' }))
+      o.push(text({ x: 90, y: 336, w: 300, h: 42, size: 30, color: K.snow, text: 'Leg ' + sub }))
+      o.push(text({ x: 110, y: 380, w: 260, h: 38, size: 26, color: K.snow, text: R.punches.length + ' of ' + target(R) + ' found' }))
+    } else {
+      const no = kind === 'no'
+      o.push(rect({ x: 0, y: 0, w: 480, h: 480, color: no ? K.bad : K.warn }))
+      o.push(text({ x: 40, y: 130, w: 400, h: 130, size: no ? 76 : 54, color: no ? K.paper : 0, wrap: true, text: big }))
+      o.push(text({ x: 70, y: 270, w: 340, h: 90, size: 30, color: no ? K.paper : 0, wrap: true, text: sub }))
+    }
+    o.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, () => this.closeResult()))
+    S.mode = 'result'; S.resultFrom = Date.now(); S.resultTo = S.resultFrom + (kind === 'yes' ? 6000 : 4000)
+  },
+  closeResult() {
+    const S = this.state
+    if (S.mode !== 'result') return
+    remove(S.over); S.mode = 'run'; S.touched = Date.now()
+    if (S.R.end) this.finish()
+  },
+
+  // ---- menu ----
+  menu(sure) {
+    const S = this.state, o = S.over, i = S.R.course.ordered ? nextIdx(S.R) : -1
+    remove(o); S.mode = 'menu'
+    o.push(rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 }))
+    let y = 64
+    const add = (label, tap, more) => { o.push(button(Object.assign({ x: 70, y, w: 340, h: 76, text: label, size: 29, tap }, more))); y += 88 }
+    add('Keep going', () => this.closeMenu(), { bg: K.purple, press: 0x7d186c })
+    if (i >= 0 && remaining(S.R).length > 1) add('Skip control ' + (i + 1), () => { S.R.skips.push(i); store.setRun(S.R); this.info(); this.closeMenu() })
+    add(sure === 'fin' ? 'Tap again to finish' : 'Finish now', () => { if (sure === 'fin') { S.R.end = Date.now(); store.setRun(S.R); this.finish() } else this.menu('fin') })
+    add(sure === 'bin' ? 'Tap again to discard' : 'Discard run', () => { if (sure === 'bin') { store.setRun(null); replace({ url: 'page/home' }) } else this.menu('bin') }, { color: 0xff8f9c })
+  },
+  closeMenu() { const S = this.state; remove(S.over); S.mode = 'run'; S.touched = Date.now() },
+  finish() {
+    const R = this.state.R
+    R.post = 'no'
+    store.setLast(R); store.setRun(null)
+    replace({ url: 'page/done' })
+  },
+}))

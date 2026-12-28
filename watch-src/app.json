@@ -1,0 +1,27 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1097412,
+    "appName": "Kontour",
+    "appType": "app",
+    "version": { "code": 1, "name": "1.0.0" },
+    "icon": "icon.png",
+    "vender": "Kontour",
+    "description": "Check in at orienteering controls from your wrist"
+  },
+  "permissions": ["device:os.geolocation", "device:os.local_storage", "data:os.device.info"],
+  "runtime": { "apiVersion": { "compatible": "3.6", "target": "4.0", "minVersion": "3.6" } },
+  "targets": {
+    "common": {
+      "module": {
+        "page": { "pages": ["page/home", "page/run", "page/done"] },
+        "app-side": { "path": "app-side/index" },
+        "setting": { "path": "setting/index" }
+      },
+      "platforms": [{ "st": "r" }],
+      "designWidth": 480
+    }
+  },
+  "i18n": { "en-US": { "appName": "Kontour" } },
+  "defaultLanguage": "en-US"
+}

@@ -1,5 +1,5 @@
 // Kontour service worker: keeps the app and downloaded map tiles available offline.
-const APP = 'nt-app-v15';
+const APP = 'nt-app-v16';
 const TILES = 'nt-tiles';
 const SHELL = [
   './index.html',
@@ -49,6 +49,9 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
+
+  // Any other page on the site, such as /watch/, goes straight to the network.
+  if (req.mode === 'navigate' && !/^\/(index\.html)?$/.test(url.pathname)) return;
 
   // The app page: network first so updates arrive, but the saved copy if that is slow or fails.
   if (req.mode === 'navigate') {
