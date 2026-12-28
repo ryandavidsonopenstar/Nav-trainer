@@ -14,11 +14,13 @@ export function text(o) {
     text_style: o.wrap ? hmUI.text_style.WRAP : hmUI.text_style.ELLIPSIS, font: FONT,
   })
 }
+// Buttons often redraw the screen, so act just after the press: a button must not delete itself mid-press.
+export const later = (f) => f && (() => { setTimeout(f, 20) })
 export function button(o) {
   return hmUI.createWidget(hmUI.widget.BUTTON, {
     x: px(o.x), y: px(o.y), w: px(o.w), h: px(o.h), radius: px(o.r === undefined ? o.h / 2 : o.r), text: o.text, text_size: px(o.size || 28),
     color: o.color === undefined ? K.paper : o.color, normal_color: o.bg === undefined ? K.card : o.bg, press_color: o.press === undefined ? K.press : o.press,
-    font: FONT, click_func: o.tap, longpress_func: o.hold,
+    font: FONT, click_func: later(o.tap), longpress_func: later(o.hold),
   })
 }
 export function rect(o) {
