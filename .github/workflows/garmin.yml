@@ -1,0 +1,15 @@
+name: Garmin build
+on:
+  push:
+    branches: [garmin-app]
+    paths: ['garmin-src/**', '.github/workflows/garmin.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD/garmin-src:/app" -w /app --entrypoint bash ghcr.io/matco/connectiq-tester:latest probe.sh
