@@ -6,13 +6,14 @@ const KEY = 'sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x'
 const post = (url, body, extra) => fetch({ url: SB + url, method: 'POST', headers: Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, extra), body: JSON.stringify(body) })
 const box = () => settings.settingsStorage
 const get = (k, d) => { const v = box().getItem(k); if (!v) return d; try { return JSON.parse(v) } catch (e) { return v } }
-const text = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v))
+// Text typed on the settings page is saved raw, so don't let "2e34567" be read as a number
+const text = (k) => { const v = box().getItem(k); if (v == null) return ''; if (String(v)[0] === '"') try { return JSON.parse(v) } catch (e) {} return String(v) }
 
 // Settings holds the link you pasted. Turn it into a course and put it at the top of the list.
 let queue = Promise.resolve()
 const addLink = () => (queue = queue.then(add).catch(() => {}))
 async function add() {
-  const raw = text(get('link', '')).trim()
+  const raw = text('link').trim()
   if (!raw) return
   const l = readLink(raw), say = (m) => box().setItem('note', JSON.stringify(m))
   if (!l) { say('That isn’t a Kontour course link. Copy the whole link and try again.'); box().setItem('link', ''); return }
@@ -39,7 +40,7 @@ AppSideService(BaseSideService({
   onSettingsChange({ key }) { if (key === 'link') addLink() },
   onRequest(req, res) {
     if (req.method === 'courses') {
-      Promise.resolve(addLink()).then(() => res(null, { courses: get('courses', []), runner: text(get('runner', '')).trim(), note: '' }), (e) => res(String(e)))
+      Promise.resolve(addLink()).then(() => res(null, { courses: get('courses', []), runner: text('runner').trim(), note: '' }), (e) => res(String(e)))
     } else if (req.method === 'post') {
       // 409 means this run is already on the board
       post('/rest/v1/results', req.params, { Prefer: 'return=minimal' }).then(

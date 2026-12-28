@@ -4,7 +4,7 @@
     "appId": 28417,
     "appName": "Kontour",
     "appType": "app",
-    "version": { "code": 2, "name": "1.0.1" },
+    "version": { "code": 3, "name": "1.0.2" },
     "icon": "icon.png",
     "vender": "Kontour",
     "description": "Check in at orienteering controls from your wrist"
