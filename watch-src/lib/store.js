@@ -7,6 +7,7 @@ const set = (k, v) => ls.setItem(k, JSON.stringify(v))
 export const store = {
   courses: () => get('courses', []), setCourses: (v) => set('courses', v),
   runner: () => get('runner', ''), setRunner: (v) => set('runner', v),
+  link: () => get('link', { code: '', linked: false }), setLink: (v) => set('link', v),
   run: () => get('run', null), setRun: (v) => set('run', v),
   last: () => get('last', null), setLast: (v) => set('last', v),
   pending: () => get('pending', []), setPending: (v) => set('pending', v.slice(-20)),
