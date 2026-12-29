@@ -31,7 +31,8 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1.08}
 <style>
 #map{position:fixed;left:0;right:0;top:0;bottom:0;background:#e8ebe4;z-index:0}
 body[data-view=home] #map{visibility:hidden}
-body[data-view=course] #map,body[data-view=result] #map{bottom:auto;height:46vh}
+body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{bottom:auto;height:46vh}
+body[data-view=find] #map{height:38vh}body[data-view=find] .sheetpage{top:38vh}
 #screen{position:fixed;inset:0;z-index:500;pointer-events:none}
 #screen>*{pointer-events:auto}
 .leaflet-container{font-family:var(--f)}
@@ -86,6 +87,13 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .cbest{font-size:15px;font-weight:700}
 .empty{padding:8px 0 0;display:grid;gap:16px}
 .empty p{margin:0;color:var(--ink2);max-width:36ch;font-size:17px}
+/* Public courses */
+.htitle+.mrow{border-top:1px solid var(--rule);margin-bottom:22px}
+.pfrow{display:flex;gap:8px;margin-top:8px}
+.pfrow .field{flex:1;min-height:46px;padding:8px 12px}
+.pfrow .btn{min-height:46px;flex:none}
+.pfinfo{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;min-height:44px;margin-top:6px;font-size:15px;color:var(--ink2)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Menu */
 .mhead{display:flex;align-items:center;gap:4px}
 .mhead h2{flex:1}
@@ -250,13 +258,13 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 .pin{display:block;width:30px;height:30px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 @media (min-width:900px){
 :root{--panel:400px}
-#map,body[data-view=course] #map,body[data-view=result] #map{left:var(--panel);top:0;bottom:0;height:auto}
+#map,body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{left:var(--panel);top:0;bottom:0;height:auto}
 body[data-view=home] #map{visibility:visible}
 .leaflet-control-zoom,.leaflet-control-scale{display:block}
 #map3{left:var(--panel)}
 .page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
 .page{padding-top:24px}
-.sheetpage{top:64px;border-top:0;padding-top:12px}
+.sheetpage,body[data-view=find] .sheetpage{top:64px;border-top:0;padding-top:12px}
 .hud.edit,.bar{border-right:0}
 .layerfab{top:12px}
 .topfloat .ibtn:first-child{border-color:var(--rule);margin-left:8px}
@@ -312,7 +320,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='25';
+const VERSION='26';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -430,6 +438,7 @@ function drawCourse(){
   if(m3)draw3();
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(view==='area'){drawPins();drawAreas();showMe();return}
+  if(view==='find'){drawFound();showMe();return}
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
@@ -460,7 +469,7 @@ function drawCourse(){
 }
 function showMe(){
   if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
-  const vis=last&&(view==='edit'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
+  const vis=last&&(view==='edit'||view==='find'||view==='found'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
 }
 // ================= 3D map (course editor only) =================
@@ -533,13 +542,14 @@ function look(p){
   else if(!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);
 }
 function fitCourse(){
+  if(view==='find'){drawCourse();return}
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
-map.on('moveend',()=>{if(view==='area')areaInfo()});
-map.on('zoomend',()=>{if(view!=='home')drawCourse()});
+map.on('moveend',()=>{if(view==='area')areaInfo();else if(view==='find')findMoved()});
+map.on('zoomend',()=>{if(view!=='home'&&view!=='find')drawCourse()});
 map.on('click',e=>{
   if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
   else if(view==='run'&&SIM)simTo(e.latlng);
@@ -600,12 +610,13 @@ function glyph(c){
 // ================= views =================
 function go(v,o={}){close3();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
-  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():resultHTML();
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
   if(view==='area')areaInfo();
   sizeMap();drawCourse();
-  if(view==='course')loadBoard('#lbmini',5);
+  if(view==='course'||view==='found')loadBoard('#lbmini',5);
+  if(view==='find')findList();
   if(view==='result')loadBoard('#lbres',20);
 }
 function sizeMap(){size2();const a=$('#map').style,b=$('#map3').style;b.top=a.top;b.bottom=a.bottom}
@@ -631,6 +642,7 @@ function homeHTML(){
   <header class="brand">${LOGO(42)}<b>Kontour</b><button class="acct" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   <h1 class="htitle">Courses</h1>
+  ${mrow('find','Find public courses','Search courses other people have set','find')}
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button><button class="btn quiet" data-a="tour">How it works</button></div>`}
   </div>
@@ -657,7 +669,7 @@ function courseHTML(){
   return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <h1 class="ctitle">${esc(C.name)}</h1>
-  ${off.length?`<span class="badge ok">Offline map saved</span>`:''}
+  ${off.length?`<span class="badge ok">Offline map saved</span>`:''}${C.pub?' <span class="badge">Public</span>':''}
   <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
   ${need?`<p class="warn" style="margin-bottom:10px">Place a start triangle to finish this course. Then you can run, share and print it.</p>`:''}
   ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
@@ -953,7 +965,9 @@ const boardN={};
 function startEdit(){LS.set('nt.base',{id:C.id,snap:C.cps.length?snapOf(C):null,need:needsStart(C)})}
 // file the version an edit started from. Returns its key if the course really changed.
 function fileVersion(){
-  const b=LS.get('nt.base',null);LS.set('nt.base',null);if(!b||!b.snap)return null;
+  const b=LS.get('nt.base',null);LS.set('nt.base',null);
+  const pc=b&&lib.find(x=>x.id===b.id&&x.pub);if(pc){pc.updated=Date.now();saveLib()} // the edit is finished, so the public copy can follow
+  if(!b||!b.snap)return null;
   const c=lib.find(x=>x.id===b.id);if(!c||!c.cps.length)return null;
   const old=keyOf(b.snap),now=keyOf(c);if(old===now)return null;
   c.vers=[{key:old,until:Date.now(),snap:b.snap},...(c.vers||[]).filter(v=>v.key!==old&&v.key!==now)].slice(0,40);
@@ -1112,7 +1126,7 @@ async function doSync(who){
       const isC=kind==='course',list=()=>isC?lib:hist,mm=new Map(meta[kind].map(m=>[m.id,m])),want=[];
       for(const x of list()){
         if(isC&&!x.cps.length)continue;const m=mm.get(x.id);
-        if(!m||stamp(x)>m.updated)push.push({user_id:who,kind,id:x.id,key:isC?keyOf(x):x.key||null,sort:Math.round((isC?x.created:x.start)||0),updated:stamp(x),deleted:false,data:JSON.parse(JSON.stringify(x))});
+        if(!m||stamp(x)>m.updated)push.push({user_id:who,kind,id:x.id,key:isC?keyOf(x):x.key||null,sort:Math.round((isC?x.created:x.start)||0),updated:stamp(x),deleted:false,data:JSON.parse(JSON.stringify(isC?{...x,editing:x.pub&&view==='edit'&&x.id===live()?true:undefined}:x))});
       }
       for(const m of meta[kind]){
         const x=list().find(y=>y.id===m.id),d=dels[kind+':'+m.id];
@@ -1123,7 +1137,7 @@ async function doSync(who){
       if(want.length){
         const got=await fetchItems(kind,want);if(!same())return false;
         for(const g of got){
-          const x=g.data;if(!x||x.id!==g.id||(isC?!Array.isArray(x.cps):!x.start)||(isC&&g.id===live()))continue;x.updated=g.updated;
+          const x=g.data;if(!x||x.id!==g.id||(isC?!Array.isArray(x.cps):!x.start)||(isC&&g.id===live()))continue;delete x.editing;x.updated=g.updated;
           const l=list(),i=l.findIndex(y=>y.id===g.id);if(i>=0&&stamp(l[i])>g.updated)continue;if(dels[kind+':'+g.id]>=g.updated)continue;
           if(isC&&i>=0&&l[i].vers){const v=mergeVers(x.vers,l[i].vers);if(v.length>(x.vers||[]).length){x.vers=v;x.updated=g.updated+1;syncAgain=true}}
           if(i>=0)l[i]=x;else l.push(x);changed=true;if(isC&&view==='course'&&C&&C.id===x.id)C=x;if(!isC&&V&&V.id===x.id)V=x;
@@ -1229,7 +1243,7 @@ function tourShow(){
 document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
 
 // ---------- menu ----------
-const ICONS={menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
+const ICONS={find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const icon=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
 const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow" data-a="${act}"${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
 // back is the action the arrow goes to; without it there is only the cross
@@ -1349,7 +1363,8 @@ function shareSheet(){
   <div id="qr" style="min-height:min(300px,80vw);display:grid;place-items:center"></div>
   <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link and tap Paste course link there.</p>
   <input id="shUrl" class="field" readonly value="Making a link…" aria-label="Course link"><p class="note" id="shNote" role="status" hidden></p>
-  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare" disabled>Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink" disabled>Copy link</button><button class="btn quiet" data-a="close">Close</button></div>`);
+  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare" disabled>Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink" disabled>Copy link</button><button class="btn quiet" data-a="close">Close</button></div>
+  <div class="mrows">${mrow('find',C.pub?'This course is public':'Make this course public',C.pub?'Change its details or take it off the list':'Let anyone find it in Public courses','pubSheet')}</div>`);
   const box=$('#shUrl'),long=linkBase()+'#'+enc3(C);
   shortUrl(C).catch(()=>null).then(u=>{
     if(!box.isConnected)return;box.value=u||long;document.querySelectorAll('#sheet [data-a=nshare],#sheet [data-a=copyLink]').forEach(b=>b.disabled=false);
@@ -1374,6 +1389,130 @@ function iosHandoff(link){
   sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Kontour from your Home Screen, copy this link, open the app there and tap Paste course link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
 }
 async function copyText(t,btn,done){try{await navigator.clipboard.writeText(t);if(btn)btn.textContent=done}catch(e){if(btn)btn.textContent='Copy failed. Select the text instead'}}
+
+// ================= public courses =================
+// A course is public while it has c.pub = {by, place}. Saving it to the account puts a copy on the public
+// list, and the copy follows later edits. The list is loaded whole and filtered here, so filters are instant
+// and the last list still shows with no signal. Opening a course fetches its controls.
+const REGIONS={'All of New Zealand':[-47.4,166.3,-34.3,178.6],Northland:[-36.4,172.6,-34.3,174.9],Auckland:[-37.3,174.1,-36,175.6],Waikato:[-39.3,174.6,-36.4,176.4],'Bay of Plenty':[-38.9,175.8,-37.3,178.1],Gisborne:[-38.95,177.2,-37.5,178.6],'Hawke’s Bay':[-40.5,176,-38.6,178],Taranaki:[-39.95,173.7,-38.7,175],'Manawatū-Whanganui':[-40.8,174.7,-38.7,176.7],Wellington:[-41.65,174.6,-40.65,176.4],Tasman:[-42.3,172,-40.45,173.2],Nelson:[-41.4,173.1,-41.05,173.6],Marlborough:[-42.4,172.7,-40.65,174.5],'West Coast':[-44.4,168,-40.9,172.6],Canterbury:[-44.95,169.4,-41.9,174.1],Otago:[-46.7,168.1,-43.95,171.2],Southland:[-47.4,166.3,-44.2,169.4]};
+const PF0={q:'',ord:'',min:0,max:0,ctl:'',sort:'near',fresh:false,raced:false},CTLS={'1-5':'Up to 5','6-10':'6 to 10','11-20':'11 to 20','21-300':'More than 20'};
+let pf={...PF0},pubRows=LS.get('nt.pub',[]),pubTotal=0,pubState='',pubAt=null,findBox=null,looked=false,F=null,pfTm=null,pmTm=null;
+const lenP=r=>r.ordered?km(r.length_m):'about '+rough(r.length_m),rough=m=>(m/1000).toFixed(1)+' km';
+const pfCount=()=>['ord','min','max','ctl','fresh','raced'].filter(k=>pf[k]!==PF0[k]).length+(pf.sort!==PF0.sort?1:0);
+const awayFrom=()=>last?[last.lat,last.lng]:(c=>[c.lat,c.lng])(map.getCenter());
+function matches(){
+  const w=pf.q.toLowerCase().split(/\s+/).filter(Boolean),[a,b]=(pf.ctl||'0-999').split('-').map(Number),ran=pf.fresh?new Set(hist.map(h=>h.key)):null;
+  return pubRows.filter(r=>(!pf.ord||r.ordered===(pf.ord==='1'))&&(!pf.min||r.length_m>=pf.min*1000)&&(!pf.max||r.length_m<=pf.max*1000)&&r.controls>=a&&r.controls<=b&&(!pf.raced||r.runners>0)&&(!ran||!ran.has(r.course_key))&&(()=>{const t=(r.name+' '+r.place+' '+r.setter).toLowerCase();return w.every(x=>t.includes(x))})());
+}
+// Longitudes past 180 come back round, so the Chathams still show
+const inMap=r=>{const b=map.getBounds();return [0,360,-360].some(o=>b.contains([r.lat,r.lng+o]))};
+const showN=()=>{const n=matches().length;return `Show ${n} course${n===1?'':'s'}`};
+function openFind(){
+  const box=findBox;C=null;go('find'); // resizing the map moves it, so keep where the list was
+  if(box)map.setView(box[0],box[1],{animate:false});
+  else{looked=false;map.fitBounds([[-47.4,166.3],[-34.3,178.6]],{animate:false});if(pubRows.length)firstLook()}
+  loadPublic();
+}
+// first time in: around you if anything is there, otherwise everywhere there are courses
+function firstLook(){
+  looked=true;
+  if(last&&pubRows.some(r=>dist(last.lat,last.lng,r.lat,r.lng)<40000))map.setView([last.lat,last.lng],10,{animate:false});else fitFound(matches());
+}
+async function loadPublic(){
+  if(pubState==='busy')return;pubState='busy';if(view==='find')findList();
+  const at=last&&!pubAt?L.latLng(last.lat,last.lng):map.getCenter().wrap(),r=await post('/rest/v1/rpc/find_courses',{la:at.lat,ln:at.lng});
+  if(r.ok&&Array.isArray(r.j)){pubRows=r.j;pubTotal=r.j.length?r.j[0].total:0;pubAt=at;pubState='';LS.set('nt.pub',pubRows.slice(0,300))}else pubState='off';
+  if(view==='find'){if(!looked&&pubRows.length)firstLook();drawCourse();findList()}
+}
+function findMoved(){
+  findBox=[map.getCenter(),map.getZoom()];findList();
+  // only when there are more public courses than one list holds
+  if(pubTotal>pubRows.length&&pubAt&&!inMap({lat:pubAt.lat,lng:pubAt.lng})){clearTimeout(pmTm);pmTm=setTimeout(()=>{if(view==='find')loadPublic()},600)}
+}
+function fitFound(rows){if(rows.length)map.fitBounds(L.latLngBounds(rows.map(r=>[r.lat,r.lng])),{padding:[40,40],maxZoom:13,animate:false})}
+function drawFound(){
+  courseLayer.clearLayers();
+  matches().forEach(r=>L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>`,iconSize:[30,30]}),title:r.name,alt:r.name}).bindTooltip(`${esc(r.name)}<br>${r.controls} controls, ${lenP(r)}`,{direction:'top',offset:[0,-14]}).on('click',()=>openFound(r.id)).addTo(courseLayer));
+}
+function findHTML(){
+  const n=pfCount();
+  return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
+  <div class="sheetpage"><h1 class="ctitle" style="font-size:28px">Public courses</h1>
+  <div class="pfrow"><input id="pfQ" class="field" type="search" enterkeyhint="search" placeholder="Course, place or setter" value="${esc(pf.q)}" aria-label="Search public courses" autocomplete="off"><button class="btn" data-a="findFilters">Filters${n?` (${n})`:''}</button></div>
+  <div class="pfrow"><select id="pfR" class="field" aria-label="Move the map to a region"><option value="">Go to a region</option>${Object.keys(REGIONS).map(k=>`<option>${k}</option>`).join('')}</select><button class="btn" data-a="findNear">Near me</button></div>
+  <div class="pfinfo" id="pfInfo" role="status"></div><ul class="courses" id="pfList"></ul></div>`;
+}
+function findList(){
+  const el=$('#pfList'),info=$('#pfInfo');if(!el)return;
+  drawFound();const all=matches(),[y,x]=awayFrom(),rows=all.filter(inMap),d=r=>dist(y,x,r.lat,r.lng);
+  rows.sort({near:(a,b)=>d(a)-d(b),new:(a,b)=>b.created_at<a.created_at?-1:1,run:(a,b)=>b.runners-a.runners,short:(a,b)=>a.length_m-b.length_m,long:(a,b)=>b.length_m-a.length_m}[pf.sort]);
+  const s=n=>`${n} course${n===1?'':'s'}`;
+  info.innerHTML=(pubState==='off'?`<span>${pubRows.length?'No connection. This is the list from last time.':'Couldn’t load public courses. Check your signal.'}</span><button class="link" data-a="findRetry">Try again</button>`:pubState==='busy'&&!pubRows.length?'Loading…':!pubRows.length?'No public courses yet. To add the first, open one of yours, tap Share, then Make this course public.':!all.length?`<span>No courses match.</span>${pfCount()?'<button class="link" data-a="findReset">Clear filters</button>':''}`:`<span>${rows.length?s(rows.length):'No courses'} in this map area</span>`)+(all.length>rows.length?`<button class="link" data-a="findAll">Show all ${all.length}</button>`:'');
+  const mine=new Set(lib.map(keyOf));
+  el.innerHTML=rows.slice(0,60).map(r=>`<li><button class="crow" data-a="findOpen" data-id="${+r.id}">${glyph({ordered:false,cps:[{lat:r.lat,lng:r.lng}]})}<span class="cinfo"><b>${esc(r.name)}</b>${r.place||r.setter?`<span class="cmeta">${r.place?`<span>${esc(r.place)}</span>`:''}${r.setter?`<span>Set by ${esc(r.setter)}</span>`:''}</span>`:''}<span class="cmeta"><span>${r.controls} control${r.controls===1?'':'s'}</span><span>${lenP(r)}</span><span>${r.ordered?'In order':'Any order'}</span>${last?`<span>${km(d(r))} away</span>`:''}</span>${mine.has(r.course_key)||r.runners?`<span class="cmeta">${mine.has(r.course_key)?'<span class="badge ok">In your courses</span>':''}${r.runners?`<span>${r.runners} ${r.runners===1?'person has':'people have'} run it</span>`:''}</span>`:''}</span></button></li>`).join('')+(rows.length>60?'<li class="note" style="padding:12px 0">Showing the first 60. Zoom in to see the rest.</li>':'');
+  el.style.borderTopWidth=rows.length?'':'0';
+}
+function filterSheet(){
+  const o=(v,t,c)=>`<option value="${v}" ${String(c)===String(v)?'selected':''}>${t}</option>`,kms=[1,2,3,5,7,10,15,20,30];
+  sheet(`<h2>Filters</h2>
+  <label class="lbl">Order<select class="field" data-pf="ord">${o('','In order or any order',pf.ord)}${o('1','In order, like orienteering',pf.ord)}${o('0','Any order, like a rogaine',pf.ord)}</select></label>
+  <div class="pair"><label class="lbl">Shortest<select class="field" data-pf="min">${o(0,'No limit',pf.min)}${kms.map(k=>o(k,k+' km',pf.min)).join('')}</select></label><label class="lbl">Longest<select class="field" data-pf="max">${o(0,'No limit',pf.max)}${kms.map(k=>o(k,k+' km',pf.max)).join('')}</select></label></div>
+  <p class="note">Straight-line distance. For any order, it’s a rough way round every control.</p>
+  <label class="lbl">Controls<select class="field" data-pf="ctl">${o('','Any number',pf.ctl)}${Object.entries(CTLS).map(([k,t])=>o(k,t,pf.ctl)).join('')}</select></label>
+  <label class="tog"><input type="checkbox" data-pf="fresh" ${pf.fresh?'checked':''}><span>Hide courses I’ve run</span></label>
+  <label class="tog"><input type="checkbox" data-pf="raced" ${pf.raced?'checked':''}><span>Only courses with results to beat</span></label>
+  <label class="lbl">Sort by<select class="field" data-pf="sort">${o('near',last?'Nearest to me':'Nearest to the middle of the map',pf.sort)}${o('new','Newest',pf.sort)}${o('run','Most people have run it',pf.sort)}${o('short','Shortest',pf.sort)}${o('long','Longest',pf.sort)}</select></label>
+  <button class="btn go wide" data-a="findDone" id="pfN">${showN()}</button><button class="btn wide quiet" data-a="findReset">Clear filters</button>`);
+}
+function nearMe(b){
+  const show=()=>{if(view==='find'){map.setView([last.lat,last.lng],11,{animate:false});showMe();findList()}};
+  if(!navigator.geolocation){toast('This device can’t find your position');return}
+  b.disabled=true;b.textContent='Finding you…';
+  navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};b.disabled=false;b.textContent='Near me';show()},()=>{b.disabled=false;b.textContent='Near me';toast('Couldn’t find your position. Check location is allowed, or pick a region.')},{maximumAge:60000,timeout:12000});
+}
+async function openFound(id){
+  const r=pubRows.find(x=>x.id===id);if(!r||openFound.busy)return;openFound.busy=true;toast('Opening course…');
+  const a=await post('/rest/v1/rpc/open_public',{i:id});openFound.busy=false;if(view!=='find')return;
+  if(!a.ok){toast('Couldn’t open that course. You need signal for this.');return}
+  const c=cleanCourse(a.j);if(!c){toast('That course is no longer public');pubRows=pubRows.filter(x=>x!==r);findList();return}
+  $('#toast').className='';F=r;C=c;go('found',{fit:true});
+}
+// what comes back was written by someone else, so take only what a course needs
+function cleanCourse(j){
+  const pt=p=>p&&isFinite(p.lat)&&isFinite(p.lng)?{lat:+p.lat,lng:+p.lng}:null;
+  if(!j||!Array.isArray(j.cps))return null;const cps=j.cps.map(p=>{const q=pt(p);return q&&{...q,note:String(p.note||'').slice(0,60)}}),start=pt(j.start);
+  if(!cps.length||cps.includes(null)||!start)return null;
+  return{id:uid(),name:String(j.name||'Public course').slice(0,60),ordered:!!j.ordered,radius:Math.min(200,Math.max(5,+j.radius||25)),cps,start,created:Date.now()};
+}
+function foundHTML(){
+  const k=keyOf(C),have=lib.find(c=>keyOf(c)===k),n=C.cps.length;
+  return `<div class="topfloat"><button class="ibtn" data-a="findBack">Back to list</button><button class="ibtn" data-a="layers">Map</button></div>
+  <div class="sheetpage"><h1 class="ctitle">${esc(C.name)}</h1>${F.place||F.setter?`<p class="note" style="font-size:16px">${[F.place&&esc(F.place),F.setter&&'Set by '+esc(F.setter)].filter(Boolean).join('. ')}</p>`:''}
+  <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'To get all'}</dt><dd>${C.ordered?km(F.length_m):'~'+rough(F.length_m)}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
+  ${have?`<button class="btn go wide" data-a="openCourse" data-id="${esc(have.id)}">Open in my courses</button>`:`<button class="btn go wide" data-a="findAdd">Add to my courses</button><p class="note" style="margin-top:8px">Then you can run it, print it and save its map for no signal.</p>`}
+  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
+  <p class="credit">Set by another Kontour user. Check access, tracks and conditions yourself before you go.<br>Map ${esc(curLayer.attr)}.</p></div>`;
+}
+// ---------- making one of mine public ----------
+function pubSheet(){
+  const p=C.pub;
+  if(!AU||AU.expired){sheet(`<h2>Make this course public</h2><p class="note" style="font-size:16px">Sign in first, so that only you can change it or take it down.</p><button class="btn go wide" data-a="pubSignIn">Sign in</button><button class="btn wide quiet" data-a="share">Back</button>`);return}
+  if(!C.start){sheet(`<h2>Make this course public</h2><p class="note" style="font-size:16px">This older course has no start triangle, and public courses need one. Use Edit to place it. That starts a fresh leaderboard.</p><button class="btn wide quiet" data-a="share">Back</button>`);return}
+  sheet(`<h2>${p?'This course is public':'Make this course public'}</h2>
+  <p class="note" style="font-size:16px">${p?'Changes you make to the course show in the public list too.':'Anyone will be able to find this course, see its start and controls on the map, and run it. Think twice if it starts at your home or crosses private land.'}</p>
+  <label class="lbl">Place<input id="pbPlace" class="field" maxlength="60" autocomplete="off" placeholder="e.g. Belmont Regional Park" value="${esc(p?p.place:'')}"></label>
+  <label class="lbl">Set by<input id="pbBy" class="field" maxlength="40" autocomplete="off" placeholder="Leave empty to stay unnamed" value="${esc(p?p.by:cfg.runner||'')}"></label>
+  <p class="note">Both of these are shown to everyone. Your email never is.</p>
+  <button class="btn go wide" data-a="pubSave">${p?'Save details':'Make public'}</button>${p?'<button class="btn wide danger" data-a="pubOff">Take it off the public list</button>':''}<button class="btn wide quiet" data-a="share">Back</button>`);
+}
+async function pubSave(b,off){
+  const c=C,was=!!c.pub;
+  if(off)delete c.pub;else{c.pub={by:$('#pbBy').value.trim().slice(0,40),place:$('#pbPlace').value.trim().slice(0,60)};b.disabled=true;b.textContent='Saving…'}
+  saveC();if(syncing)await syncing;
+  const ok=await sync(),t=ok&&await token(),r=t?await post('/rest/v1/rpc/my_public',{},{Authorization:'Bearer '+t}):null,up=r&&r.ok&&Array.isArray(r.j)?r.j.includes(c.id):null;
+  if(view==='course'&&C&&C.id===c.id){closeSheet();render()}
+  toast(up===null?(off?'It comes off the public list once you have signal':'It goes public once you have signal'):up===!off?(off?'Taken off the public list':was?'Public details saved':'Your course is public'):off?'Still on the public list. Try again soon.':'The public list didn’t accept this course');
+}
 
 // ================= offline maps =================
 const OFF='caches' in window&&'serviceWorker' in navigator&&window.isSecureContext&&!SIM;
@@ -1957,6 +2096,19 @@ function here(b,put){
 }
 const A={
   home(){go('home',{fit:true})},
+  find:openFind,
+  findNear(b){nearMe(b)},
+  findAll(){fitFound(matches())},
+  findFilters:filterSheet,
+  findReset(){const q=pf.q;pf={...PF0,q};closeSheet();render()},
+  findDone(){closeSheet();render()},
+  findOpen(b){openFound(+b.dataset.id)},
+  findRetry(){loadPublic()},
+  findBack(){openFind()},
+  findAdd(){const c=C;addCourse({...snapOf(c),id:uid(),created:Date.now()})},
+  pubSheet,pubSignIn(){accountSheet('Sign in first, then make your course public from Share.')},
+  pubSave(b){pubSave(b)},
+  pubOff(){ask('Take it off the public list?','People who already added it keep their copy, and the leaderboard stays.','Take it off',()=>pubSave(null,true),true)},
   versions(){versionsSheet()},
   openVersion(b){versionSheet(b.dataset.id)},
   copyVersion(b){const v=versionsOf(C).find(x=>x.key===b.dataset.id);if(!v)return;closeSheet();addCourse({...snapOf(v.snap),id:uid(),name:(v.snap.name+' ('+new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').slice(0,60),created:Date.now()})},
@@ -1996,7 +2148,7 @@ const A={
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   addHere(b){here(b,(lat,lng)=>{C.cps.push({lat,lng,note:''});return `Added control ${C.cps.length}`})},
   startHere(b){here(b,(lat,lng)=>{C.start={lat,lng};placingStart=false;return 'Start placed'})},
-  delCourseAsk(){ask('Delete this course?',`“${C.name}” and your runs on it will be removed${AU?' from all your devices':''}. Results already on the leaderboard stay there.`,'Delete course',()=>{tomb('course',C.id);hist.forEach(h=>{if(h.cid===C.id)tomb('run',h.id)});lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
+  delCourseAsk(){ask('Delete this course?',`“${C.name}” and your runs on it will be removed${AU?' from all your devices':''}. Results already on the leaderboard stay there.${C.pub?' It also comes off the public list.':''}`,'Delete course',()=>{tomb('course',C.id);hist.forEach(h=>{if(h.cid===C.id)tomb('run',h.id)});lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
   check:checkHere,
@@ -2042,19 +2194,22 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b)}});
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='eName'){C.name=t.value.trim()||'Untitled course';saveC()}
+  if(t.id==='pfQ'){pf.q=t.value;findList();clearTimeout(pfTm);pfTm=setTimeout(()=>{if(view==='find'&&pf.q.trim()){const m=matches();if(m.length)fitFound(m)}},500)}
+  else if(t.id==='eName'){C.name=t.value.trim()||'Untitled course';saveC()}
   else if(t.classList.contains('lnote')){C.cps[+t.dataset.i].note=t.value.slice(0,60);saveC()}
   else if(t.id==='cNote'&&sel>=0){C.cps[sel].note=t.value.slice(0,60);saveC()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
+  if(t.dataset.pf){const k=t.dataset.pf;pf[k]=t.type==='checkbox'?t.checked:t.type==='number'||/^(min|max)$/.test(k)?+t.value:t.value;findList();const n=$('#pfN');if(n)n.textContent=showN()}
+  else if(t.id==='pfR'){const b=REGIONS[t.value];if(b)map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{animate:false})}
+  else if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale|Grid|Clean)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='pfQ')e.target.blur();if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
 
 // ================= boot =================
 fileVersion(); // an edit that was cut short by the app closing
