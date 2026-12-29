@@ -49,6 +49,7 @@ body[data-view=find] #map{height:38vh}body[data-view=find] .sheetpage{top:38vh}
 #map3{position:fixed;left:0;right:0;top:0;bottom:0;z-index:1;background:#cfe0ea;display:none}
 body.three #map3{display:block}
 #map3 .maplibregl-canvas-container{cursor:crosshair}
+body[data-view=home] #map3 .maplibregl-canvas-container{cursor:grab}
 #map3 .maplibregl-marker{cursor:pointer}
 #map3 .maplibregl-map{font-family:var(--f)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
@@ -320,7 +321,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='26';
+const VERSION='27';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -472,7 +473,7 @@ function showMe(){
   const vis=last&&(view==='edit'||view==='find'||view==='found'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
   if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
 }
-// ================= 3D map (course editor only) =================
+// ================= 3D map (course editor, and the main page on a PC) =================
 // MapLibre and LINZ's elevation model, loaded the first time 3D is opened. The 2D map stays underneath.
 const ML='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
 const DEM='https://basemaps.linz.govt.nz/v1/tiles/elevation/WebMercatorQuad/{z}/{x}/{y}.png?api='+TOPO_KEY+'&pipeline=terrain-rgb';
@@ -480,15 +481,16 @@ let m3=null,mk3=[],ml=null,busy3=false;
 const loadML=()=>ml||(ml=new Promise((ok,no)=>{
   const c=document.createElement('link');c.rel='stylesheet';c.href=ML+'.css';document.head.appendChild(c);
   const t=document.createElement('script');t.src=ML+'.js';t.onload=()=>ok(window.maplibregl);t.onerror=()=>{ml=null;no(new Error('load'))};document.head.appendChild(t)}));
+const can3=()=>view==='edit'||view==='home'&&wide();
 const btn3=(on,txt)=>{const b=$('#btn3');if(b){b.setAttribute('aria-pressed',on);b.textContent=txt||(on?'2D':'3D')}};
 async function toggle3(){
   if(m3){close3();drawCourse();return}
   if(busy3)return;
   if(SIM){toast('3D works in the real app, not in this simulator');return}
   if(!navigator.onLine){toast('3D needs signal. The 2D map works offline.');return}
-  busy3=true;btn3(false,'Loading');
+  const from=view;busy3=true;btn3(false,'Loading');
   try{
-    const G=await loadML();if(view!=='edit')return;
+    const G=await loadML();if(view!==from||!can3())return;
     const c=map.getCenter();document.body.classList.add('three');sizeMap();
     const g=new G.Map({container:'map3',center:[c.lng,c.lat],zoom:Math.max(5,map.getZoom()-1),pitch:60,maxPitch:78,maxZoom:18,attributionControl:{compact:true},
       style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},legs:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
@@ -496,7 +498,7 @@ async function toggle3(){
         terrain:{source:'dem',exaggeration:1},sky:{'sky-color':'#9cc4de','horizon-color':'#e6eef2','fog-color':'#e6eef2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.9}}});
     m3=g;g.addControl(new G.NavigationControl({visualizePitch:true}),'bottom-right');
     g.on('click',e=>map.fire('click',{latlng:L.latLng(e.lngLat.lat,e.lngLat.lng)}));
-    g.on('zoomend',()=>{if(m3===g)drawCourse()});
+    g.on('zoomend',()=>{if(m3===g&&view==='edit')drawCourse()});
     let bad=0,good=false;g.on('data',e=>{if(e.dataType==='source'&&e.tile&&e.sourceId==='base')good=true});
     g.on('error',()=>{if(++bad===8&&!good&&m3===g)toast('The 3D map isn’t loading. Check your signal, or go back to 2D.')});
     g.on('load',()=>{if(m3===g){base3();drawCourse()}});
@@ -516,8 +518,20 @@ function base3(){
   const l=curLayer;g.addSource('base',{type:'raster',tiles:l.sub?[...l.sub].map(x=>l.url.replace('{s}',x)):[l.url],tileSize:256,maxzoom:l.nat,attribution:l.attr});
   g.addLayer({id:'base',type:'raster',source:'base'},'zones');
 }
+// every course on the 3D main page map, as drawPins does in 2D
+function pins3(g,G){
+  g.getSource('zones').setData(fc([]));
+  g.getSource('legs').setData(fc(lib.filter(c=>c.ordered&&allPts(c).length>1).map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:allPts(c).map(p=>[p.lng,p.lat])}}))));
+  mk3.forEach(m=>m.remove());mk3=[];
+  lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
+    const el=document.createElement('div');el.innerHTML=`<span class="pin">${PIN}</span>`;el.title=c.name;
+    el.addEventListener('click',e=>{e.stopPropagation();C=c;go('course',{fit:true})});
+    mk3.push(new G.Marker({element:el,opacityWhenCovered:'0.35'}).setLngLat([q[0].lng,q[0].lat]).addTo(g))});
+}
 function draw3(){
-  const g=m3,G=window.maplibregl;if(!g||!C||!g.getSource('legs'))return;
+  const g=m3,G=window.maplibregl;if(!g||!g.getSource('legs'))return;
+  if(view==='home'){pins3(g,G);return}
+  if(!C)return;
   const n=C.cps.length,q=allPts(C),ring=(p,m=C.radius)=>{const o=[],a=m/111320,b=a/Math.cos(p.lat*Math.PI/180);for(let i=0;i<=36;i++){const t=i*Math.PI/18;o.push([p.lng+b*Math.cos(t),p.lat+a*Math.sin(t)])}return o};
   g.getSource('legs').setData(fc(C.ordered&&q.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:q.map(p=>[p.lng,p.lat])}}]:[]));
   g.getSource('zones').setData(fc([...C.cps.map(p=>ring(p)),...(C.start?[ring(C.start,startZone(C))]:[])].map(o=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[o]}}))));
@@ -632,7 +646,7 @@ function size2(){
   if(view==='edit'||view==='run'||view==='area'){const h=$('#hud'),b=$('#bar'),low=view==='run',hh=h?h.offsetHeight:0,bh=b?b.offsetHeight:0,t=low?0:hh,bt=low?bh+hh:bh;if(low&&h)h.style.bottom=bh+'px';if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=low?'calc(env(safe-area-inset-top) + 12px)':(t+12)+'px'}
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
-wideQ.addEventListener('change',()=>{render();fitCourse()});
+wideQ.addEventListener('change',()=>{if(m3&&!can3())close3();render();fitCourse()});
 addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}});
 
 // ---------- Courses ----------
@@ -647,7 +661,7 @@ function homeHTML(){
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button><button class="btn quiet" data-a="tour">How it works</button></div>`}
   </div>
   <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>
-  ${wide()?'<div class="layerfab"><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>':''}`;
+  ${wide()?`<div class="layerfab"><button class="ibtn" id="btn3" data-a="three" aria-pressed="${!!m3}">${m3?'2D':busy3?'Loading':'3D'}</button><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>`:''}`;
 }
 
 // ---------- Course ----------
