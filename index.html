@@ -312,7 +312,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='24';
+const VERSION='25';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -413,7 +413,7 @@ const LAYERS=[
   {name:'OpenTopoMap',desc:'Worldwide topo from OpenStreetMap data',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
   {name:'Satellite',desc:'Aerial imagery from Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'}];
 let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
-if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&view!=='home'){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
+if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&(view!=='home'||wide())){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
 else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
 function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg();base3()}
 const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map);
@@ -634,7 +634,8 @@ function homeHTML(){
   ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${lenLabel(c)}</span><span>${c.ordered?'In order':'Any order'}</span></span>${b?`<span class="cbest">Your best ${fmt(b)}</span>`:''}</span></button></li>`}).join('')}</ul>`
   :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button><button class="btn quiet" data-a="tour">How it works</button></div>`}
   </div>
-  <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>`;
+  <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>
+  ${wide()?'<div class="layerfab"><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>':''}`;
 }
 
 // ---------- Course ----------
