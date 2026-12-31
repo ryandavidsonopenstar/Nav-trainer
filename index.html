@@ -274,6 +274,19 @@ body[data-view=home] #map{visibility:visible}
 .topfloat .ibtn:first-child{border-color:var(--rule);margin-left:8px}
 .btn:not(:disabled):hover,.ibtn:hover{filter:brightness(.95)}
 .crow:hover,.runb:hover,.mrow:hover,.mib:hover{background:var(--wash)}
+/* Courses list: short rows, with a bigger map beside the one being pointed at */
+.home .brand{margin-bottom:14px}
+.home .htitle{font-size:28px;margin-bottom:6px}
+.home .htitle+.mrow{min-height:54px;padding:6px 0;margin-bottom:10px}
+.home .crow{gap:12px;padding:5px 0}
+.home .crow .glyph{width:44px;height:44px;border-radius:5px}
+.home .cinfo{flex:1;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;align-items:baseline}
+.home .cinfo b{font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home .cmeta{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;gap:0 12px;font-size:14px;line-height:1.3;white-space:nowrap}
+.home .cbest{grid-column:2;grid-row:1;font-size:14px;white-space:nowrap}
+#peek:not([hidden]){position:fixed;z-index:600;left:calc(var(--panel) + 12px);width:min(340px,calc(100vh - 80px));background:#fff;border:2px solid var(--ink);border-radius:10px;padding:8px;pointer-events:none;box-shadow:0 6px 24px rgba(20,32,26,.28)}
+#peek .glyph{display:block;width:100%;height:auto;aspect-ratio:1}
+#peek b{display:block;padding:8px 4px 2px;font-size:17px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 #sheet{align-items:center}
 .card{max-width:480px;border-radius:14px;padding:24px}
 #sheet.menu{align-items:flex-start;justify-content:flex-start}
@@ -308,6 +321,7 @@ body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 <div id="sheet" hidden></div>
 <div id="flash" aria-live="assertive"></div>
 <div id="there" aria-live="assertive"></div>
+<div id="peek" aria-hidden="true" hidden></div>
 <div id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -324,7 +338,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='28';
+const VERSION='29';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -668,7 +682,7 @@ $('#there').addEventListener('click',thereOff);
 let askFn=null;
 function ask(title,body,okLabel,fn,danger){askFn=fn;sheet(`<h2>${esc(title)}</h2><p class="note" style="font-size:16px">${esc(body)}</p><button class="btn wide ${danger?'danger':'go'}" data-a="askOk">${esc(okLabel)}</button><button class="btn wide quiet" data-a="close">Cancel</button>`)}
 // Small picture of the course on the Topo50 map. With no signal the map part just stays green.
-function glyph(c){
+function glyph(c,big){
   if(!c.cps.length)return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"></svg>`;
   const q=c.ordered?allPts(c):c.cps,hs=c.ordered&&!!c.start;
   const W=q.map(p=>{const r=p.lat*Math.PI/180;return[(p.lng+180)/360,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2]}),xs=W.map(p=>p[0]),ys=W.map(p=>p[1]);
@@ -677,18 +691,41 @@ function glyph(c){
   let img='';
   const nz=q.every(p=>p.lat<-34&&p.lat>-48&&p.lng>166&&p.lng<179);
   if(nz&&!SIM){
-    const z=Math.max(6,Math.min(15,Math.round(Math.log2(s*2.2/256)))),n=2**z,t=s/n;
-    for(let x=Math.floor((cx-32/s)*n);x<=Math.floor((cx+32/s)*n);x++)for(let y=Math.floor((cy-32/s)*n);y<=Math.floor((cy+32/s)*n);y++)
-      img+=`<image href="${LAYERS[0].url.replace('{z}',z).replace('{x}',x).replace('{y}',y)}" x="${f(32+(x/n-cx)*s)}" y="${f(32+(y/n-cy)*s)}" width="${(t+.15).toFixed(2)}" height="${(t+.15).toFixed(2)}" onerror="this.remove()"/>`;
-    img+='<rect width="64" height="64" fill="#fff" opacity=".28"/>';
+    const z0=Math.max(6,Math.min(15,Math.round(Math.log2(s*2.2/256))));
+    // The big one keeps the small one's tiles underneath, so there is a map while the sharper tiles load or if they can't
+    for(const z of big?[z0,Math.min(16,z0+1)]:[z0]){const n=2**z,t=s/n;for(let x=Math.floor((cx-32/s)*n);x<=Math.floor((cx+32/s)*n);x++)for(let y=Math.floor((cy-32/s)*n);y<=Math.floor((cy+32/s)*n);y++)
+      img+=`<image href="${LAYERS[0].url.replace('{z}',z).replace('{x}',x).replace('{y}',y)}" x="${f(32+(x/n-cx)*s)}" y="${f(32+(y/n-cy)*s)}" width="${(t+.15).toFixed(2)}" height="${(t+.15).toFixed(2)}" onerror="this.remove()"/>`}
+    img+=`<rect width="64" height="64" fill="#fff" opacity="${big?.12:.28}"/>`;
   }
-  const many=Pc.length>14,rad=many?2.4:4;
-  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#dcebc6"/>${img}<g fill="none" stroke="#a3238e" stroke-width="${many?1.2:1.7}" stroke-linejoin="round">${c.ordered&&P.length>1?P.slice(1).map((b,i)=>{const a=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),g=rad+.6;if(d<2*g+1)return '';const u=(b[0]-a[0])/d*g,v=(b[1]-a[1])/d*g;return `<path d="M${f(a[0]+u)} ${f(a[1]+v)}L${f(b[0]-u)} ${f(b[1]-v)}"/>`}).join(''):''}${S0?`<path d="M${f(S0[0])} ${f(S0[1]-5)}l4.4 7.6h-8.8z"/>`:''}${Pc.map(q=>`<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${rad}"/>`).join('')}</g></svg>`;
+  const many=Pc.length>14,k=big?.5:1,rad=(many?2.4:4)*k;
+  return `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#dcebc6"/>${img}<g fill="none" stroke="#a3238e" stroke-width="${(many?1.2:1.7)*k}" stroke-linejoin="round">${c.ordered&&P.length>1?P.slice(1).map((b,i)=>{const a=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]),g=rad+.6*k;if(d<2*g+k)return '';const u=(b[0]-a[0])/d*g,v=(b[1]-a[1])/d*g;return `<path d="M${f(a[0]+u)} ${f(a[1]+v)}L${f(b[0]-u)} ${f(b[1]-v)}"/>`}).join(''):''}${S0?`<path d="M${f(S0[0])} ${f(S0[1]-5*k)}l${4.4*k} ${7.6*k}h${-8.8*k}z"/>`:''}${Pc.map(q=>`<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${rad}"/>`).join('')}</g></svg>`;
 }
+
+// Bigger map beside a course in the list, on a PC with a mouse or keyboard. Touch screens just open the course.
+let peekT=0,peekId='';
+function peekOff(){clearTimeout(peekT);peekId='';$('#peek').hidden=true}
+function peek(b){
+  if(peekId===b.dataset.id)return;
+  const was=!$('#peek').hidden;peekOff();const id=peekId=b.dataset.id;
+  peekT=setTimeout(()=>{
+    const c=lib.find(x=>x.id===id),el=$('#peek');if(!c||!b.isConnected)return peekOff();
+    el.innerHTML=`${c.cps.length?glyph(c,true):''}<b>${esc(c.name)}</b>`;el.hidden=false;
+    const r=b.getBoundingClientRect(),h=el.offsetHeight;
+    el.style.top=Math.max(12,Math.min(innerHeight-h-12,r.top+r.height/2-h/2))+'px';
+  },was?40:150);
+}
+const peekRow=e=>view==='home'&&wide()&&e.target.closest?e.target.closest('.home .crow'):null;
+screen.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const b=peekRow(e);b?peek(b):peekOff()});
+screen.addEventListener('pointerleave',peekOff);
+screen.addEventListener('focusin',e=>{const b=peekRow(e);if(b&&b.matches(':focus-visible'))peek(b)});
+screen.addEventListener('focusout',peekOff);
+screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document.activeElement});if(b&&b.matches(':focus-visible'))peek(b)},true);
+addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
 
 // ================= views =================
 function go(v,o={}){close3();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
+  peekOff();
   screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
@@ -717,7 +754,7 @@ addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}
 // ---------- Courses ----------
 function homeHTML(){
   const rc=R&&!R.done?lib.find(c=>c.id===R.cid):null;
-  return `<div class="page">
+  return `<div class="page home">
   <header class="brand">${LOGO(42)}<b>Kontour</b><button class="acct" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   <h1 class="htitle">Courses</h1>
@@ -1892,7 +1929,7 @@ function blurGrid(a,nx,ny,s){
   return c;
 }
 // smallest or largest value within r cells
-function spread(a,nx,ny,r,f){
+function reach(a,nx,ny,r,f){
   const p=(a,dx,dy)=>{const o=new Float32Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let v=a[j*nx+i];for(let m=-r;m<=r;m++)v=f(v,a[Math.min(ny-1,Math.max(0,j+m*dy))*nx+Math.min(nx-1,Math.max(0,i+m*dx))]);o[j*nx+i]=v}return o};
   return p(p(a,1,0),0,1);
 }
@@ -1984,7 +2021,7 @@ async function drawClean(g,P,x,y,w,h,prog){
   const wire=mask((n,p)=>n==='landuse'&&p.class==='powerline',15/cell,2);
   // how tall things stand above the ground, without power lines and other thin things
   const tall=new Float32Array(N);for(let q=0;q<N;q++){const v=S[q]-D[q];tall[q]=!real[q]||v!==v?(wood(q)?6:shrub(q)?1.2:0):house(q)||wet(q)||sea(q)?0:Math.max(0,v)}
-  const thin=Math.max(1,Math.round(2/cell)),open=spread(spread(tall,nx,ny,thin,Math.min),nx,ny,thin,Math.max),wr=Math.ceil(5/cell),broad=spread(spread(tall,nx,ny,wr,Math.min),nx,ny,wr,Math.max);
+  const thin=Math.max(1,Math.round(2/cell)),open=reach(reach(tall,nx,ny,thin,Math.min),nx,ny,thin,Math.max),wr=Math.ceil(5/cell),broad=reach(reach(tall,nx,ny,wr,Math.min),nx,ny,wr,Math.max);
   const low_=new Float32Array(N),high=new Float32Array(N);for(let q=0;q<N;q++){const v=tall[q]>5&&open[q]<3||tall[q]>2.2&&broad[q]<2.2&&wire(q)?0:tall[q];low_[q]=v>.5?1:0;high[q]=v>2.2?1:0}
   const V1=blurGrid(low_,nx,ny,Math.max(1.4,2.2/cell)),V2=blurGrid(high,nx,ny,Math.max(1.2,1.8/cell));
   const shade=new Float32Array(N).fill(.714);for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const q=j*nx+i,a=gx(D1,q),b=gy(D1,q),n=Math.hypot(a,b,1);
