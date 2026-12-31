@@ -338,7 +338,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='29';
+const VERSION='30';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -442,6 +442,37 @@ let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
 if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&(view!=='home'||wide())){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
 else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
 function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg();base3()}
+// ---- baitlines: lines cut through the bush for pest control, which LINZ doesn't map ----
+// Traced from a rogaine map, as [lat,lng]. They're kept here in the app so they also show with no signal.
+const BAIT={area:'East Harbour Regional Park',by:'Orienteering Hutt Valley',lines:[[[-41.29293,174.91484],[-41.29321,174.91552],[-41.29381,174.91682],[-41.29426,174.91784],[-41.29452,174.91847],[-41.29523,174.92005],[-41.29528,174.92021],[-41.29536,174.92036],[-41.29594,174.92169]],
+  [[-41.29297,174.91111],[-41.2932,174.91177],[-41.29358,174.91267],[-41.29363,174.91288],[-41.29378,174.91322],[-41.29382,174.91345],[-41.29391,174.91363],[-41.29398,174.91386],[-41.29432,174.91438],[-41.29467,174.91506],[-41.2949,174.91561],[-41.29507,174.91596],[-41.29523,174.91637],[-41.29556,174.91714],[-41.29569,174.91747],[-41.29574,174.91764],[-41.29592,174.91797],[-41.296,174.91821],[-41.29619,174.91864],[-41.29626,174.91884],[-41.29636,174.91905],[-41.29642,174.9192],[-41.29666,174.9197],[-41.29729,174.92114],[-41.2974,174.92135],[-41.29747,174.92154],[-41.29773,174.9221],[-41.29788,174.92247],[-41.29834,174.92351],[-41.29842,174.92372],[-41.29853,174.92394]],
+  [[-41.29308,174.90812],[-41.29332,174.90865],[-41.29337,174.90884],[-41.29348,174.909],[-41.29354,174.90913],[-41.2936,174.9093],[-41.29381,174.90969],[-41.29386,174.90985],[-41.29455,174.91142],[-41.29472,174.91184],[-41.29483,174.91205],[-41.29507,174.91254]],
+  [[-41.29529,174.91316],[-41.29546,174.91349],[-41.29567,174.91392],[-41.29585,174.91436],[-41.29602,174.9147],[-41.2961,174.91491],[-41.29629,174.91533],[-41.29637,174.91547],[-41.29666,174.91615],[-41.29677,174.91634],[-41.29685,174.91656],[-41.29698,174.91681],[-41.29712,174.91718],[-41.29734,174.91768],[-41.29743,174.91791],[-41.29749,174.91808],[-41.29758,174.91825],[-41.29772,174.91857],[-41.29785,174.9189],[-41.29797,174.91915],[-41.29809,174.91934],[-41.29814,174.91951],[-41.29826,174.9198],[-41.29845,174.92021],[-41.29866,174.92059],[-41.29872,174.92076],[-41.29896,174.92126],[-41.29902,174.92143]],
+  [[-41.29403,174.90668],[-41.29426,174.90716],[-41.29434,174.90739],[-41.29473,174.90816],[-41.29517,174.90911]],
+  [[-41.29543,174.90963],[-41.29557,174.91005],[-41.29561,174.91026],[-41.29571,174.91052],[-41.29592,174.9109],[-41.2961,174.91114],[-41.29623,174.91137],[-41.29627,174.9115],[-41.29639,174.91196]],
+  [[-41.29672,174.91244],[-41.29674,174.91251],[-41.29697,174.91312],[-41.29718,174.91346],[-41.29737,174.91388],[-41.29763,174.91453],[-41.29774,174.91476],[-41.2978,174.91492],[-41.29783,174.91509],[-41.29791,174.91529],[-41.29809,174.91564],[-41.2982,174.91582],[-41.2986,174.91676],[-41.29874,174.917],[-41.29904,174.91784],[-41.29916,174.91811],[-41.2992,174.91829]],
+  [[-41.29445,174.90405],[-41.29467,174.90448],[-41.29478,174.90469],[-41.29489,174.90494],[-41.29498,174.90514],[-41.2951,174.90547],[-41.29521,174.90567],[-41.29559,174.90647],[-41.2959,174.90736],[-41.29598,174.90753],[-41.29652,174.9085],[-41.29661,174.90874],[-41.29673,174.90893],[-41.29696,174.90963]],
+  [[-41.2974,174.91074],[-41.29759,174.91109],[-41.29773,174.91144],[-41.29794,174.91184],[-41.29799,174.91201],[-41.29846,174.91305],[-41.29857,174.91327],[-41.29899,174.91431],[-41.29909,174.91452],[-41.29942,174.91529],[-41.29956,174.91556],[-41.29985,174.91621],[-41.30015,174.9168],[-41.30033,174.91707]],
+  [[-41.29588,174.90366],[-41.29608,174.90407],[-41.29619,174.90426],[-41.29632,174.90457],[-41.29659,174.90514],[-41.29667,174.90532],[-41.29673,174.90557],[-41.29689,174.90602],[-41.29748,174.9073],[-41.2976,174.9076],[-41.29781,174.90803],[-41.29785,174.90816],[-41.29795,174.9084],[-41.298,174.90857],[-41.2981,174.90878],[-41.29818,174.90902],[-41.29828,174.90926],[-41.29844,174.90977],[-41.29863,174.91024],[-41.29897,174.91096],[-41.29905,174.91114],[-41.29915,174.9113],[-41.29925,174.91152],[-41.29937,174.91169],[-41.29949,174.91191],[-41.29984,174.91268],[-41.29996,174.9129],[-41.30008,174.91326],[-41.30024,174.91359],[-41.30029,174.91375],[-41.30049,174.91428],[-41.30073,174.9148],[-41.30089,174.9151],[-41.30101,174.91539]],
+  [[-41.29796,174.90499],[-41.29813,174.90537],[-41.29822,174.90553],[-41.29826,174.90568],[-41.29833,174.90581],[-41.29845,174.90607],[-41.29858,174.9064],[-41.2991,174.90747],[-41.29936,174.90792]],
+  [[-41.29986,174.90909],[-41.30015,174.90973],[-41.30029,174.91004],[-41.30049,174.91043],[-41.30065,174.91081],[-41.30077,174.91101],[-41.30083,174.9112],[-41.30101,174.91168],[-41.30117,174.91205],[-41.30122,174.91225],[-41.30131,174.91243],[-41.30155,174.91295],[-41.3016,174.91313],[-41.30169,174.91335]],
+  [[-41.29863,174.90297],[-41.29874,174.90322],[-41.29922,174.90423],[-41.29934,174.9045],[-41.29938,174.90464],[-41.29949,174.90485],[-41.29964,174.90524],[-41.29995,174.9059],[-41.30004,174.90614],[-41.30013,174.90633],[-41.30034,174.90681],[-41.30053,174.90728],[-41.30061,174.90744],[-41.30073,174.90778],[-41.30089,174.90812],[-41.30097,174.90825],[-41.30111,174.9086],[-41.30138,174.90916],[-41.30182,174.91018],[-41.30193,174.91037],[-41.30205,174.91072],[-41.30213,174.91084],[-41.30224,174.91112],[-41.30257,174.91186],[-41.30278,174.91229]],
+  [[-41.29977,174.90191],[-41.29992,174.90218],[-41.30027,174.90309],[-41.30061,174.90377],[-41.30086,174.90433],[-41.30091,174.90448],[-41.30098,174.90461],[-41.30132,174.90531],[-41.30144,174.90567],[-41.30158,174.90602],[-41.30163,174.90619],[-41.30174,174.90636],[-41.30183,174.90655],[-41.30189,174.9067],[-41.30195,174.90685],[-41.30203,174.90709],[-41.30232,174.90766],[-41.30273,174.90867],[-41.30285,174.90889],[-41.30291,174.90906],[-41.30309,174.90955],[-41.30401,174.91154]],
+  [[-41.30093,174.90088],[-41.30104,174.9012],[-41.30138,174.90191],[-41.30148,174.9022],[-41.30169,174.90262],[-41.30198,174.90335],[-41.30215,174.90367],[-41.3024,174.90426],[-41.30266,174.9048],[-41.30325,174.90621],[-41.30335,174.90637],[-41.30349,174.90672],[-41.30393,174.90769],[-41.30405,174.9079],[-41.30416,174.90825],[-41.30426,174.90854],[-41.30436,174.9087],[-41.30445,174.90896],[-41.30475,174.90962],[-41.30481,174.90977],[-41.30488,174.90993],[-41.30498,174.91023],[-41.30552,174.91146]],
+  [[-41.30203,174.89984],[-41.30211,174.90002],[-41.30221,174.90047],[-41.30237,174.90085],[-41.30256,174.9012],[-41.3029,174.9017],[-41.30303,174.90195],[-41.3036,174.90331],[-41.30404,174.90441],[-41.30424,174.90482],[-41.30441,174.90527],[-41.30454,174.90551],[-41.30522,174.90698],[-41.30552,174.90774],[-41.30571,174.90816],[-41.30576,174.9083],[-41.30602,174.90887],[-41.30607,174.90907],[-41.30623,174.90933],[-41.30639,174.9097],[-41.30648,174.90987],[-41.30653,174.91002],[-41.30661,174.91017],[-41.30671,174.91039],[-41.30679,174.91062]],
+  [[-41.30286,174.89838],[-41.30293,174.89858],[-41.30322,174.89923],[-41.30334,174.89943],[-41.30352,174.89984],[-41.30403,174.90095],[-41.30418,174.90119],[-41.30439,174.90144],[-41.30446,174.90156],[-41.30458,174.90183],[-41.3048,174.90225],[-41.30486,174.90245],[-41.30498,174.90279],[-41.30524,174.90336],[-41.30539,174.90366],[-41.30555,174.90391],[-41.30575,174.90425],[-41.30594,174.90464],[-41.30601,174.90481],[-41.30613,174.90502],[-41.30621,174.90526],[-41.30622,174.90536],[-41.30623,174.90582],[-41.30633,174.90618],[-41.30642,174.90635],[-41.3065,174.90655],[-41.30663,174.90678],[-41.30692,174.90743],[-41.30711,174.9078],[-41.30717,174.90798],[-41.30741,174.90856],[-41.3075,174.90873],[-41.3076,174.90899],[-41.30778,174.90938],[-41.30792,174.90974],[-41.30802,174.90993],[-41.30826,174.91052]],
+  [[-41.3041,174.89812],[-41.3042,174.8983],[-41.30433,174.89846],[-41.30439,174.89851],[-41.30452,174.89855],[-41.30464,174.89862],[-41.30468,174.89866],[-41.30475,174.89876],[-41.30505,174.89957],[-41.30536,174.90026],[-41.30566,174.90079],[-41.30577,174.90106],[-41.306,174.90148],[-41.30647,174.90252],[-41.30679,174.9033],[-41.30735,174.90432],[-41.30738,174.90442],[-41.30739,174.9047],[-41.30744,174.90499],[-41.30766,174.90557],[-41.30776,174.90577],[-41.30788,174.90615],[-41.30829,174.90701],[-41.30839,174.90716],[-41.30843,174.90734],[-41.30864,174.90785],[-41.30874,174.90805],[-41.3088,174.90826],[-41.30903,174.90872],[-41.30909,174.90891],[-41.30921,174.90915],[-41.30928,174.90933],[-41.30936,174.90949],[-41.30952,174.90996]],
+  [[-41.30519,174.89666],[-41.30521,174.89678],[-41.30529,174.89707],[-41.30536,174.89725],[-41.30551,174.89756],[-41.30583,174.89812],[-41.30607,174.89857],[-41.30633,174.89914],[-41.30643,174.89932],[-41.30651,174.89956],[-41.30669,174.89991],[-41.3069,174.90028],[-41.30697,174.90047],[-41.30716,174.90086],[-41.30727,174.90107],[-41.30746,174.90136],[-41.30775,174.90196],[-41.30791,174.90235],[-41.30823,174.90298],[-41.30826,174.90311],[-41.30824,174.90339],[-41.30826,174.90351],[-41.30844,174.90381],[-41.30865,174.90409],[-41.30872,174.90421],[-41.30877,174.90435],[-41.30887,174.90463],[-41.30903,174.90501],[-41.30916,174.90536],[-41.30923,174.9055],[-41.30933,174.90565],[-41.30954,174.90618]],
+  [[-41.30731,174.89723],[-41.30745,174.8978],[-41.30763,174.89831],[-41.3077,174.89844],[-41.3079,174.8987],[-41.308,174.89888],[-41.30863,174.90027],[-41.30902,174.90096],[-41.30919,174.90137],[-41.30938,174.9018],[-41.30938,174.90185],[-41.30934,174.90197],[-41.30933,174.90204],[-41.30933,174.90215],[-41.30936,174.90225],[-41.30964,174.90279],[-41.30985,174.90306],[-41.30989,174.90313],[-41.30998,174.90334],[-41.31008,174.90373],[-41.31016,174.90391],[-41.31022,174.90408],[-41.31037,174.90431],[-41.31063,174.90495]],
+  [[-41.30778,174.89489],[-41.30817,174.89556],[-41.30854,174.89633],[-41.30874,174.89667],[-41.30887,174.89692],[-41.3089,174.89703],[-41.30892,174.89716],[-41.30893,174.89737],[-41.3089,174.89756],[-41.30893,174.89766],[-41.30922,174.89812],[-41.30932,174.89832],[-41.30949,174.89867],[-41.30971,174.89925],[-41.30978,174.89936],[-41.31001,174.89975],[-41.31011,174.89994],[-41.31017,174.90011],[-41.31027,174.90029],[-41.31034,174.90046],[-41.31045,174.90062],[-41.31065,174.90098]],
+  [[-41.31052,174.90155],[-41.31076,174.90193],[-41.31088,174.90217],[-41.31124,174.90302],[-41.3116,174.90366]],
+  [[-41.30872,174.894],[-41.3091,174.89474],[-41.30938,174.89525],[-41.30952,174.89555],[-41.30958,174.89576],[-41.30966,174.89589],[-41.3099,174.89642],[-41.31016,174.89685],[-41.31028,174.89699],[-41.31048,174.89727],[-41.31055,174.89744],[-41.3106,174.89772],[-41.31067,174.89788],[-41.31075,174.89817],[-41.31084,174.89836],[-41.31141,174.89942],[-41.31153,174.89957],[-41.31165,174.89976],[-41.31185,174.9]],
+  [[-41.31048,174.89369],[-41.31056,174.89408],[-41.31066,174.89431],[-41.31098,174.8949],[-41.31116,174.89531],[-41.31126,174.89557],[-41.31137,174.89579],[-41.31172,174.89637],[-41.31183,174.89657],[-41.31221,174.89742],[-41.31235,174.89769]]]};
+const baitBox=L.latLngBounds(BAIT.lines.flat()),baitOn=()=>!cfg.noBait;
+map.createPane('bait').style.cssText+='z-index:350;pointer-events:none';
+const baitLayer=[['#fff',4,.6,null],['#111',1.8,1,'5 4']].map(([color,weight,opacity,dashArray])=>L.polyline(BAIT.lines,{pane:'bait',interactive:false,color,weight,opacity,dashArray,lineCap:'butt',attribution:'Baitlines: '+BAIT.by}));
+function drawBait(){const on=baitOn()&&map.getZoom()>=13&&map.getBounds().intersects(baitBox);baitLayer.forEach(l=>{if(on!==map.hasLayer(l))on?l.addTo(map):l.remove()});
+  if(m3&&m3.getLayer('bait0'))['bait0','bait1'].forEach(i=>m3.setLayoutProperty(i,'visibility',baitOn()?'visible':'none'))}
 const courseLayer=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map);
 const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000});
 const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,interactive:false});
@@ -569,8 +600,8 @@ async function toggle3(){
     const G=await loadML();if(view!==from||!can3())return;
     const c=map.getCenter();document.body.classList.add('three');sizeMap();
     const g=new G.Map({container:'map3',center:[c.lng,c.lat],zoom:Math.max(5,map.getZoom()-1),pitch:60,maxPitch:78,maxZoom:18,attributionControl:{compact:true},
-      style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},legs:{type:'geojson',data:fc([])},guide:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
-        layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ebe4'}},{id:'zones',type:'fill',source:'zones',paint:{'fill-color':'#a3238e','fill-opacity':.18}},...[['#fff',8,.75],['#1565d8',4,.85]].map(([c,w,o],i)=>({id:'guide'+i,type:'line',source:'guide',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':c,'line-width':w,'line-opacity':o}})),{id:'legs',type:'line',source:'legs',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#a3238e','line-width':4,'line-opacity':.9}}],
+      style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},bait:{type:'geojson',attribution:'Baitlines: '+BAIT.by,data:{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:BAIT.lines.map(l=>l.map(([a,b])=>[b,a]))}}},legs:{type:'geojson',data:fc([])},guide:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
+        layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ebe4'}},...[['#fff',4,.6],['#111',1.8,1]].map(([c,w,o],i)=>({id:'bait'+i,type:'line',source:'bait',minzoom:12,layout:{visibility:baitOn()?'visible':'none'},paint:{'line-color':c,'line-width':w,'line-opacity':o,...(i?{'line-dasharray':[2.8,2.2]}:{})}})),{id:'zones',type:'fill',source:'zones',paint:{'fill-color':'#a3238e','fill-opacity':.18}},...[['#fff',8,.75],['#1565d8',4,.85]].map(([c,w,o],i)=>({id:'guide'+i,type:'line',source:'guide',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':c,'line-width':w,'line-opacity':o}})),{id:'legs',type:'line',source:'legs',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#a3238e','line-width':4,'line-opacity':.9}}],
         terrain:{source:'dem',exaggeration:1},sky:{'sky-color':'#9cc4de','horizon-color':'#e6eef2','fog-color':'#e6eef2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.9}}});
     m3=g;g.addControl(new G.NavigationControl({visualizePitch:true}),'bottom-right');
     g.on('click',e=>map.fire('click',{latlng:L.latLng(e.lngLat.lat,e.lngLat.lng)}));
@@ -592,7 +623,7 @@ function base3(){
   const g=m3;if(!g||!g.isStyleLoaded()&&!g.getSource('dem'))return;
   if(g.getLayer('base'))g.removeLayer('base');if(g.getSource('base'))g.removeSource('base');
   const l=curLayer;g.addSource('base',{type:'raster',tiles:l.sub?[...l.sub].map(x=>l.url.replace('{s}',x)):[l.url],tileSize:256,maxzoom:l.nat,attribution:l.attr});
-  g.addLayer({id:'base',type:'raster',source:'base'},'zones');
+  g.addLayer({id:'base',type:'raster',source:'base'},'bait0');
 }
 // every course on the 3D main page map, as drawPins does in 2D
 function pins3(g,G){
@@ -2100,6 +2131,11 @@ async function renderPrint(o,prog){
   total=jobs.length;
   }
   const P2=(lat,lng)=>{const [wx,wy]=merc(lat,lng,z);return[x0+(wx-left)*k,y0+(wy-top)*k]};
+  // baitlines, if any are on the page
+  const bait=baitOn()?BAIT.lines.map(l=>l.map(p=>P2(...p))).filter(l=>{const f=q=>[Math.min(...l.map(p=>p[q])),Math.max(...l.map(p=>p[q]))],[a,b]=f(0),[c,d]=f(1);return b>x0&&a<x0+mwp&&d>y0&&c<y0+mhp}):[];
+  g.lineCap='butt';g.lineJoin='round';
+  for(const [col,mm,dash] of [['rgba(255,255,255,.65)',.75,[]],['#111',.3,[1.1,.8]]]){g.strokeStyle=col;g.lineWidth=px(mm);g.setLineDash(dash.map(px));for(const l of bait){g.beginPath();l.forEach((p,j)=>g[j?'lineTo':'moveTo'](...p));g.stroke()}}
+  g.setLineDash([]);
   // NZTM grid lines. No coordinates on the sheet: the runner works out where they are from the map
   if(o.grid){
     const back=(x,y)=>{const s=256*2**z,X=(left+(x-x0)/k)/s,Y=(top+(y-y0)/k)/s;return[Math.atan(Math.sinh(Math.PI*(1-2*Y)))*180/Math.PI,X*360-180]};
@@ -2139,7 +2175,7 @@ async function renderPrint(o,prog){
     g.font=`700 ${px(2.6)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillStyle='#000';g.fillText('True',tx-px(1),ty-px(3.2));g.fillStyle='#c8102e';g.textAlign='left';g.fillText('Mag',mx-px(.6),my-px(3.2));
     const tl=nx0+px(17),sgn=GM<0?'add':'subtract';g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('The top of this page is true north.',tl,fy,px(74));
     g.font=`400 ${px(3)}px Overpass, Helvetica, Arial, sans-serif`;
-    [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`].forEach((t,j)=>g.fillText(t,tl,fy+px(4.4+j*4.1),px(74)));
+    [`Magnetic north is ${degEW(D)} of true north (${now.toLocaleDateString('en-NZ',{month:'short',year:'numeric'})}).`,...(o.grid?[`Grid lines point ${degEW(G)} of true north.`]:[]),`Bearings from ${o.grid?'the grid lines':'true north'}: ${sgn} ${Math.round(Math.abs(o.grid?GM:D))}° for your compass.`,...(bait.length?[`Fine dashed lines are baitlines, from ${BAIT.by}.`]:[])].forEach((t,j)=>g.fillText(t,tl,fy+px(4.4+j*4.1),px(74)));
   }
   const F=P.foot;
   if(F.cols){
@@ -2187,7 +2223,7 @@ async function pGo(){
 
 // ================= map layers =================
 function layersSheet(){
-  sheet(`<h2>Map</h2>${SIM?'<p class="warn">Maps only load in the hosted app. The simulator uses a plain grid.</p>':''}<fieldset>${LAYERS.map((l,i)=>`<label class="opt"><input type="radio" name="lay" value="${i}" ${l===curLayer?'checked':''}><span><b>${esc(l.name)}</b><small>${esc(l.desc)}</small></span></label>`).join('')}</fieldset><button class="btn wide quiet" data-a="close">Done</button>`);
+  sheet(`<h2>Map</h2>${SIM?'<p class="warn">Maps only load in the hosted app. The simulator uses a plain grid.</p>':''}<fieldset>${LAYERS.map((l,i)=>`<label class="opt"><input type="radio" name="lay" value="${i}" ${l===curLayer?'checked':''}><span><b>${esc(l.name)}</b><small>${esc(l.desc)}</small></span></label>`).join('')}</fieldset><label class="tog"><input type="checkbox" id="baitOn" ${baitOn()?'checked':''}><span>Baitlines<br><small class="note">Fine dashed lines, on screen and on prints. Only ${esc(BAIT.area)} so far.</small></span></label><button class="btn wide quiet" data-a="close">Done</button>`);
 }
 
 // ================= simulator =================
@@ -2326,6 +2362,7 @@ document.addEventListener('change',e=>{
   else if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
+  else if(t.id==='baitOn'){cfg.noBait=!t.checked;saveCfg();drawBait()}
   else if(t.id==='gpxF'){const f=t.files[0];t.value='';if(f)loadGPX(f)}
   else if(t.id==='gpxOn'){if(t.checked)delete C.guide.off;else C.guide.off=true;saveC();drawCourse()}
   else if(t.id==='dz')dlInfo();
@@ -2338,6 +2375,7 @@ fileVersion(); // an edit that was cut short by the app closing
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
 if(SIM)simInit();
+map.on('moveend zoomend resize',drawBait);drawBait();
 const isLink=()=>/^#c[23]?=/.test(location.hash)||new RegExp('^#'+CODE+'$','i').test(location.hash);
 function takeHash(){
   const link=location.href,code=shortCode(location.hash);if(!isLink())return false;
