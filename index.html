@@ -189,6 +189,9 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .mid b{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--course);color:var(--course);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .mid:hover b{background:var(--course);color:#fff}
 .ctl.sel{border-color:var(--flag);border-width:5px;box-shadow:0 0 0 4px rgba(255,106,0,.3)}.ctl.sel i{color:#000}
+#gpxErr:empty{display:none}
+.wpt{position:relative;width:12px;height:12px;border-radius:50%;background:#1565d8;border:2px solid #fff;box-shadow:0 0 2px rgba(0,0,0,.5)}
+.wpt i{position:absolute;left:14px;top:-4px;font:700 13px/1 var(--f);color:#0d47a1;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
 .me{width:18px;height:18px;border-radius:50%;background:var(--me);border:3px solid #fff;box-shadow:0 0 0 2px rgba(21,101,216,.35)}
 .walker{width:24px;height:24px;border-radius:50%;background:var(--flag);border:3px solid #fff;box-shadow:0 0 0 2px var(--flag),0 2px 6px rgba(0,0,0,.3)}
 </style>
@@ -321,7 +324,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='27';
+const VERSION='28';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -442,6 +445,7 @@ function drawCourse(){
   if(view==='find'){drawFound();showMe();return}
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
+  drawGuide();
   const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
@@ -468,6 +472,64 @@ function drawCourse(){
   if(RR&&(view==='result'||RR.showPos)&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
   showMe();
 }
+// ================= GPX route to set a course along =================
+// Kept on the course as c.guide={name,len,seg:[[lat,lng,lat,lng,...]],wpt:[[lat,lng,name]],off} and synced with it.
+// Only for the person setting the course: runs, results, prints, links, public copies and watches never carry it.
+const guidePts=g=>[...g.seg.flatMap(a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i],a[i+1]]);return o}),...g.wpt.map(w=>[w[0],w[1]])];
+const showsGuide=()=>C&&C.guide&&!C.guide.off&&(view==='edit'||view==='course'&&!allPts(C).length)?C.guide:null;
+const wptHTML=w=>`<div class="wpt">${w[2]?`<i>${esc(w[2])}</i>`:''}</div>`;
+function drawGuide(){
+  const g=showsGuide();if(!g)return;
+  const ln=g.seg.map(a=>guidePts({seg:[a],wpt:[]}));
+  [['#fff',8,.75],['#1565d8',4,.85]].forEach(([color,weight,opacity])=>L.polyline(ln,{color,weight,opacity,interactive:false}).addTo(courseLayer));
+  g.wpt.forEach(w=>L.marker([w[0],w[1]],{icon:L.divIcon({className:'',html:wptHTML(w),iconSize:[12,12]}),interactive:false,keyboard:false,zIndexOffset:-800}).addTo(courseLayer));
+}
+// Drop points that sit within tol metres of the line through their neighbours (Douglas-Peucker)
+function thin(q,tol){
+  if(q.length<3)return q;
+  const k=Math.cos(q[0][0]*Math.PI/180)*111320,P=q.map(p=>[p[1]*k,p[0]*111320]),keep=new Uint8Array(q.length),st=[[0,q.length-1]];keep[0]=keep[q.length-1]=1;
+  while(st.length){
+    const [a,b]=st.pop(),[ax,ay]=P[a],dx=P[b][0]-ax,dy=P[b][1]-ay,l2=dx*dx+dy*dy;let m=tol*tol,at=-1;
+    for(let i=a+1;i<b;i++){const x=P[i][0]-ax,y=P[i][1]-ay,t=l2?Math.max(0,Math.min(1,(x*dx+y*dy)/l2)):0,d=(x-t*dx)**2+(y-t*dy)**2;if(d>m){m=d;at=i}}
+    if(at>0){keep[at]=1;st.push([a,at],[at,b])}
+  }
+  return q.filter((_,i)=>keep[i]);
+}
+const MAXG=1500; // points kept, so a long recording doesn't fill the phone or slow syncing
+function readGPX(text){
+  const d=new DOMParser().parseFromString(text.trim(),'text/xml'),all=(e,n)=>[...e.getElementsByTagNameNS('*',n)];
+  if(d.getElementsByTagName('parsererror').length||!d.documentElement||d.documentElement.localName.toLowerCase()!=='gpx')throw new Error('That isn’t a GPX file Kontour can read. Choose a file ending in .gpx.');
+  const pt=e=>{const a=e.getAttribute('lat'),b=e.getAttribute('lon');return a&&b&&Math.abs(+a)<=90&&Math.abs(+b)<=180?[+a,+b]:null};
+  const name=e=>{const n=e&&[...e.children].find(x=>x.localName==='name');return n?n.textContent.trim():''};
+  const lines=(box,p)=>all(d,box).map(e=>all(e,p).map(pt).filter(Boolean)).filter(q=>q.length>1);
+  let seg=lines('trkseg','trkpt');if(!seg.length)seg=lines('rte','rtept');
+  const wpt=all(d,'wpt').map(e=>{const p=pt(e);return p&&[+p[0].toFixed(5),+p[1].toFixed(5),name(e).slice(0,30)]}).filter(Boolean).slice(0,200);
+  if(!seg.length&&!wpt.length)throw new Error('There’s no route in that GPX file.');
+  let len=0;seg.forEach(q=>{for(let i=1;i<q.length;i++)len+=dist(q[i-1][0],q[i-1][1],q[i][0],q[i][1])});
+  seg.sort((a,b)=>b.length-a.length).splice(200); // a recording with lots of pauses
+  for(let t=2;;t*=1.6){seg=seg.map(q=>thin(q,t));if(seg.reduce((n,q)=>n+q.length,0)<=MAXG)break}
+  return{name:(name(all(d,'trk')[0])||name(all(d,'rte')[0])||name(all(d,'metadata')[0])).slice(0,60),len:Math.round(len),seg:seg.map(q=>q.flatMap(p=>[+p[0].toFixed(5),+p[1].toFixed(5)])),wpt};
+}
+function guideSheet(){
+  const g=C.guide,pick=`<input type="file" id="gpxF" hidden><p class="note" id="gpxErr" role="alert" style="color:var(--bad)"></p>`;
+  sheet(g?`<h2>GPX route</h2><p class="note" style="font-size:16px"><b>${esc(g.name||'Route')}</b><br>${g.seg.length?km(g.len):''}${g.seg.length&&g.wpt.length?', ':''}${g.wpt.length?`${g.wpt.length} waypoint${g.wpt.length===1?'':'s'}`:''}</p>
+  <label class="tog"><input type="checkbox" id="gpxOn" ${g.off?'':'checked'}><span>Show the route on the map</span></label>${pick}
+  <button class="btn go wide" data-a="close">Done</button><button class="btn wide quiet" data-a="gpxPick">Choose a different file</button><button class="btn wide danger" data-a="gpxOff">Remove route</button>`
+  :`<h2>Follow a GPX route</h2><p class="note" style="font-size:16px">Choose a GPX file, such as one from Strava, Garmin or a friend. The route shows as a blue line while you place your controls.</p><p class="note">It stays with this course, and only you see it. It won’t show on runs, prints or courses you share.</p>${pick}
+  <button class="btn go wide" data-a="gpxPick">Choose GPX file</button><button class="btn wide quiet" data-a="close">Cancel</button>`);
+}
+async function loadGPX(f){
+  const c=C,had=c.guide,nm=c.name,say=t=>{const e=$('#gpxErr');if(e)e.textContent=t};say('');
+  let g;try{if(f.size>4e7)throw new Error('That file is too big. Choose one under 40 MB.');const t=await f.text().catch(()=>{throw new Error('Couldn’t open that file. If it’s in cloud storage, download it first.')});g=readGPX(t)}catch(e){say(e.message);return}
+  if(view!=='edit'||C!==c)return;
+  c.guide=g;if(g.name&&c.name==='New course'){c.name=g.name;$('#eName').value=c.name}saveC();
+  if(!LS.set('nt.courses',lib)){if(had)c.guide=had;else delete c.guide;c.name=nm;$('#eName').value=nm;saveC();say('There’s no space left on this device to keep that route.');return}
+  closeSheet();fitGuide();drawCourse();editBar();toast('Route added');
+}
+function fitGuide(){
+  const b=L.latLngBounds(guidePts(C.guide));map.fitBounds(b,{paddingTopLeft:[34,view==='edit'?72:34],paddingBottomRight:[34,34],maxZoom:16,animate:false});
+  if(m3)m3.fitBounds([[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]],{padding:50,maxZoom:15,animate:false});
+}
 function showMe(){
   if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
   const vis=last&&(view==='edit'||view==='find'||view==='found'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
@@ -493,8 +555,8 @@ async function toggle3(){
     const G=await loadML();if(view!==from||!can3())return;
     const c=map.getCenter();document.body.classList.add('three');sizeMap();
     const g=new G.Map({container:'map3',center:[c.lng,c.lat],zoom:Math.max(5,map.getZoom()-1),pitch:60,maxPitch:78,maxZoom:18,attributionControl:{compact:true},
-      style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},legs:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
-        layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ebe4'}},{id:'zones',type:'fill',source:'zones',paint:{'fill-color':'#a3238e','fill-opacity':.18}},{id:'legs',type:'line',source:'legs',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#a3238e','line-width':4,'line-opacity':.9}}],
+      style:{version:8,sources:{dem:{type:'raster-dem',tiles:[DEM],tileSize:256,maxzoom:14,attribution:'Elevation © LINZ CC BY 4.0'},legs:{type:'geojson',data:fc([])},guide:{type:'geojson',data:fc([])},zones:{type:'geojson',data:fc([])}},
+        layers:[{id:'bg',type:'background',paint:{'background-color':'#e8ebe4'}},{id:'zones',type:'fill',source:'zones',paint:{'fill-color':'#a3238e','fill-opacity':.18}},...[['#fff',8,.75],['#1565d8',4,.85]].map(([c,w,o],i)=>({id:'guide'+i,type:'line',source:'guide',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':c,'line-width':w,'line-opacity':o}})),{id:'legs',type:'line',source:'legs',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#a3238e','line-width':4,'line-opacity':.9}}],
         terrain:{source:'dem',exaggeration:1},sky:{'sky-color':'#9cc4de','horizon-color':'#e6eef2','fog-color':'#e6eef2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.9}}});
     m3=g;g.addControl(new G.NavigationControl({visualizePitch:true}),'bottom-right');
     g.on('click',e=>map.fire('click',{latlng:L.latLng(e.lngLat.lat,e.lngLat.lng)}));
@@ -536,6 +598,8 @@ function draw3(){
   g.getSource('legs').setData(fc(C.ordered&&q.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:q.map(p=>[p.lng,p.lat])}}]:[]));
   g.getSource('zones').setData(fc([...C.cps.map(p=>ring(p)),...(C.start?[ring(C.start,startZone(C))]:[])].map(o=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[o]}}))));
   mk3.forEach(m=>m.remove());mk3=[];
+  const gd=showsGuide();g.getSource('guide').setData(fc(gd?gd.seg.map(a=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:guidePts({seg:[a],wpt:[]}).map(p=>[p[1],p[0]])}})):[]));
+  if(gd)gd.wpt.forEach(w=>{const el=document.createElement('div');el.innerHTML=wptHTML(w);el.style.pointerEvents='none';mk3.push(new G.Marker({element:el,opacityWhenCovered:'0.35'}).setLngLat([w[1],w[0]]).addTo(g))});
   const add=(p,html,pick,move)=>{
     const el=document.createElement('div');el.innerHTML=html;
     el.addEventListener('click',e=>{e.stopPropagation();placingStart=false;pick();drawCourse();editBar()});
@@ -559,6 +623,7 @@ function fitCourse(){
   if(view==='find'){drawCourse();return}
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
+  else if(C&&C.guide)fitGuide();
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
@@ -703,14 +768,14 @@ function courseHTML(){
 // ---------- Edit ----------
 function editHTML(){
   return `<div id="hud" class="hud edit"><button class="btn sm" data-a="editDone">Done</button><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn sm quiet" data-a="undo" id="undoB">Undo</button></div>
-  <div class="layerfab"><button class="ibtn" id="btn3" data-a="three" aria-pressed="false">3D</button><button class="ibtn" data-a="layers">Map</button></div>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
+  <div class="layerfab"><button class="ibtn" data-a="guide" aria-haspopup="dialog">GPX</button><button class="ibtn" id="btn3" data-a="three" aria-pressed="false">3D</button><button class="ibtn" data-a="layers">Map</button></div>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
 }
 // PC editor: the control list is always there, beside the map
 function editWide(b,n){
   const el=$('#elist'),top=el.scrollTop,first=firstStart();
   const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
   el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}"><span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span><button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
-  b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'}</p><div class="barrow">${first?'<button class="btn quiet" data-a="courseSettings">Course settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
+  b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'+gpxTip()}</p><div class="barrow">${first?'<button class="btn quiet" data-a="courseSettings">Course settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
   `<p class="tip">${n?`Click the map to add control ${n+1}, or a + to add one in between. Drag a control to move it.`:'Click the map where you want control 1.'}${C.start?'':' This course still needs a start: click Place start.'}</p>
   <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
   <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${C.ordered?'In order':'Any order'}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
@@ -739,11 +804,12 @@ document.addEventListener('keydown',e=>{
 });
 // a new course begins with its start
 const firstStart=()=>!C.start&&!C.cps.length;
+const gpxTip=()=>firstStart()&&!C.guide?' Got a route to follow? Add it with <b>GPX</b> on the map.':'';
 function editBar(){
   const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;if(firstStart())placingStart=true;
   if(wide()){editWide(b,n);return}
   if(placingStart){
-    b.innerHTML=`<p class="tip">Tap the map where the start is. Everyone has to be here to begin their run.</p><div class="barrow"><button class="btn quiet" data-a="startHere">Use my position</button>${firstStart()?'<button class="btn quiet" data-a="courseSettings">Settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`;
+    b.innerHTML=`<p class="tip">Tap the map where the start is. Everyone has to be here to begin their run.${gpxTip()}</p><div class="barrow"><button class="btn quiet" data-a="startHere">Use my position</button>${firstStart()?'<button class="btn quiet" data-a="courseSettings">Settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`;
   }else if(selStart&&C.start){
     b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn quiet" data-a="placeStart">Move start</button><button class="btn" data-a="desel">Done</button></div>`;
   }else if(sel>=0&&sel<n){const p=C.cps[sel];
@@ -1139,7 +1205,7 @@ async function doSync(who){
     for(const kind of ['course','run']){
       const isC=kind==='course',list=()=>isC?lib:hist,mm=new Map(meta[kind].map(m=>[m.id,m])),want=[];
       for(const x of list()){
-        if(isC&&!x.cps.length)continue;const m=mm.get(x.id);
+        if(isC&&!x.cps.length&&!x.guide)continue;const m=mm.get(x.id);
         if(!m||stamp(x)>m.updated)push.push({user_id:who,kind,id:x.id,key:isC?keyOf(x):x.key||null,sort:Math.round((isC?x.created:x.start)||0),updated:stamp(x),deleted:false,data:JSON.parse(JSON.stringify(isC?{...x,editing:x.pub&&view==='edit'&&x.id===live()?true:undefined}:x))});
       }
       for(const m of meta[kind]){
@@ -1165,7 +1231,7 @@ async function doSync(who){
     if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
     if(syncAgain)syncSoon();
     // edits made while this was running
-    if(lib.some(c=>c.cps.length&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
+    if(lib.some(c=>(c.cps.length||c.guide)&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
     return true;
   }catch(e){applying=false;return false}
 }
@@ -2126,7 +2192,7 @@ const A={
   versions(){versionsSheet()},
   openVersion(b){versionSheet(b.dataset.id)},
   copyVersion(b){const v=versionsOf(C).find(x=>x.key===b.dataset.id);if(!v)return;closeSheet();addCourse({...snapOf(v.snap),id:uid(),name:(v.snap.name+' ('+new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').slice(0,60),created:Date.now()})},
-  newCourse(){C=newCourse();undoStack=[];placingStart=true;selStart=false;saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&firstStart())map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
+  newCourse(){C=newCourse();undoStack=[];placingStart=true;selStart=false;saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&firstStart()&&!C.guide)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
   sample(){C=SAMPLE();saveC();go('course',{fit:true})},
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
@@ -2146,10 +2212,10 @@ const A={
   areaSave,
   async areaFix(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a||dl)return;if(!navigator.onLine){$('#dlinfo').textContent='You need signal to download maps.';return}document.querySelectorAll('.prog-bar').forEach(x=>x.hidden=false);b.disabled=true;const r=await saveArea({id:a.id,name:a.name,layer:a.layer,z:a.z,b:a.b,key:a.key});if($('#dlinfo'))areasSheet(dlResult(r,a.name))},
   areaDel(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a)return;ask(`Delete “${a.name}”?`,'This removes the saved map from this device. Your courses stay.','Delete map',async()=>{putAreas(getAreas().filter(x=>x.id!==a.id));await dropTiles(a);if(view==='home'||view==='course')render();areasSheet()},true)},share:shareSheet,print:printSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
-  edit(){undoStack=[];placingStart=needsStart(C);selStart=false;startEdit();go('edit')},
+  edit(){undoStack=[];placingStart=needsStart(C);selStart=false;startEdit();go('edit');if(C.guide&&!allPts(C).length){fitGuide();drawCourse()}},
   editDone(){
     if(C.cps.length&&needsStart(C)){A.placeStart();toast('Place the start triangle first');return}
-    placingStart=false;selStart=false;if(!C.cps.length){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
+    placingStart=false;selStart=false;if(!C.cps.length&&!C.guide){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
   rowSel(b){pickRow(+b.dataset.i)},
@@ -2193,6 +2259,9 @@ const A={
   async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}V=h;C=h.course;go('result',{fit:true})},
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
+  guide:guideSheet,
+  gpxPick(){$('#gpxF').click()},
+  gpxOff(){delete C.guide;saveC();closeSheet();drawCourse();editBar();toast('Route removed')},
   pasteSheet,
   async pasteAdd(){const b=$('#sheet [data-a=pasteAdd]'),e=$('#plerr');if(b.disabled)return;b.disabled=true;b.textContent='Opening…';e.textContent='';const r=await openLink($('#plink').value);if(!b.isConnected)return;b.disabled=false;b.textContent='Add course';if(r.c)addCourse(r.c);else e.textContent=r.err},
   async pasteClip(){try{$('#plink').value=await navigator.clipboard.readText();A.pasteAdd()}catch(e){$('#plerr').textContent='Couldn’t read the clipboard. Press and hold in the box and choose Paste.'}},
@@ -2220,6 +2289,8 @@ document.addEventListener('change',e=>{
   else if(t.name==='ord'){C.ordered=t.value==='1';saveC();drawCourse();editBar()}
   else if(t.id==='sRad'){C.radius=+t.value;saveC();drawCourse();editBar()}
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
+  else if(t.id==='gpxF'){const f=t.files[0];t.value='';if(f)loadGPX(f)}
+  else if(t.id==='gpxOn'){if(t.checked)delete C.guide.off;else C.guide.off=true;saveC();drawCourse()}
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale|Grid|Clean)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
