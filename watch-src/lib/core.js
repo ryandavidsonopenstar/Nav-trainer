@@ -60,7 +60,8 @@ export function lengthOf(c) {
   return d
 }
 
-// ---- a run: {id, course, start, punches:[{i,t}], skips:[], misses, wrong:[[lat,lng,t,i]]?, end?} ----
+// ---- a run: {id, course, start, punches:[{i,t}], skips:[], misses, wrong:[[lat,lng,t,i]]?, off?, end?} ----
+// off = started away from the start triangle, by choice
 export const remaining = (R) => R.course.cps.map((_, i) => i).filter((i) => !R.punches.some((p) => p.i === i) && !R.skips.includes(i))
 export const nextIdx = (R) => { const r = remaining(R); return r.length ? r[0] : -1 }
 export const target = (R) => R.course.cps.length - R.skips.length
@@ -88,12 +89,19 @@ export function judge(R, fix) {
   const inside = near <= c.radius, tight = fix.acc <= Math.max(c.radius, 20)
   return { i, near, verdict: inside && tight ? 'yes' : near > c.radius + (tight ? 0 : fix.acc) ? 'no' : 'unsure' }
 }
+// Is this fix inside the start area? Same rule as the phone app. Returns '' if so, or what to tell the runner.
+export function startCheck(c, fix) {
+  const d = dist(fix.lat, fix.lng, c.start.lat, c.start.lng), zone = Math.max(c.radius, 20), good = fix.acc <= Math.max(40, c.radius * 2)
+  if (good && d <= zone) return ''
+  if (d > zone + (fix.acc <= zone ? 0 : fix.acc)) return 'You’re ' + km(d) + ' from the start triangle'
+  return 'GPS is too weak to tell if you’re at the start'
+}
 export function resultOf(R, runner) {
-  return {
+  return Object.assign({
     run_id: R.id, course_key: R.course.key, course_name: R.course.name.slice(0, 80), runner: String(runner).trim().slice(0, 40),
     time_ms: Math.max(1, R.end - R.start), found: R.punches.length, total: R.course.cps.length,
     mode: 'check', misses: Math.min(999, R.misses || 0), peeks: 0, assisted: false,
-  }
+  }, R.off ? { off_start: true } : {})
 }
 export function splits(R) {
   let prev = R.start
@@ -151,6 +159,6 @@ export function addToRoute(T, seen, now, start, force) {
 }
 // What goes to Kontour for the finish page. It isn't the leaderboard post, which you choose to make.
 export const runOf = (R, route) => ({
-  id: R.id, key: R.course.key, start: R.start, end: R.end, punches: R.punches, skips: R.skips, misses: Math.min(999, R.misses || 0), wrong: R.wrong || [],
+  id: R.id, key: R.course.key, start: R.start, end: R.end, off: !!R.off, punches: R.punches, skips: R.skips, misses: Math.min(999, R.misses || 0), wrong: R.wrong || [],
   course: { name: R.course.name, ordered: R.course.ordered, radius: R.course.radius, cps: R.course.cps, start: R.course.start || null }, route: route || '',
 })

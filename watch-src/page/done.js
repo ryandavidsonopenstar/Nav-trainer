@@ -23,6 +23,7 @@ Page(BasePage({
     w.push(text({ x: 40, y: 78, w: 400, h: 100, size: 88, text: fmt(R.end - R.start) }))
     w.push(text({ x: 50, y: 178, w: 380, h: 40, size: 27, color: K.grey, text: R.punches.length + ' of ' + R.course.cps.length + ' found, ' + R.misses + ' wrong' }))
     let y = 232
+    if (R.off) { w.push(text({ x: 50, y: 214, w: 380, h: 34, size: 24, color: K.clay, text: 'Started elsewhere' })); y = 256 }
     const note = (t, c) => { w.push(text({ x: 50, y, w: 380, h: 72, size: 25, color: c || K.grey, wrap: true, text: t })); y += 82 }
     if (S.sending) note('Sending…')
     else if (R.post === 'ok') note('Posted to the leaderboard as ' + who, 0x8fd19e)

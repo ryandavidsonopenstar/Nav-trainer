@@ -2,36 +2,51 @@ import { BasePage } from '@zeppos/zml/base-page'
 import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
 import { replace } from '@zos/router'
-import { setWakeUpRelaunch } from '@zos/display'
-import { Geolocation } from '@zos/sensor'
+import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime } from '@zos/display'
+import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION } from '@zos/sensor'
 import { K, text, button, remove, setText } from '../lib/look'
 import { store, flush, queueRun, why } from '../lib/store'
-import { km, lengthOf } from '../lib/core'
+import { km, lengthOf, fixFrom, startCheck } from '../lib/core'
+
+const GIVE_UP = 45000 // longest wait for GPS after pressing Go
 
 Page(BasePage({
-  state: { w: [], pick: null, msg: '', dead: false },
+  state: { w: [], pick: null, msg: '', dead: false, seen: [], sats: null, going: 0, no: '', gone: false },
   onInit() {
     setWakeUpRelaunch({ relaunch: false })
   },
   build() {
     if (hmUI.setStatusBarVisible) hmUI.setStatusBarVisible(false)
     if (store.run()) { replace({ url: 'page/run' }); return }
-    this.state.busy = false
+    this.state.busy = this.state.gone = false
     this.draw()
     this.refresh()
   },
-  onDestroy() { this.state.dead = true; this.warm(false) },
+  onDestroy() { this.state.dead = true; this.warm(false); this.hush(); resetPageBrightTime() },
   // Find GPS while you're on the Go screen, so the clock isn't running while it searches.
   warm(on) {
-    if (!on) { if (this.poll) clearInterval(this.poll); if (this.geo) this.geo.stop(); this.poll = this.geo = null; return }
+    const S = this.state
+    if (!on) { if (this.poll) clearInterval(this.poll); if (this.geo) { if (this.geo.offGnssChange) this.geo.offGnssChange(this.gnss); this.geo.stop() } this.poll = this.geo = null; S.going = 0; S.no = ''; return }
     if (this.geo) return
-    this.geo = new Geolocation(); this.geo.start()
+    S.seen = []; S.sats = null; S.going = 0; S.no = ''
+    this.geo = new Geolocation()
+    this.gnss = (i) => { S.sats = i && typeof i.nb_used_satellite === 'number' ? i.nb_used_satellite : null }
+    if (this.geo.onGnssChange) this.geo.onGnssChange(this.gnss)
+    this.geo.start()
     this.poll = setInterval(() => this.gps(), 500)
   },
   gps() {
     const S = this.state
-    if (!this.geo || !S.pick || !S.gpsT) return
-    const ok = this.geo.getStatus() === 'A', g = ok ? 'GPS ready' : this.geo.getEnabled && !this.geo.getEnabled() ? 'Location is turned off' : 'Finding GPS…'
+    if (!this.geo || !S.pick) return
+    const now = Date.now(), ok = this.geo.getStatus() === 'A'
+    if (ok) {
+      const lat = this.geo.getLatitude(), lng = this.geo.getLongitude()
+      if (typeof lat === 'number' && typeof lng === 'number' && (lat || lng)) S.seen.push({ lat, lng, t: now })
+    }
+    S.seen = S.seen.filter((x) => now - x.t < 3000)
+    if (S.going) this.atStart(now)
+    if (!S.gpsT) return
+    const g = ok ? 'GPS ready' : this.geo.getEnabled && !this.geo.getEnabled() ? 'Location is turned off' : 'Finding GPS…'
     if (g !== S.g) { S.g = g; setText(S.gpsT, g) }
   },
   // Ask the phone for the courses, and send any results that were waiting.
@@ -79,22 +94,66 @@ Page(BasePage({
     w.push(button({ x: 130, y, w: 220, h: 72, text: 'Refresh', size: 28, tap: () => this.refresh() }))
     y += 82
     w.push(text({ x: 70, y, w: 340, h: 70, size: 22, color: K.grey, wrap: true, text: S.msg }))
-    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.5.0' }))
+    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.6.0' }))
     // room to scroll the last line clear of the round edge
     w.push(text({ x: 0, y: y + 108, w: 480, h: 70, size: 20, text: '' }))
   },
   drawPick() {
     const S = this.state, w = S.w, c = S.pick
+    if (S.no) return this.drawNo()
     w.push(text({ x: 60, y: 62, w: 360, h: 96, size: 34, wrap: true, text: c.name.length > 32 ? c.name.slice(0, 31) + '…' : c.name }))
     w.push(text({ x: 50, y: 164, w: 380, h: 36, size: 26, color: K.grey, text: c.cps.length + ' controls, ' + (c.ordered ? km(lengthOf(c)) : 'any order') }))
-    w.push(text({ x: 56, y: 202, w: 368, h: 36, size: 24, color: K.grey, text: c.start ? 'Tap Go at the start triangle' : 'Your clock starts on Go' }))
+    w.push(text({ x: 56, y: 202, w: 368, h: 36, size: 24, color: K.grey, text: S.going ? 'Checking you’re at the start…' : c.start ? 'Tap Go at the start triangle' : 'Your clock starts on Go' }))
     S.gpsT = text({ x: 110, y: 242, w: 260, h: 36, size: 24, color: K.lilac, text: 'Finding GPS…' }); S.g = ''; w.push(S.gpsT); this.gps()
-    w.push(button({ x: 90, y: 288, w: 300, h: 88, text: 'Go', size: 38, bg: K.purple, press: 0x7d186c, tap: () => this.go(c) }))
+    w.push(button({ x: 90, y: 288, w: 300, h: 88, text: S.going ? 'Checking…' : 'Go', size: 38, bg: K.purple, press: 0x7d186c, tap: () => this.tryGo() }))
     w.push(button({ x: 150, y: 388, w: 180, h: 56, text: 'Back', size: 25, tap: () => { S.pick = null; this.warm(false); this.draw() } }))
   },
-  go(c) {
-    const t = Date.now()
-    store.setRun({ id: 'w' + Math.random().toString(36).slice(2, 10) + '-' + t.toString(36), course: c, start: t, punches: [], skips: [], misses: 0 })
+  // Go was refused: say why, and offer to start here anyway
+  drawNo() {
+    const S = this.state, w = S.w
+    w.push(text({ x: 60, y: 70, w: 360, h: 112, size: 30, wrap: true, text: S.no }))
+    w.push(button({ x: 80, y: 190, w: 320, h: 78, text: 'Check again', size: 31, bg: K.purple, press: 0x7d186c, tap: () => this.tryGo() }))
+    w.push(button({ x: 80, y: 278, w: 320, h: 64, text: 'Start here anyway', size: 28, tap: () => this.go(S.pick, true) }))
+    w.push(text({ x: 70, y: 344, w: 340, h: 54, size: 20, color: K.grey, wrap: true, text: 'The run will be marked “started elsewhere”' }))
+    w.push(button({ x: 155, y: 402, w: 170, h: 50, text: 'Back', size: 24, tap: () => { S.no = ''; this.draw() } }))
+  },
+  // A run begins inside the start area. Courses with no start triangle can begin anywhere.
+  tryGo() {
+    const S = this.state, c = S.pick
+    if (!c || S.going) return
+    if (!c.start) { this.go(c); return }
+    S.no = ''; S.going = Date.now()
+    setPageBrightTime({ brightTime: GIVE_UP + 15000 })
+    this.atStart(S.going)
+    if (S.going) this.draw()
+  },
+  atStart(now) {
+    const S = this.state, c = S.pick
+    let no = ''
+    if (S.seen.length >= 5) no = startCheck(c, fixFrom(S.seen, S.sats))
+    else if (now - S.going > GIVE_UP) no = 'No GPS, so it can’t tell if you’re at the start'
+    else return
+    S.going = 0
+    if (!no) { this.go(c); return }
+    S.no = no
+    this.buzz(VIBRATOR_SCENE_DURATION, 700)
+    this.draw()
+  },
+  buzz(mode, ms) {
+    this.hush()
+    this.vib = new Vibrator(); this.vib.setMode(mode); this.vib.start()
+    this.quiet = setTimeout(() => this.hush(), ms)
+  },
+  hush() {
+    if (this.quiet) clearTimeout(this.quiet)
+    if (this.vib) this.vib.stop()
+    this.quiet = this.vib = null
+  },
+  go(c, off) {
+    const S = this.state, t = Date.now()
+    if (S.gone) return
+    S.gone = true
+    store.setRun(Object.assign({ id: 'w' + Math.random().toString(36).slice(2, 10) + '-' + t.toString(36), course: c, start: t, punches: [], skips: [], misses: 0 }, off ? { off: true } : {}))
     replace({ url: 'page/run' })
   },
 }))
