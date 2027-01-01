@@ -180,7 +180,11 @@ Page(BasePage({
       this.info()
       this.result('yes', fin ? 'Finished' : String(j.i + 1), fmt(t - prev), fin)
     } else if (j.verdict === 'no') {
-      R.misses++; store.setRun(R)
+      R.misses++
+      // where it was, for the finish page. A run begun on an older version has no list.
+      if (!R.wrong) R.wrong = []
+      if (R.wrong.length < 200) R.wrong.push([+fix.lat.toFixed(5), +fix.lng.toFixed(5), t, j.i])
+      store.setRun(R)
       this.buzz(VIBRATOR_SCENE_DURATION, 700)
       this.result('no', 'Not here', R.misses + ' wrong check' + (R.misses === 1 ? '' : 's'))
     } else {

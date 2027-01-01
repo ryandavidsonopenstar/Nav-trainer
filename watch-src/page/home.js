@@ -79,7 +79,7 @@ Page(BasePage({
     w.push(button({ x: 130, y, w: 220, h: 72, text: 'Refresh', size: 28, tap: () => this.refresh() }))
     y += 82
     w.push(text({ x: 70, y, w: 340, h: 70, size: 22, color: K.grey, wrap: true, text: S.msg }))
-    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.4.1' }))
+    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.5.0' }))
     // room to scroll the last line clear of the round edge
     w.push(text({ x: 0, y: y + 108, w: 480, h: 70, size: 20, text: '' }))
   },
