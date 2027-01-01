@@ -141,6 +141,24 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .tbl tr.miss td{color:var(--ink2)}
 .rlabel{margin:0 0 6px;font-weight:800;color:var(--ok);font-size:18px}
 .rlabel.part{color:var(--ink2)}
+/* Finish page: the height profile wears the same height colours as the You're there screen */
+.rhero{background:var(--deep);color:var(--snow);max-width:none!important;margin:-20px -20px 0;padding:18px 0 0}
+.rhero>*{margin-left:20px;margin-right:20px}
+.rhero .rlabel{color:#f6b93b;margin-bottom:2px}
+.rhero .rname{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;margin-bottom:12px}
+.rbest{margin-top:8px;margin-bottom:0;font-size:16px;color:#cfe0dc}
+#prof{margin:14px 0 0;touch-action:pan-y;cursor:crosshair}
+#prof svg{display:block;width:100%;height:150px}
+#prof text{font:700 13px var(--f);fill:var(--snow);text-anchor:middle}
+.rread{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;padding:8px 0;font-size:15px;color:#cfe0dc;font-variant-numeric:tabular-nums}
+.rread .btn{min-height:44px;border-color:var(--snow);background:none;color:var(--snow);flex:none}
+.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tbl.legs th small{font-weight:400}
+.tbl.legs td{white-space:nowrap}.tbl.legs td.l{white-space:normal;width:40%}
+.tbl.legs tr[data-a]{cursor:pointer}
+.tbl.legs tr.on td{background:var(--wash)}
+.legb{background:none;border:0;padding:0;text-align:left;font-weight:700;cursor:pointer;line-height:1.25;overflow-wrap:anywhere}
+.tag{display:inline-block;margin:4px 6px 0 0;padding:1px 7px;border-radius:4px;background:var(--forest);font-size:13px;font-weight:700}
 .bigtime{font-size:clamp(56px,19vw,76px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .runs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .runs li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
@@ -269,6 +287,8 @@ body[data-view=home] #map{visibility:visible}
 .page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
 .page{padding-top:24px}
 .sheetpage,body[data-view=find] .sheetpage{top:64px;border-top:0;padding-top:12px}
+.rhero{margin-top:-12px}
+.tbl.legs tr[data-a]:hover td{background:var(--wash)}
 .hud.edit,.bar{border-right:0}
 .layerfab{top:12px}
 .topfloat .ibtn:first-child{border-color:var(--rule);margin-left:8px}
@@ -338,7 +358,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='33';
+const VERSION='34';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -485,6 +505,7 @@ function drawPins(){
 }
 function drawCourse(){
   if(m3)draw3();
+  if(view!=='result')dotOff();
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(view==='area'){drawPins();drawAreas();showMe();return}
   if(view==='find'){drawFound();showMe();return}
@@ -514,7 +535,8 @@ function drawCourse(){
     const k=L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:PLUS,iconSize:[40,40],iconAnchor:[20,20]}),draggable:true,keyboard:false,title:midTitle(m.i),zIndexOffset:-500}).addTo(courseLayer);
     k.on('click',e=>{L.DomEvent.stop(e);insertCtl(m.i,m.lat,m.lng)});k.on('dragend',()=>{const c=k.getLatLng();insertCtl(m.i,c.lat,c.lng)});
   });
-  if(RR&&(view==='result'||RR.showPos)&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
+  if(view==='result')drawRoute();
+  else if(RR&&RR.showPos&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
   showMe();
 }
 // ================= GPX route to set a course along =================
@@ -584,6 +606,7 @@ function showMe(){
 // MapLibre and LINZ's elevation model, loaded the first time 3D is opened. The 2D map stays underneath.
 const ML='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl';
 const DEM='https://basemaps.linz.govt.nz/v1/tiles/elevation/WebMercatorQuad/{z}/{x}/{y}.png?api='+TOPO_KEY+'&pipeline=terrain-rgb';
+const DEMZ=14;
 let m3=null,mk3=[],ml=null,busy3=false;
 const loadML=()=>ml||(ml=new Promise((ok,no)=>{
   const c=document.createElement('link');c.rel='stylesheet';c.href=ML+'.css';document.head.appendChild(c);
@@ -667,6 +690,7 @@ function look(p){
 function fitCourse(){
   if(view==='find'){drawCourse();return}
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
+  if(view==='result'&&C){fitRun();drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
   else if(C&&C.guide)fitGuide();
   else if(last)map.setView([last.lat,last.lng],15);
@@ -754,7 +778,7 @@ screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document
 addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
 
 // ================= views =================
-function go(v,o={}){close3();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function go(v,o={}){close3();if(v==='result')legSel=-1;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
   peekOff();
   screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():resultHTML();
@@ -764,7 +788,7 @@ function render(){
   sizeMap();drawCourse();
   if(view==='course'||view==='found')loadBoard('#lbmini',5);
   if(view==='find')findList();
-  if(view==='result')loadBoard('#lbres',20);
+  if(view==='result'){drawProf();runHeights();loadBoard('#lbres',20)}
 }
 function sizeMap(){size2();const a=$('#map').style,b=$('#map3').style;b.top=a.top;b.bottom=a.bottom}
 function size2(){
@@ -780,7 +804,7 @@ function size2(){
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{if(m3&&!can3())close3();render();fitCourse()});
-addEventListener('resize',()=>{if(view!=='home'||wide()){sizeMap();drawCourse()}});
+addEventListener('resize',()=>{if(view==='result')drawProf();if(view!=='home'||wide()){sizeMap();drawCourse()}});
 
 // ---------- Courses ----------
 function homeHTML(){
@@ -1067,36 +1091,194 @@ function finishRun(){
   stopWatch();try{wl?.release()}catch(e){}wl=null;
   const c=JSON.parse(JSON.stringify({id:C.id,name:C.name,ordered:C.ordered,radius:C.radius,cps:C.cps,...(C.start?{start:C.start}:{})}));
   V={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end||Date.now(),found:R.punches.length,total:c.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false,punches:R.punches,skips:R.skips||[],track:R.track,course:c};
-  V.dist=trackLen();hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
+  V.dist=trackLen();V.st=runStats(V);hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
 }
 
 // ---------- Results ----------
 function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
-function splitsHTML(){
-  const ps=[...V.punches].sort((a,b)=>a.t-b.t),legs=ps.map((p,i)=>p.t-(i?ps[i-1].t:V.start)),mx=Math.max(1,...legs);
-  const name=i=>C.cps[i].note?esc(C.cps[i].note):'Control '+(i+1);
-  const rows=ps.map((p,i)=>`<tr><td class="sn">${p.i+1}</td><td class="l">${name(p.i)}<span class="lbar${ps.length>1&&legs[i]===mx?' slow':''}" style="width:${Math.max(2,Math.round(legs[i]/mx*100))}%"></span></td><td class="lg">${fmt(legs[i])}</td><td>${fmt(p.t-V.start)}</td></tr>`);
-  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${name(i)}</td><td colspan="2">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
-  return `<table class="tbl"><thead><tr><th></th><th class="l">Control</th><th>Leg</th><th>Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>${ps.length>1?'<p class="note" style="margin-top:8px">Longer bar, longer leg. The slowest is purple.</p>':''}`;
-}
 const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
+// ---------- finish page ----------
+// v.st keeps the numbers worked out from the route, because the route itself is dropped from older runs:
+// {dist, still, legs:[{i,t0,t1,dist,line,up,down}], up, down, hi, prof:[[metres along, height]]}. Heights join later.
+// Check button runs only know where you checked, so everything about them is "at least".
+let legSel=-1,replayT=null;
+const cum=T=>{const o=[0];for(let i=1;i<T.length;i++)o.push(o[i-1]+dist(T[i-1][0],T[i-1][1],T[i][0],T[i][1]));return o};
+// read ys at x, where xs only ever goes up
+function lerp(xs,ys,x){
+  let a=0,b=xs.length-1;if(x<=xs[0])return ys[0];if(x>=xs[b])return ys[b];
+  while(b-a>1){const m=(a+b)>>1;if(xs[m]<=x)a=m;else b=m}
+  return ys[a]+(ys[b]-ys[a])*(xs[b]===xs[a]?0:(x-xs[a])/(xs[b]-xs[a]));
+}
+function runStats(v){
+  const c=v.course||C,T=v.track||[],D=cum(T),ts=T.map(t=>t[2]),has=T.length>1,at=t=>has?lerp(ts,D,t):null;
+  const ps=[...v.punches].sort((a,b)=>a.t-b.t),legs=[];let t0=v.start,from=c.start||null;
+  for(const p of ps){const q=c.cps[p.i];legs.push({i:p.i,t0,t1:p.t,dist:has?at(p.t)-at(t0):null,line:from?dist(from.lat,from.lng,q.lat,q.lng):null});t0=p.t;from=q}
+  if(v.end-t0>2000)legs.push({i:-1,t0,t1:v.end,dist:has?at(v.end)-at(t0):null,line:null}); // finished early, after the last control
+  if(v.mode==='check'&&!c.start&&legs[0])legs[0].dist=null; // nothing says where an older course was started from
+  let still=0;if(v.mode!=='check')for(let i=1;i<T.length;i++){const dt=(ts[i]-ts[i-1])/1000,d=D[i]-D[i-1];if(dt>=15&&d/dt<.25)still+=dt-d}
+  return{dist:has?D[D.length-1]:v.dist??null,still:has?still*1000:null,legs};
+}
+const heightTiles=new Map();
+function heightTile(x,y){
+  const k=x+'/'+y;if(heightTiles.has(k))return heightTiles.get(k);
+  const p=(async()=>{
+    const r=await fetch(DEM.replace('{z}',DEMZ).replace('{x}',x).replace('{y}',y),{mode:'cors'});if(r.status===404||r.status===204)return null;if(!r.ok)throw 0;
+    const m=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),c=document.createElement('canvas');c.width=m.width;c.height=m.height;
+    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(m,0,0);return{w:m.width,d:g.getImageData(0,0,m.width,m.height).data};
+  })();
+  heightTiles.set(k,p);p.catch(()=>heightTiles.delete(k));if(heightTiles.size>60)heightTiles.delete(heightTiles.keys().next().value);return p;
+}
+// Ground height at each [lat,lng], or null where LINZ has none
+async function heightsAt(pts){
+  const P=pts.map(p=>merc(p[0],p[1],DEMZ).map(v=>v/256)),need=new Map();
+  const near=P.map(([x,y])=>{const X=x*256-.5,Y=y*256-.5,x0=Math.floor(X),y0=Math.floor(Y);return[[x0,y0,(1-X+x0)*(1-Y+y0)],[x0+1,y0,(X-x0)*(1-Y+y0)],[x0,y0+1,(1-X+x0)*(Y-y0)],[x0+1,y0+1,(X-x0)*(Y-y0)]]});
+  for(const q of near)for(const[a,b]of q){const x=a>>8,y=b>>8;need.set(x+'/'+y,[x,y])}
+  const got=new Map(await Promise.all([...need].map(async([k,[x,y]])=>[k,await heightTile(x,y)])));
+  return near.map(q=>{let h=0,w=0;for(const[a,b,f]of q){const t=got.get((a>>8)+'/'+(b>>8));if(!t)continue;const s=t.w/256,i=(Math.floor((b&255)*s)*t.w+Math.floor((a&255)*s))*4;if(!t.d[i+3])continue;h+=f*((t.d[i]*65536+t.d[i+1]*256+t.d[i+2])*.1-10000);w+=f}return w>.01?h/w:null});
+}
+// Turn heights into climb. Ups and downs under 5 m are GPS and map noise, so they don't count.
+function climbs(h,min){
+  const o=h.slice(),turn=[0];let dir=0,hi=0,lo=0;
+  for(let i=1;i<h.length;i++){
+    if(h[i]>h[hi])hi=i;if(h[i]<h[lo])lo=i;
+    if(dir>=0&&h[hi]-h[i]>=min){if(hi)turn.push(hi);dir=-1;lo=i}
+    else if(dir<=0&&h[i]-h[lo]>=min){if(lo)turn.push(lo);dir=1;hi=i}
+  }
+  turn.push(dir>0?hi:dir<0?lo:0,h.length-1);
+  for(let k=1;k<turn.length;k++){const a=turn[k-1],b=turn[k],up=h[b]>=h[a];for(let i=a+1;i<b;i++)o[i]=up?Math.min(h[b],Math.max(o[i-1],h[i])):Math.max(h[b],Math.min(o[i-1],h[i]))}
+  for(let i=turn[turn.length-2]+1;i<h.length;i++)o[i]=h[turn[turn.length-2]]; // what is left never reached 5 m
+  return o;
+}
+async function addHeights(v,st){
+  const T=v.track,D=cum(T),tot=D[D.length-1],chk=v.mode==='check';if(T.length<2||tot<1)return false;
+  const ts=T.map(t=>t[2]),la=T.map(t=>t[0]),ln=T.map(t=>t[1]),step=Math.max(10,tot/3000),n=Math.max(2,Math.ceil(tot/step)),X=chk?D:Array.from({length:n+1},(_,i)=>tot*i/n);
+  let h=await heightsAt(chk?T:X.map(x=>[lerp(D,la,x),lerp(D,ln,x)]));
+  const ok=h.map((v,i)=>v==null?-1:i).filter(i=>i>=0);if(ok.length<h.length*.8)return false;
+  h=h.map((v,i)=>v??h[ok.reduce((a,b)=>Math.abs(b-i)<Math.abs(a-i)?b:a)]);
+  if(!chk){const w=Math.max(1,Math.round(30/(tot/n)));h=h.map((_,i)=>{const q=h.slice(Math.max(0,i-w),i+w+1);return q.reduce((a,b)=>a+b)/q.length})}
+  const o=chk?h:climbs(h,5),U=[0],W=[0];for(let i=1;i<o.length;i++){const d=o[i]-o[i-1];U.push(U[i-1]+Math.max(0,d));W.push(W[i-1]+Math.max(0,-d))}
+  for(const l of st.legs){if(l.dist==null)continue;const a=lerp(ts,D,l.t0),b=lerp(ts,D,l.t1);l.up=lerp(X,U,b)-lerp(X,U,a);l.down=lerp(X,W,b)-lerp(X,W,a)}
+  st.up=U[U.length-1];st.down=W[W.length-1];st.hi=Math.max(...h);
+  const m=Math.min(240,X.length);st.prof=Array.from({length:m},(_,i)=>{const x=chk?X[i*(X.length-1)/(m-1)|0]:tot*i/(m-1);return[Math.round(x),+lerp(X,h,x).toFixed(1)]});
+  return true;
+}
+// Fills in the climb once LINZ's heights can be read: straight away with signal or a saved offline map, otherwise later.
+async function runHeights(){
+  const v=V;if(!v||!v.st||v.st.prof||!v.track.length||v.hBusy)return;
+  Object.defineProperty(v,'hBusy',{value:true,configurable:true,enumerable:false});let r;
+  try{r=await addHeights(v,v.st)?'':'none'}catch(e){r='wait'}
+  delete v.hBusy;if(!r&&hist.includes(v)&&hist.indexOf(v)<15)saveHist();
+  if(view!=='result'||V!==v)return;heightMsg=r==='none'?'No height data for this route.':r?'Climb will fill in when you have signal.':'';
+  $('#rstats').innerHTML=statsHTML();$('#rlegs').innerHTML=legsHTML();drawProf();
+}
+let heightMsg='';
+addEventListener('online',()=>{if(view==='result')runHeights()});
+
+const pace=(ms,m)=>m>=20?fmt(ms/m*1000):null,ht=m=>nice(Math.round(m))+' m';
+const legName=l=>l.i<0?'After the last control':C.cps[l.i].note?esc(C.cps[l.i].note):'Control '+(l.i+1);
+// Distance beyond the straight lines between controls, over the legs that have both
+function extra(){const q=V.st.legs.filter(l=>l.line&&l.dist!=null);if(V.mode==='check'||!q.length)return null;const a=q.reduce((t,l)=>t+l.line,0);return{m:Math.max(0,q.reduce((t,l)=>t+l.dist,0)-a),line:a}}
+function bestLine(){
+  if(V.found!==V.total)return '';
+  const q=hist.filter(h=>h.id!==V.id&&h.key===V.key&&h.found===h.total&&h.start<V.start).map(h=>h.end-h.start);if(!q.length)return '';
+  const d=Math.min(...q)-(V.end-V.start);return d>=1000?`Your best yet on this course, by ${fmt(d)}`:d>-1000?'Level with your best on this course':`${fmt(-d)} behind your best on this course`;
+}
+function statsHTML(){
+  const s=V.st,chk=V.mode==='check',x=extra(),p=!chk&&s.dist&&pace(V.end-V.start,s.dist),h=s.up!=null,o=[];
+  const add=(k,v)=>o.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`);
+  if(s.dist!=null)add('Distance',km(s.dist));
+  if(h){add('Climb',ht(s.up));add('Descent',ht(s.down))}
+  if(p)add('Pace per km',p);
+  if(x)add('Extra distance',km(x.m));
+  if(s.still!=null&&!chk)add('Standing still',s.still<15000?'None':fmt(s.still));
+  add('Controls',`${V.punches.length} of ${C.cps.length}`);
+  if(chk)add('Wrong checks',V.misses||0);
+  add('Peeks',V.peeks);if(h)add('Highest point',ht(s.hi));
+  return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}`;
+}
+function legsHTML(){
+  const s=V.st,L_=s.legs,chk=V.mode==='check',real=L_.filter(l=>l.i>=0),mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),d=L_.some(l=>l.dist!=null),h=s.up!=null,tags=new Map();
+  const tag=(t,f,min)=>{const q=real.filter(l=>f(l)!=null);if(q.length<2)return;const b=q.reduce((a,l)=>f(l)>f(a)?l:a);if(f(b)>min)tags.set(b,[...(tags.get(b)||[]),t])};
+  if(d&&!chk){tag('Fastest pace',l=>l.dist>=20?l.dist/(l.t1-l.t0):null,0);tag('Straightest',l=>l.line>=50&&l.dist!=null?-l.dist/l.line:null,-9)}
+  if(h)tag('Most climb',l=>l.up,5);
+  const rows=L_.map((l,k)=>{const ms=l.t1-l.t0,p=d&&!chk&&pace(ms,l.dist),e=l.line&&l.dist!=null&&!chk?Math.round((l.dist/l.line-1)*100):null;
+    return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':l.i+1}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${p?`<small>${p} per km</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
+  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${legName({i})}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
+  const map_=V.track.length>1;
+  return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
+}
 function resultHTML(){
-  const all=V.punches.length===C.cps.length;
+  if(!V.st)V.st=runStats(V);heightMsg=V.st.prof||!V.track.length?'':'Working out the climb…';
+  const all=V.punches.length===C.cps.length,best=bestLine();
   return `<div class="topfloat"><button class="ibtn" data-a="toCourse">Course</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
-  <p class="rlabel ${all?'':'part'}">${all?'Course complete':'Run ended'}</p>
-  <div class="bigtime">${fmt(V.end-V.start)}</div>
-  <dl class="stats"><div><dt>Found</dt><dd>${V.punches.length}/${C.cps.length}</dd></div>${V.mode==='check'?`<div><dt>Wrong checks</dt><dd>${V.misses||0}</dd></div>`:`<div><dt>Distance</dt><dd>${km(V.dist??trackLen())}</dd></div>`}<div><dt>Peeks</dt><dd>${V.peeks}</dd></div><div><dt>Method</dt><dd>${V.mode==='check'?'Check':'Auto'}</dd></div></dl>
-  ${V.assisted?'<p class="note">Help was on for this run, so it’s marked assisted.</p>':''}
-  <div id="post" style="margin-top:14px">${postHTML()}</div>
-  <h2 class="sec">Splits</h2>${splitsHTML()}
-  <p class="note" style="margin-top:8px">${!V.track.length?'The route for this run is no longer stored.':V.mode==='check'?'The blue line joins the places you checked.':'Your route is the blue line on the map.'}</p>
+  <section class="rhero"><p class="rlabel">${all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1>
+  <div class="bigtime">${fmt(V.end-V.start)}</div>${best?`<p class="rbest">${best}</p>`:''}
+  <div id="prof"></div>
+  <div class="rread"><span id="rread"></span>${V.track.length>2&&V.mode!=='check'?'<button class="btn" data-a="replay" id="rplay">Replay</button>':''}</div></section>
+  <div id="rstats">${statsHTML()}</div>
+  <div id="post" style="margin-top:18px">${postHTML()}</div>
+  <h2 class="sec">Leg by leg</h2><div id="rlegs">${legsHTML()}</div>
   <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
   <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
   <button class="btn wide" style="margin-top:10px" data-a="toCourse">Done</button>
   </div>`;
 }
-function resultText(){let s=`${C.name}: ${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}, ${V.peeks} peeks\n`,prev=V.start;[...V.punches].sort((a,b)=>a.t-b.t).forEach(p=>{s+=`${p.i+1}  ${fmt(p.t-V.start)}  (+${fmt(p.t-prev)})\n`;prev=p.t});return s}
+const readout=t=>{const e=$('#rread');if(e)e.textContent=t||heightMsg||(V.st.prof?`${ht(Math.min(...V.st.prof.map(p=>p[1])))} to ${ht(V.st.hi)} above sea level`:'')};
+// Height along the route, coloured in height bands, with the controls marked where they were found
+function drawProf(){
+  const el=$('#prof');if(!el)return;readout();const s=V.st,P=s.prof;if(!P){el.innerHTML='';return}
+  const w=el.clientWidth||innerWidth,H=150,top=40,tot=P[P.length-1][0]||1,hs=P.map(p=>p[1]),lo0=Math.min(...hs),hi=Math.max(...hs),span=Math.max(40,(hi-lo0)*1.18),lo=hi-span;
+  const x=d=>d/tot*w,y=h=>top+(hi-h)/span*(H-top),col=['#ef7f35','#f6b93b','#c3c93f','#5ea54a','#1c7a6c'];
+  const line=P.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L');
+  let d=0,lx=-99;const marks=s.legs.map(l=>{d+=l.dist||0;if(l.i<0)return '';const X=Math.min(w-10,Math.max(10,x(d))),yy=y(lerp(P.map(p=>p[0]),hs,d)),t=X-lx>=18||l===s.legs[s.legs.length-1]&&X-lx>=10;if(t)lx=X;
+    return `<path d="M${X.toFixed(1)} ${t?20:30}V${(yy-5).toFixed(1)}" stroke="#fff4dc" stroke-opacity=".55"/><circle cx="${X.toFixed(1)}" cy="${yy.toFixed(1)}" r="4" fill="#fff4dc" stroke="#0b3442" stroke-width="2"/>${t?`<text x="${X.toFixed(1)}" y="14">${l.i+1}</text>`:''}`}).join('');
+  let a=0;const q=s.legs[legSel];if(q)for(const l of s.legs){if(l===q)break;a+=l.dist||0}
+  const dim=q?`<rect x="0" y="${top-8}" width="${x(a).toFixed(1)}" height="${H}" fill="#0b3442" opacity=".62"/><rect x="${x(a+q.dist).toFixed(1)}" y="${top-8}" width="${w}" height="${H}" fill="#0b3442" opacity=".62"/>`:'';
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Height along your route, from ${ht(lo0)} to ${ht(hi)}"><defs><linearGradient id="hband" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${H}">${col.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/><stop offset="${(i+1)/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs><path d="M0 ${H}L${line}L${w} ${H}Z" fill="url(#hband)"/>${dim}${marks}<g id="pcur" visibility="hidden"><path d="M0 ${top-10}V${H}" stroke="#fff" stroke-width="2"/></g></svg>`;
+}
+let dotMk=null;
+function dotOff(){if(replayT){cancelAnimationFrame(replayT);replayT=null;const b=$('#rplay');if(b)b.textContent='Replay'}if(dotMk){dotMk.remove();dotMk=null}const c=$('#pcur');if(c)c.setAttribute('visibility','hidden')}
+// Show one moment of the run, d metres along it, on the map and the profile together
+function showAt(d,t){
+  const T=V.track,s=V.st,tot=s.dist||1;
+  if(T.length>1){const D=showAt.T===T?showAt.D:(showAt.T=T,showAt.D=cum(T)),ll=[lerp(D,T.map(p=>p[0]),d),lerp(D,T.map(p=>p[1]),d)];if(t==null&&V.mode!=='check')t=lerp(D,T.map(p=>p[2]),d);
+    if(dotMk)dotMk.setLatLng(ll);else dotMk=L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="walker"></div>',iconSize:[24,24]})}).addTo(map)}
+  const c=$('#pcur');if(c&&s.prof){c.setAttribute('visibility','visible');c.setAttribute('transform',`translate(${d/tot*$('#prof').clientWidth} 0)`)}
+  readout([t!=null?fmt(t-V.start):'',km(d),s.prof?ht(lerp(s.prof.map(p=>p[0]),s.prof.map(p=>p[1]),d)):''].filter(Boolean).join(', '));
+}
+// The whole run in 15 seconds, at true relative speed, so stops show as stops
+function replay(){
+  if(replayT){dotOff();readout();return}
+  if(legSel>=0)pickLeg(legSel);const v=V,T=v.track,D=cum(T),ts=T.map(t=>t[2]),t0=performance.now();$('#rplay').textContent='Stop';
+  const f=n=>{if(view!=='result'||V!==v){dotOff();return}const k=Math.min(1,Math.max(0,(n-t0)/15000)),t=v.start+k*(v.end-v.start);showAt(lerp(ts,D,t),t);if(k<1)replayT=requestAnimationFrame(f);else{dotOff();readout()}};
+  replayT=requestAnimationFrame(f);
+}
+{const on=e=>{const p=e.target.closest&&e.target.closest('#prof');if(!p||!V||!V.st.prof)return;if(replayT)dotOff();const b=p.getBoundingClientRect();showAt(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*V.st.dist)};
+document.addEventListener('pointerdown',on);document.addEventListener('pointermove',on);
+document.addEventListener('pointerout',e=>{const p=e.target.closest&&e.target.closest('#prof');if(p&&!p.contains(e.relatedTarget)&&!replayT){dotOff();readout()}})}
+// the part of the route between two times
+function routePart(t0,t1){const T=V.track,ts=T.map(t=>t[2]),at=t=>[lerp(ts,T.map(p=>p[0]),t),lerp(ts,T.map(p=>p[1]),t)];return[at(t0),...T.filter(p=>p[2]>t0&&p[2]<t1).map(p=>[p[0],p[1]]),at(t1)]}
+function drawRoute(){
+  if(!V||V.track.length<2)return;const l=V.st&&V.st.legs[legSel],all=V.track.map(t=>[t[0],t[1]]),ln=(q,color,weight,opacity)=>L.polyline(q,{color,weight,opacity,interactive:false}).addTo(trackLayer);
+  ln(all,'#fff',7,l?.35:.75);ln(all,'#1565d8',4,l?.4:.9);
+  if(l){const q=routePart(l.t0,l.t1);ln(q,'#fff',10,.9);ln(q,'#1565d8',6,1)}
+}
+function fitRun(){
+  const l=V.st&&V.st.legs[legSel],q=[];
+  if(l&&V.track.length>1){q.push(...routePart(l.t0,l.t1));const k=V.st.legs.indexOf(l),a=k?C.cps[V.st.legs[k-1].i]:C.start,b=C.cps[l.i];for(const p of[a,b])if(p)q.push([p.lat,p.lng])}
+  else q.push(...allPts(C).map(p=>[p.lat,p.lng]),...V.track.map(t=>[t[0],t[1]]));
+  if(q.length)map.fitBounds(L.latLngBounds(q),{paddingTopLeft:[36,64],paddingBottomRight:[36,36],maxZoom:17,animate:false});
+}
+function pickLeg(k){
+  if(V.track.length<2)return;dotOff();legSel=legSel===k?-1:k;
+  document.querySelectorAll('#rlegs tr[data-a]').forEach(r=>{const on=+r.dataset.i===legSel;r.classList.toggle('on',on);r.querySelector('.legb').setAttribute('aria-pressed',on)});
+  drawProf();fitRun();drawCourse();
+}
+function resultText(){
+  const st=V.st||runStats(V),chk=V.mode==='check',x=l=>[l.dist!=null?km(l.dist):'',l.up!=null?`up ${ht(l.up)}, down ${ht(l.down)}`:''].filter(Boolean).join(', '),all=x(st);
+  return `${C.name}: ${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${chk?', '+(V.misses||0)+' wrong checks':''}, ${V.peeks} peeks\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
+}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
 function gpx(){
@@ -1730,7 +1912,9 @@ const mb=x=>{const v=x/1048576;return v<1?'under 1 MB':v>=1000?(v/1024).toFixed(
 const abt=x=>x<1048576?'under 1 MB':'about '+mb(x);
 const areaSize=a=>a.bytes||a.n*20000;
 const layerOf=a=>LAYERS.find(l=>l.name===a.layer)||LAYERS.find(l=>a.layer&&a.layer.startsWith(l.name));
-const areaTiles=a=>{const l=layerOf(a);return l&&a.b?tileUrls(L.latLngBounds([a.b[0],a.b[1]],[a.b[2],a.b[3]]),l,a.z):[]};
+// Ground heights for the same area, so the finish page can work out climb with no signal
+const demUrls=b=>{const o=[];for(let x=lon2x(b[1],DEMZ);x<=lon2x(b[3],DEMZ);x++)for(let y=lat2y(b[2],DEMZ);y<=lat2y(b[0],DEMZ);y++)o.push(DEM.replace('{z}',DEMZ).replace('{x}',x).replace('{y}',y));return o};
+const areaTiles=a=>{const l=layerOf(a);return l&&a.b?tileUrls(L.latLngBounds([a.b[0],a.b[1]],[a.b[2],a.b[3]]),l,a.z).concat(demUrls(a.b)):[]};
 function areaSummary(){const a=getAreas();return a.length?`${a.length} saved, ${abt(a.reduce((t,x)=>t+areaSize(x),0))}`:'Save the map for places with no signal'}
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 async function getTile(u){
@@ -1792,7 +1976,7 @@ function areaHTML(){
 const nextAreaName=()=>{const h=new Set(getAreas().map(a=>a.name));let i=1;while(h.has('Area '+i))i++;return 'Area '+i};
 const viewBox=()=>{const b=map.getBounds();return[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>+v.toFixed(5))};
 const newArea=()=>({id:uid(),name:($('#aName').value.trim()||nextAreaName()).slice(0,40),layer:curLayer.name,z:Math.min(16,curLayer.nat),b:viewBox()});
-function countTiles(b,z1){let n=0;const B=L.latLngBounds([b[0],b[1]],[b[2],b[3]]);for(let z=10;z<=z1;z++)n+=(lon2x(B.getEast(),z)-lon2x(B.getWest(),z)+1)*(lat2y(B.getSouth(),z)-lat2y(B.getNorth(),z)+1);return n}
+function countTiles(b,z1){let n=demUrls(b).length;const B=L.latLngBounds([b[0],b[1]],[b[2],b[3]]);for(let z=10;z<=z1;z++)n+=(lon2x(B.getEast(),z)-lon2x(B.getWest(),z)+1)*(lat2y(B.getSouth(),z)-lat2y(B.getNorth(),z)+1);return n}
 function areaInfo(){
   const t=$('#dlinfo'),s_=$('#aSave');if(!t||!s_||dl)return;
   const b=viewBox(),n=countTiles(b,Math.min(16,curLayer.nat)),w=dist(b[0],b[1],b[0],b[3])/1000,h=dist(b[0],b[1],b[2],b[1])/1000,f=v=>v>=10?Math.round(v):v.toFixed(1);
@@ -2386,6 +2570,8 @@ const A={
   post:postResult,
   async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
   async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}V=h;C=h.course;go('result',{fit:true})},
+  leg(b){pickLeg(+b.dataset.i)},
+  replay,
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
   guide:guideSheet,
