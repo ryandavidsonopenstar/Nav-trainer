@@ -372,7 +372,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='35';
+const VERSION='36';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -1196,14 +1196,17 @@ function lerp(xs,ys,x){
   while(b-a>1){const m=(a+b)>>1;if(xs[m]<=x)a=m;else b=m}
   return ys[a]+(ys[b]-ys[a])*(xs[b]===xs[a]?0:(x-xs[a])/(xs[b]-xs[a]));
 }
+// A check button run only knows the places you checked, unless it was done on a watch, which keeps the route too
+const noRoute=v=>v.mode==='check'&&!v.route;
 function runStats(v){
   const c=v.course||C,T=v.track||[],D=cum(T),ts=T.map(t=>t[2]),has=T.length>1,at=t=>has?lerp(ts,D,t):null;
   const ps=[...v.punches].sort((a,b)=>a.t-b.t),legs=[];let t0=v.start,from=c.start||null;
   for(const p of ps){const q=c.cps[p.i];legs.push({i:p.i,t0,t1:p.t,dist:has?at(p.t)-at(t0):null,line:from?dist(from.lat,from.lng,q.lat,q.lng):null});t0=p.t;from=q}
   if(v.end-t0>2000)legs.push({i:-1,t0,t1:v.end,dist:has?at(v.end)-at(t0):null,line:null}); // finished early, after the last control
-  if(v.mode==='check'&&!c.start&&legs[0])legs[0].dist=null; // nothing says where an older course was started from
-  let still=0;if(v.mode!=='check')for(let i=1;i<T.length;i++){const dt=(ts[i]-ts[i-1])/1000,d=D[i]-D[i-1];if(dt>=15&&d/dt<.25)still+=dt-d}
-  return{dist:has?D[D.length-1]:v.dist??null,still:has?still*1000:null,legs};
+  if(noRoute(v)&&!c.start&&legs[0])legs[0].dist=null; // nothing says where an older course was started from
+  let still=0;let gap=0;if(!noRoute(v)){if(v.route&&has){for(let i=1;i<T.length;i++)if(T[i][3])gap+=ts[i]-ts[i-1];for(const e of[ts[0]-v.start,v.end-ts[ts.length-1]])if(e>60000)gap+=e}
+    for(let i=1;i<T.length;i++){if(T[i][3])continue;const dt=(ts[i]-ts[i-1])/1000,d=D[i]-D[i-1];if(dt>=15&&d/dt<.25)still+=dt-d}}
+  return{dist:has?D[D.length-1]:v.dist??null,still:has?still*1000:null,...(gap?{gap}:{}),legs};
 }
 const heightTiles=new Map();
 function heightTile(x,y){
@@ -1237,7 +1240,7 @@ function climbs(h,min){
   return o;
 }
 async function addHeights(v,st){
-  const T=v.track,D=cum(T),tot=D[D.length-1],chk=v.mode==='check';if(T.length<2||tot<1)return false;
+  const T=v.track,D=cum(T),tot=D[D.length-1],chk=noRoute(v);if(T.length<2||tot<1)return false;
   const ts=T.map(t=>t[2]),la=T.map(t=>t[0]),ln=T.map(t=>t[1]),step=Math.max(10,tot/3000),n=Math.max(2,Math.ceil(tot/step)),X=chk?D:Array.from({length:n+1},(_,i)=>tot*i/n);
   let h=await heightsAt(chk?T:X.map(x=>[lerp(D,la,x),lerp(D,ln,x)]));
   const ok=h.map((v,i)=>v==null?-1:i).filter(i=>i>=0);if(ok.length<h.length*.8)return false;
@@ -1264,14 +1267,14 @@ addEventListener('online',()=>{if(view==='result')runHeights()});
 const pace=(ms,m)=>m>=20?fmt(ms/m*1000):null,ht=m=>nice(Math.round(m))+' m';
 const legName=l=>l.i<0?'After the last control':C.cps[l.i].note?esc(C.cps[l.i].note):'Control '+(l.i+1);
 // Distance beyond the straight lines between controls, over the legs that have both
-function extra(){const q=V.st.legs.filter(l=>l.line&&l.dist!=null);if(V.mode==='check'||!q.length)return null;const a=q.reduce((t,l)=>t+l.line,0);return{m:Math.max(0,q.reduce((t,l)=>t+l.dist,0)-a),line:a}}
+function extra(){const q=V.st.legs.filter(l=>l.line&&l.dist!=null);if(noRoute(V)||!q.length)return null;const a=q.reduce((t,l)=>t+l.line,0);return{m:Math.max(0,q.reduce((t,l)=>t+l.dist,0)-a),line:a}}
 function bestLine(){
   if(V.found!==V.total)return '';
   const q=hist.filter(h=>h.id!==V.id&&h.key===V.key&&h.found===h.total&&h.start<V.start).map(h=>h.end-h.start);if(!q.length)return '';
   const d=Math.min(...q)-(V.end-V.start);return d>=1000?`Your best yet on this course, by ${fmt(d)}`:d>-1000?'Level with your best on this course':`${fmt(-d)} behind your best on this course`;
 }
 function statsHTML(){
-  const s=V.st,chk=V.mode==='check',x=extra(),p=!chk&&s.dist&&pace(V.end-V.start,s.dist),h=s.up!=null,o=[];
+  const s=V.st,chk=noRoute(V),x=extra(),p=!chk&&s.dist&&pace(V.end-V.start,s.dist),h=s.up!=null,o=[];
   const add=(k,v)=>o.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`);
   if(s.dist!=null)add('Distance',km(s.dist));
   if(h){add('Climb',ht(s.up));add('Descent',ht(s.down))}
@@ -1279,12 +1282,12 @@ function statsHTML(){
   if(x)add('Extra distance',km(x.m));
   if(s.still!=null&&!chk)add('Standing still',s.still<15000?'None':fmt(s.still));
   add('Controls',`${V.punches.length} of ${C.cps.length}`);
-  if(chk)add('Wrong checks',V.misses||0);
-  add('Peeks',V.peeks);if(h)add('Highest point',ht(s.hi));
-  return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}`;
+  if(V.mode==='check')add('Wrong checks',V.misses||0);
+  if(!V.via)add('Peeks',V.peeks);if(h)add('Highest point',ht(s.hi));
+  return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${s.gap?`<p class="note" style="margin-top:6px">The watch lost track of you for ${fmt(s.gap)}, while Kontour was closed or had no GPS. Your route goes straight across those gaps, so you went further than this.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}`;
 }
 function legsHTML(){
-  const s=V.st,L_=s.legs,chk=V.mode==='check',real=L_.filter(l=>l.i>=0),mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),d=L_.some(l=>l.dist!=null),h=s.up!=null,tags=new Map();
+  const s=V.st,L_=s.legs,chk=noRoute(V),real=L_.filter(l=>l.i>=0),mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),d=L_.some(l=>l.dist!=null),h=s.up!=null,tags=new Map();
   const tag=(t,f,min)=>{const q=real.filter(l=>f(l)!=null);if(q.length<2)return;const b=q.reduce((a,l)=>f(l)>f(a)?l:a);if(f(b)>min)tags.set(b,[...(tags.get(b)||[]),t])};
   if(d&&!chk){tag('Fastest pace',l=>l.dist>=20?l.dist/(l.t1-l.t0):null,0);tag('Straightest',l=>l.line>=50&&l.dist!=null?-l.dist/l.line:null,-9)}
   if(h)tag('Most climb',l=>l.up,5);
@@ -1292,7 +1295,7 @@ function legsHTML(){
     return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':l.i+1}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${p?`<small>${p} per km</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
   C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${legName({i})}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
   const map_=V.track.length>1;
-  return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
+  return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':V.via&&!V.route?'The watch has no route for this run. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
 }
 function resultHTML(){
   if(!V.st)V.st=runStats(V);heightMsg=V.st.prof||!V.track.length?'':'Working out the climb…';
@@ -1302,7 +1305,7 @@ function resultHTML(){
   <section class="rhero"><p class="rlabel">${all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1>
   <div class="bigtime">${fmt(V.end-V.start)}</div>${best?`<p class="rbest">${best}</p>`:''}
   <div id="prof"></div>
-  <div class="rread"><span id="rread"></span>${V.track.length>2&&V.mode!=='check'?'<button class="btn" data-a="replay" id="rplay">Replay</button>':''}</div></section>
+  <div class="rread"><span id="rread"></span>${V.track.length>2&&!noRoute(V)?'<button class="btn" data-a="replay" id="rplay">Replay</button>':''}</div></section>
   <div id="rstats">${statsHTML()}</div>
   <div id="post" style="margin-top:18px">${postHTML()}</div>
   <h2 class="sec">Leg by leg</h2><div id="rlegs">${legsHTML()}</div>
@@ -1329,7 +1332,7 @@ function dotOff(){if(replayT){cancelAnimationFrame(replayT);replayT=null;const b
 // Show one moment of the run, d metres along it, on the map and the profile together
 function showAt(d,t){
   const T=V.track,s=V.st,tot=s.dist||1;
-  if(T.length>1){const D=showAt.T===T?showAt.D:(showAt.T=T,showAt.D=cum(T)),ll=[lerp(D,T.map(p=>p[0]),d),lerp(D,T.map(p=>p[1]),d)];if(t==null&&V.mode!=='check')t=lerp(D,T.map(p=>p[2]),d);
+  if(T.length>1){const D=showAt.T===T?showAt.D:(showAt.T=T,showAt.D=cum(T)),ll=[lerp(D,T.map(p=>p[0]),d),lerp(D,T.map(p=>p[1]),d)];if(t==null&&!noRoute(V))t=lerp(D,T.map(p=>p[2]),d);
     if(dotMk)dotMk.setLatLng(ll);else dotMk=L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="walker"></div>',iconSize:[24,24]})}).addTo(map)}
   const c=$('#pcur');if(c&&s.prof){c.setAttribute('visibility','visible');c.setAttribute('transform',`translate(${d/tot*$('#prof').clientWidth} 0)`)}
   readout([t!=null?fmt(t-V.start):'',km(d),s.prof?ht(lerp(s.prof.map(p=>p[0]),s.prof.map(p=>p[1]),d)):''].filter(Boolean).join(', '));
@@ -1363,8 +1366,8 @@ function pickLeg(k){
   drawProf();fitRun();drawCourse();
 }
 function resultText(){
-  const st=V.st||runStats(V),chk=V.mode==='check',x=l=>[l.dist!=null?km(l.dist):'',l.up!=null?`up ${ht(l.up)}, down ${ht(l.down)}`:''].filter(Boolean).join(', '),all=x(st);
-  return `${C.name}: ${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${chk?', '+(V.misses||0)+' wrong checks':''}, ${V.peeks} peeks\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
+  const st=V.st||runStats(V),chk=noRoute(V),x=l=>[l.dist!=null?km(l.dist):'',l.up!=null?`up ${ht(l.up)}, down ${ht(l.down)}`:''].filter(Boolean).join(', '),all=x(st);
+  return `${C.name}: ${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}${V.via?'':`, ${V.peeks} peeks`}\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
 }
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
@@ -1455,7 +1458,7 @@ function othersHTML(vs,limit){
 function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by controls found, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
 // 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
 async function sendRun(h){
-  const body={run_id:h.id+'-'+h.start.toString(36),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted};
+  const body={run_id:runId(h),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted};
   const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);
   try{const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body),signal:ab.signal});return r.ok||r.status===409?'ok':r.status>=500||r.status===429||r.status===408?'retry':'error '+r.status}
   catch(e){return 'retry'}finally{clearTimeout(tm)}
@@ -1769,6 +1772,49 @@ async function watchPut(o,force){
   if(!a.ok)return 'retry';if(a.j!==true)return 'gone';
   if(o.link===w){w.sent=sig;LS.set(o.key,w)}return 'ok';
 }
+// ---------- runs done on the watch ----------
+// The watch leaves each finished run under its code. They become ordinary runs here, marked via:'amazfit'.
+// The route comes as text: lat.lng.seconds steps in base 36, in 1/100000 degrees, with ! after a stretch with no GPS.
+function readRoute(s,start){
+  let a=0,b=0,c=0;const o=[];
+  for(const x of String(s||'').split('_')){if(!x)continue;const g=x[0]==='!',q=(g?x.slice(1):x).split('.').map(v=>parseInt(v,36));if(q.length!==3||q.some(v=>!isFinite(v)))return[];
+    a+=q[0];b+=q[1];c+=q[2];if(Math.abs(a)>9e6||Math.abs(b)>18e6||o.length>5000)return[];o.push(g?[a/1e5,b/1e5,start+c*1000,1]:[a/1e5,b/1e5,start+c*1000])}
+  return o;
+}
+function runFromWatch(r,via){
+  const num=v=>typeof v==='number'&&isFinite(v),m=/^(w[a-z0-9]{1,12})-[a-z0-9]{1,12}$/.exec(r&&r.id||''),k=r&&r.course;
+  if(!m||!num(r.start)||!num(r.end)||r.end<r.start||!k||!Array.isArray(k.cps)||!k.cps.length||k.cps.length>300||!Array.isArray(r.punches))return null;
+  const pt=p=>p&&num(p.lat)&&num(p.lng)?{lat:p.lat,lng:p.lng}:null,cps=k.cps.map(p=>{const q=pt(p);return q&&{...q,note:String(p.note||'').slice(0,60)}});if(cps.includes(null))return null;
+  const st=pt(k.start),c={name:String(k.name||'Course').slice(0,60),ordered:!!k.ordered,radius:Math.min(500,Math.max(5,+k.radius||25)),cps,...(st?{start:st}:{})},key=keyOf(c),own=lib.find(x=>keyOf(x)===key);
+  const seen=new Set(),punches=r.punches.filter(p=>p&&Number.isInteger(p.i)&&p.i>=0&&p.i<cps.length&&num(p.t)&&!seen.has(p.i)&&seen.add(p.i)).map(p=>({i:p.i,t:p.t})),track=readRoute(r.route,r.start),route=track.length>1;
+  const v={id:m[1],cid:own?own.id:'',key,start:r.start,end:r.end,found:punches.length,total:cps.length,mode:'check',misses:Math.max(0,Math.min(999,Math.round(+r.misses||0))),peeks:0,assisted:false,posted:false,via,...(route?{route}:{}),
+    punches,skips:(Array.isArray(r.skips)?r.skips:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<cps.length),track:route?track:[],course:{id:own?own.id:'',...c}};
+  v.st=runStats(v);if(route)v.dist=v.st.dist;return v;
+}
+const runId=h=>h.id+'-'+h.start.toString(36); // the same on the watch and here, so a run can't be posted twice
+let collecting=false;
+async function collectRuns(){
+  if(collecting||SIM||!navigator.onLine||document.visibilityState!=='visible')return;collecting=true;let n=0;
+  try{
+    for(const[k,o]of Object.entries(WATCHES))for(let more=true;more&&o.link;){
+      const w=o.link,a=await post('/rest/v1/rpc/watch_runs_get',{c:w.c,since:w.runsAt||null});if(!a.ok||!Array.isArray(a.j)||o.link!==w)break;
+      for(const x of a.j){const v=runFromWatch(x.run,k);if(v&&!hist.some(h=>h.id===v.id)&&!dels['run:'+v.id]){hist.push(v);n++}}
+      more=a.j.length===20;if(a.j.length){hist.sort((p,q)=>q.start-p.start);saveHist();w.runsAt=a.j[a.j.length-1].at;LS.set(o.key,w)}
+    }
+    // did the watch put any of them on the leaderboard?
+    const q=hist.filter(h=>h.via&&!h.posted&&!h.queued&&Date.now()-h.start<30*864e5).slice(0,40);let p=0;
+    if(q.length){const r=await fetch(`${SB}/rest/v1/results?run_id=in.(${q.map(h=>encodeURIComponent(runId(h))).join(',')})&select=run_id,runner`,{headers:sbH});
+      if(r.ok)for(const x of await r.json()){const h=q.find(h=>runId(h)===x.run_id);if(h){h.posted=true;h.runner=x.runner;h.updated=Date.now();p++}}if(p)saveHist()}
+    if(n||p){refreshActs();if(view==='course'&&$('#sheet').hidden){const e=$('.sheetpage'),y=e?e.scrollTop:0;render();const f=$('.sheetpage');if(f)f.scrollTop=y}
+      if(view==='result'&&V.via&&V.posted&&$('#post'))$('#post').innerHTML=postHTML()}
+    if(n&&view!=='run')toast(n>1?n+' new runs from your watch, in Activities':'New run from your watch, in Activities');
+  }catch(e){}
+  collecting=false;
+}
+addEventListener('online',()=>collectRuns());
+document.addEventListener('visibilitychange',()=>collectRuns());
+setInterval(()=>{if(watchLinked().length&&['home','course','acts'].includes(view))collectRuns()},60000);
+setTimeout(collectRuns,1500);
 function watchesSheet(){
   sheet(`<h2>Watch</h2><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name+(w.link?' <span class="dot ok"></span>':''),w.link?'Linked. '+(listed().length?listed().length+(listed().length>1?' courses':' course')+' on it':'No courses on it yet'):'Link it with the code the watch shows','watchOne',{k})).join('')}</div><p class="note">The Garmin app is still being tested and isn’t in the Garmin store yet.</p><div class="mrows">${mrow('help','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}</div>`);menuPage('menu');
 }
@@ -1794,7 +1840,7 @@ async function watchDo(b,code){
     r=await watchPush(o,true);
   }catch(x){}
   if(r==='ok'){
-    LS.set(o.key,o.link);closeSheet();if(code!=null){also=wantSend&&C&&C.id===wantSend&&view==='course';wantSend=null}
+    LS.set(o.key,o.link);closeSheet();if(code!=null){collectRuns();also=wantSend&&C&&C.id===wantSend&&view==='course';wantSend=null}
     if(also){sendToWatch();return}
     if(view==='course')render();toast(code==null?'Sent. '+o.done:'Watch linked. Now send it a course');return
   }
