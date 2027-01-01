@@ -126,7 +126,7 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .clist li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
 .clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;}
-.clist.rg .n{width:38px}
+.clist.rg .n{width:46px}
 .clist .d{flex:1}.clist .d.none{color:var(--ink2)}
 .clist .g{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -328,6 +328,7 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #there.show .rings path{animation:rise .55s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i)*55ms)}
 @keyframes rise{from{transform:scale(.2)}}
 #there .num{position:relative;font-size:min(168px,24vh);line-height:.95;font-weight:900;letter-spacing:-.05em}
+#there .num.l{font-size:min(120px,18vh)}
 #there .num.w{font-size:min(60px,10vh);letter-spacing:-.04em}
 #there .say{position:relative;font-size:27px;font-weight:800;letter-spacing:-.01em}
 #there .edge{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:40px;display:block}
@@ -385,7 +386,7 @@ body[data-view=home] #map,body[data-view=acts] #map{visibility:visible}
 .elist{position:absolute;left:0;width:var(--panel);overflow-y:auto}
 .elist ol{list-style:none;margin:0;padding:0}
 .elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 10px 6px 8px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
-.elist .rg li{grid-template-columns:24px 36px minmax(0,1fr) auto 32px}
+.elist .rg li{grid-template-columns:24px 44px minmax(0,1fr) auto 32px}
 .elist li.sel{background:var(--forest)}
 .elist li.drag{opacity:.4}
 .elist li.before{border-top-color:var(--course)}
@@ -432,7 +433,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='46';
+const VERSION='47';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -477,16 +478,21 @@ const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],n
 const PTS=10,ptsOf=p=>p.pts||PTS,cleanPts=v=>Math.min(999,Math.max(1,Math.round(+v)||PTS));
 const rogText=c=>['r'+c.rog.mins,c.rog.pen,...c.cps.map(ptsOf)].join('.');
 const allOf=c=>c.cps.reduce((t,p)=>t+ptsOf(p),0);
-// What each control is called. In a rogaine that is its points, and when that number is taken, the next one free.
-// The first control of each value gets its own number before any are bumped, so a 20 pointer is 20 however many 10s there are.
+// What each control is called. In a rogaine that is its points, and when that number is taken, the next one free
+// before the next ten: 10 to 19, 15 to 19, 100 to 109. After that it is the points with a letter: 10a, 10b, up to 10z, 10aa.
+// The first control of each value gets its own number before any are bumped, so a 15 pointer is 15 however many 10s there are.
 // Worked out each time, never stored, so everyone with the same course sees the same numbers.
 function nums(c){
   if(!c.rog)return c.cps.map((_,i)=>i+1);
   const used=new Set(),o=c.cps.map(p=>{const v=ptsOf(p);if(used.has(v))return 0;used.add(v);return v});
-  return o.map((v,i)=>{if(v)return v;let k=ptsOf(c.cps[i])+1;while(used.has(k))k++;used.add(k);return k});
+  const past={},abc=n=>(n>25?abc(Math.floor(n/26)-1):'')+String.fromCharCode(97+n%26);
+  return o.map((v,i)=>{
+    if(v)return v;const q=ptsOf(c.cps[i]),top=q-q%10+9;let k=q+1;while(k<=top&&used.has(k))k++;
+    if(k<=top){used.add(k);return k}past[q]=(past[q]??-1)+1;return q+abc(past[q]);
+  });
 }
 const ctlNo=(i,c=C)=>nums(c)[i],nextNo=()=>nums({...C,cps:[...C.cps,{}]}).pop();
-const byNo=c=>{const N=nums(c);return N.map((_,i)=>i).sort((a,b)=>N[a]-N[b])}; // control places in order of number
+const byNo=c=>{const N=nums(c);return N.map((_,i)=>i).sort((a,b)=>parseInt(N[a])-parseInt(N[b])||String(N[a]).length-String(N[b]).length||(N[a]<N[b]?-1:1))}; // control places in order of number
 const points=n=>`${nice(n)} point${n===1?'':'s'}`;
 const limitText=m=>{const h=Math.floor(m/60),x=m%60;return [h?h+' h':'',x?x+' min':''].filter(Boolean).join(' ')};
 const orderWord=c=>c.rog?'Rogaine':c.ordered?'In order':'Any order';
@@ -851,7 +857,7 @@ const EDGE='<svg class="edge" viewBox="0 0 390 40" preserveAspectRatio="none" ar
 // Shown on reaching a control. It clears itself, or on a tap anywhere.
 function there(o){
   const f=$('#there');
-  f.innerHTML=`<div class="top">${wide()?RINGS.replace('slice','meet'):RINGS}${EDGE}<div class="num${o.word?' w':''}">${esc(o.big)}</div><div class="say">${esc(o.say)}</div></div><div class="low"><div class="lr"><div><div class="tt">${o.time}</div><div class="lt">${esc(o.leg)}</div></div><div>${esc(o.count)}</div></div>${o.next?`<button class="on">${esc(o.next)}</button>`:''}</div>`;
+  f.innerHTML=`<div class="top">${wide()?RINGS.replace('slice','meet'):RINGS}${EDGE}<div class="num${o.word?' w':String(o.big).length>3?' l':''}">${esc(o.big)}</div><div class="say">${esc(o.say)}</div></div><div class="low"><div class="lr"><div><div class="tt">${o.time}</div><div class="lt">${esc(o.leg)}</div></div><div>${esc(o.count)}</div></div>${o.next?`<button class="on">${esc(o.next)}</button>`:''}</div>`;
   f.className='show';clearTimeout(there.t);there.t=setTimeout(thereOff,o.ms||5000);
 }
 const thereOff=()=>{clearTimeout(there.t);$('#there').className=''};
@@ -1069,7 +1075,7 @@ function courseSettings(){
   <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered||C.rog?'':'checked'}><span><b>Any order</b><small>Find every control, in whatever order you like. Fastest time wins.</small></span></label>
   <label class="opt"><input type="radio" name="ord" value="r" ${C.rog?'checked':''}><span><b>Rogaine</b><small>Any order, with points for each control and a time limit. Most points wins.</small></span></label></fieldset>
   <div id="rogSet" ${C.rog?'':'hidden'}><div class="pair"><label class="lbl">Time limit<select id="sMins" class="field">${opts(MINS,C.rog?C.rog.mins:120,limitText)}</select></label><label class="lbl">Each minute late<select id="sPen" class="field">${opts([0,1,2,5,10,20,50],C.rog?C.rog.pen:10,n=>n?'−'+points(n):'No penalty')}</select></label></div>
-  <p class="note" style="margin-top:8px">Everyone finishes back at the start triangle. Controls are worth ${PTS} points until you change them: ${wide()?'type the points beside each control in the list':'tap a control on the map to set its points'}. A control’s number is its points. If that number is taken it gets the next one free, so two controls worth 10 are 10 and 11.</p></div>
+  <p class="note" style="margin-top:8px">Everyone finishes back at the start triangle. Controls are worth ${PTS} points until you change them: ${wide()?'type the points beside each control in the list':'tap a control on the map to set its points'}. A control’s number is its points. If that number is taken it gets the next one free, so controls worth 10 go from 10 to 19, then 10a, 10b and so on.</p></div>
   <label class="lbl">Punch radius<select id="sRad" class="field">${[10,15,20,25,30,40,50,75,100].map(r=>`<option value="${r}" ${r===C.radius?'selected':''}>${r} m</option>`).join('')}</select></label>
   <p class="note">Moving controls, or changing points or these settings, starts a fresh leaderboard. Earlier results are listed separately below it.</p>
   <p class="note">How close you need to get for a control to count. Phone GPS is usually within 5–15 m in the open and worse under bush, so 20–30 m suits most courses.</p>
@@ -1322,7 +1328,7 @@ function lookInfo(){
   if(view!=='look'||!$('#lkNext'))return;
   const i=lookSel,p=i===-1?C.start:C.cps[i],put=(q,h)=>{const e=$(q);if(e.was!==h){e.was=h;e.innerHTML=h}};
   const age=last?Date.now()-last.t:0,old=lookOld(),where=!p?'':!last?'':`${km(dist(last.lat,last.lng,p.lat,p.lng))} ${wayTo(last,p)} of ${old?'where you were':'you'}`;
-  put('#lkNext',p?`${i<0?'':`<span class="cn${ctlNo(i)>99?' l':''}">${ctlNo(i)}</span>`}<span>${i<0?'Start':p.note?esc(p.note):'Control '+ctlNo(i)}${C.rog&&i>=0?', '+points(ptsOf(p)):''}<small>${where||'Distance shows once GPS finds you'}</small></span>`
+  put('#lkNext',p?`${i<0?'':`<span class="cn${String(ctlNo(i)).length>2?' l':''}">${ctlNo(i)}</span>`}<span>${i<0?'Start':p.note?esc(p.note):'Control '+ctlNo(i)}${C.rog&&i>=0?', '+points(ptsOf(p)):''}<small>${where||'Distance shows once GPS finds you'}</small></span>`
     :`<span>${esc(C.name)}<small>Just viewing. There’s no clock and nothing is saved.</small></span>`);
   const ago=age<90000?Math.round(age/1000)+' seconds':age<5400000?Math.round(age/60000)+' minutes':'over an hour';
   put('#lkGps',`<span class="dot ${old||lookErr?lookErr?'bad':'':last.acc<=15?'ok':last.acc<=40?'mid':'bad'}"></span><span>${lookErr?esc(lookErr):!last?'Finding you…':old?`Finding you. The grey dot is from ${ago} ago`:`${map.getBounds().contains([last.lat,last.lng])?`You’re the blue dot, GPS ±${Math.round(last.acc)} m`:'You’re outside this view. Tap Find me'}`}</span>`);
@@ -2750,7 +2756,7 @@ const FT={north:84,list:180,base:27,row:3.9};
 function footPlan(mw,ph){
   const list=byNo(C).map(i=>({n:ctlNo(i),t:C.cps[i].note})).filter(x=>x.t);if(!list.length)return{h:FT.base,list,cols:0};
   const g=document.createElement('canvas').getContext('2d');g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;
-  const w=Math.min(70,Math.max(30,Math.max(...list.map(x=>g.measureText(x.t).width))/px(1)+10)),n=list.length,plans=[];
+  const w=Math.min(70,Math.max(30,Math.max(...list.map(x=>g.measureText(x.t).width))/px(1)+(C.rog?12.5:10))),n=list.length,plans=[];
   const side=Math.floor((mw-FT.list+4)/w);if(side>0){const rows=Math.ceil(n/side);plans.push({h:Math.max(FT.base,5+rows*FT.row),list,cols:side,rows,w,x:FT.list,y:0})}
   const cols=Math.max(1,Math.floor((mw+4)/w)),rows=Math.min(Math.ceil(n/cols),Math.max(3,Math.floor((ph*.32-FT.base-7)/FT.row)));plans.push({h:FT.base+6.5+rows*FT.row,list,cols,rows,w,x:0,y:FT.base+1.5});
   return plans.sort((a,b)=>a.h-b.h)[0];
@@ -3138,7 +3144,7 @@ async function renderPrint(o,prog){
     g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
     F.list.slice(0,max).forEach((q,j)=>{const x=lx+px(Math.floor(j/F.rows)*F.w),y=ly+px(4.8+(j%F.rows)*FT.row);
       g.font=`800 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
-      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(C.rog?7:5.5),y,px(F.w-(C.rog?9:7.5)))});
+      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(C.rog?8:5.5),y,px(F.w-(C.rog?10:7.5)))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{lidar:clean?lidar:null,pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
