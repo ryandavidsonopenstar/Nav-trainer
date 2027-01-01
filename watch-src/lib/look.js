@@ -3,14 +3,14 @@ import { px } from '@zos/utils'
 
 export const K = {
   paper: 0xffffff, ink: 0x14201a, deep: 0x0b3442, snow: 0xfff4dc, summit: 0xef7f35, clay: 0xf6b93b,
-  purple: 0xa3238e, lilac: 0xe58fd5, grey: 0xaab5ae, dim: 0x5f6963, card: 0x1c2620, press: 0x2f3b34,
+  purple: 0xa3238e, lilac: 0xe58fd5, grey: 0xaab5ae, dim: 0x5f6963, rest: 0x8b958f, card: 0x1c2620, press: 0x2f3b34,
   bad: 0xc8102e, warn: 0xffd23f, contour: 0xd98a45,
 }
 export const FONT = 'fonts/overpass.ttf'
 export function text(o) {
   return hmUI.createWidget(hmUI.widget.TEXT, {
     x: px(o.x), y: px(o.y), w: px(o.w), h: px(o.h), text: o.text || '', color: o.color === undefined ? K.paper : o.color,
-    text_size: px(o.size), align_h: o.left ? hmUI.align.LEFT : o.right ? hmUI.align.RIGHT : hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V,
+    text_size: px(o.size), align_h: o.left ? hmUI.align.LEFT : o.right ? hmUI.align.RIGHT : hmUI.align.CENTER_H, align_v: o.top ? hmUI.align.TOP : hmUI.align.CENTER_V,
     text_style: o.wrap ? hmUI.text_style.WRAP : hmUI.text_style.ELLIPSIS, font: FONT,
   })
 }

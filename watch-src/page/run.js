@@ -9,7 +9,7 @@ import { K, text, button, rect, circle, show, setText, remove, later } from '../
 import { store } from '../lib/store'
 import { fmt, nextIdx, remaining, target, fixFrom, judge } from '../lib/core'
 
-const REST_AFTER = 30000 // then only a dim clock, to save the battery
+const REST_AFTER = 30000 // then only a dim clock and the next clue, to save the battery
 const GIVE_UP = 25000 // longest wait for GPS after pressing check
 const GIVE_UP_COLD = 45000 // the same, when GPS hasn't found you since the app was opened
 const BYE = 1800 // how long the leaving message shows
@@ -63,11 +63,12 @@ Page(BasePage({
     S.foot = text({ x: 90, y: 374, w: 300, h: 34, size: 24, color: K.grey })
     S.gps = text({ x: 130, y: 408, w: 220, h: 32, size: 21, color: K.grey })
     b.push(S.tm, S.ring[0], S.ring[1], S.num, S.name, S.btn, S.foot, S.gps)
-    // resting face: a dim clock on black
+    // resting face: a dim clock and the next clue on black. A clue is up to 60 letters, which fits in four lines
     const cover = rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 })
-    S.rtm = text({ x: 40, y: 170, w: 400, h: 100, size: 84, color: K.dim })
-    S.rnx = text({ x: 90, y: 270, w: 300, h: 44, size: 30, color: K.dim })
-    S.rest.push(cover, S.rtm, S.rnx)
+    S.rtm = text({ x: 60, y: 84, w: 360, h: 100, size: 84, color: K.dim })
+    S.rnx = text({ x: 90, y: 186, w: 300, h: 42, size: 30, color: K.dim })
+    S.rcl = text({ x: 60, y: 236, w: 360, h: 164, size: 32, color: K.rest, wrap: true, top: true })
+    S.rest.push(cover, S.rtm, S.rnx, S.rcl)
     S.rest.forEach((w) => w.addEventListener(hmUI.event.CLICK_UP, later(() => this.touch())))
     show(S.rest, false)
     this.info(); this.tick()
@@ -77,6 +78,7 @@ Page(BasePage({
     setText(S.num, i >= 0 ? String(i + 1) : String(remaining(R).length))
     setText(S.name, i >= 0 ? R.course.cps[i].note || 'Control ' + (i + 1) : 'left, in any order')
     setText(S.rnx, i >= 0 ? 'Next: ' + (i + 1) : remaining(R).length + ' left')
+    setText(S.rcl, i >= 0 ? R.course.cps[i].note || '' : 'in any order')
     this.foot()
   },
   foot() { const S = this.state; setText(S.foot, S.R.punches.length + ' of ' + target(S.R) + ' found') },
