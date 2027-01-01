@@ -60,7 +60,7 @@ export function lengthOf(c) {
   return d
 }
 
-// ---- a run: {id, course, start, punches:[{i,t}], skips:[], misses, end?} ----
+// ---- a run: {id, course, start, punches:[{i,t}], skips:[], misses, wrong:[[lat,lng,t,i]]?, end?} ----
 export const remaining = (R) => R.course.cps.map((_, i) => i).filter((i) => !R.punches.some((p) => p.i === i) && !R.skips.includes(i))
 export const nextIdx = (R) => { const r = remaining(R); return r.length ? r[0] : -1 }
 export const target = (R) => R.course.cps.length - R.skips.length
@@ -151,6 +151,6 @@ export function addToRoute(T, seen, now, start, force) {
 }
 // What goes to Kontour for the finish page. It isn't the leaderboard post, which you choose to make.
 export const runOf = (R, route) => ({
-  id: R.id, key: R.course.key, start: R.start, end: R.end, punches: R.punches, skips: R.skips, misses: Math.min(999, R.misses || 0),
+  id: R.id, key: R.course.key, start: R.start, end: R.end, punches: R.punches, skips: R.skips, misses: Math.min(999, R.misses || 0), wrong: R.wrong || [],
   course: { name: R.course.name, ordered: R.course.ordered, radius: R.course.radius, cps: R.course.cps, start: R.course.start || null }, route: route || '',
 })
