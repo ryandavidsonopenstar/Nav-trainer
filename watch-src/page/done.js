@@ -29,7 +29,7 @@ Page(BasePage({
     else if (R.post === 'wait') { note('Waiting for your phone. It will post next time you open Kontour here.', K.clay); w.push(button({ x: 130, y, w: 220, h: 68, text: 'Try now', tap: () => this.send() })); y += 82 }
     else if (R.post === 'refused') note('The leaderboard didn’t accept this run.', 0xff8f9c)
     else if (!R.punches.length) note('No controls found, so there’s nothing to post.')
-    else if (!who) note('To post, add your name in Kontour under Amazfit watch.')
+    else if (!who) note('To post, add your name in Kontour under Menu, then Watch.')
     else { w.push(button({ x: 70, y, w: 340, h: 84, text: 'Post result', size: 33, bg: K.purple, press: 0x7d186c, tap: () => this.send() })); y += 100 }
     const sp = splits(R), mx = Math.max(1, ...sp.map((s) => s.leg))
     for (const s of sp) {
