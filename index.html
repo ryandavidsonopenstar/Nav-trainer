@@ -3138,7 +3138,7 @@ async function renderPrint(o,prog){
     g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
     F.list.slice(0,max).forEach((q,j)=>{const x=lx+px(Math.floor(j/F.rows)*F.w),y=ly+px(4.8+(j%F.rows)*FT.row);
       g.font=`800 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
-      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
+      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(C.rog?7:5.5),y,px(F.w-(C.rog?9:7.5)))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{lidar:clean?lidar:null,pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
