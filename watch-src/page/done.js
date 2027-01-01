@@ -12,7 +12,7 @@ Page(BasePage({
   build() {
     if (hmUI.setStatusBarVisible) hmUI.setStatusBarVisible(false)
     if (!store.last()) { replace({ url: 'page/home' }); return }
-    this.draw()
+    this.share()
     if (!store.runner()) this.request({ method: 'courses' }, { timeout: 15000 }).then((a) => { store.setRunner(a.runner || ''); if (!this.state.dead && a.runner) this.draw() }, () => {})
   },
   onDestroy() { this.state.dead = true },
@@ -31,6 +31,8 @@ Page(BasePage({
     else if (!R.punches.length) note('No controls found, so there’s nothing to post.')
     else if (!who) note('To post, add your name in Kontour under Menu, then Watch.')
     else { w.push(button({ x: 70, y, w: 340, h: 84, text: 'Post result', size: 33, bg: K.purple, press: 0x7d186c, tap: () => this.send() })); y += 100 }
+    if (R.up === 'ok') note('Open Kontour on your phone for the map and stats.')
+    else if (R.up === 'wait') note(S.up ? 'Sending the map and stats to your phone…' : 'The map and stats go to your phone next time you open Kontour here.')
     const sp = splits(R), mx = Math.max(1, ...sp.map((s) => s.leg))
     for (const s of sp) {
       const slow = sp.length > 1 && s.leg === mx
@@ -43,6 +45,14 @@ Page(BasePage({
     y += 10
     w.push(button({ x: 130, y, w: 220, h: 72, text: 'Done', tap: () => replace({ url: 'page/home' }) }))
     w.push(text({ x: 0, y: y + 72, w: 480, h: 80, size: 20, text: '' }))
+  },
+  // the run itself goes across without asking. It only reaches your own Kontour
+  async share() {
+    const S = this.state
+    S.up = true; this.draw()
+    await flush(this)
+    S.up = false
+    if (!S.dead) this.draw()
   },
   async send() {
     const S = this.state, R = store.last()

@@ -30,6 +30,14 @@ async function collect() {
   put('state', { linked: !!g.linked, courses, runner: g.runner || '' })
 }
 
+// Leave a finished run under the watch's code, where Kontour picks it up for the finish page.
+async function sendRun(r) {
+  if (!get('code', '')) await collect()
+  const a = await post('/rest/v1/rpc/watch_run_put', { c: get('code', ''), r }), s = a.status
+  if (s === 400 || s === 413 || s === 422) return 'refused'
+  return (!s || (s >= 200 && s < 300)) && value(a.body) === true ? 'ok' : 'retry'
+}
+
 AppSideService(BaseSideService({
   onInit() {},
   onRequest(req, res) {
@@ -41,6 +49,8 @@ AppSideService(BaseSideService({
       post('/rest/v1/results', req.params, { Prefer: 'return=minimal' }).then(
         (r) => { const s = r.status; res(null, { state: (s >= 200 && s < 300) || s === 409 ? 'ok' : !s || s >= 500 || s === 429 || s === 408 ? 'retry' : 'refused' }) },
         () => res(null, { state: 'retry' }))
+    } else if (req.method === 'run') {
+      sendRun(req.params).then((state) => res(null, { state }), () => res(null, { state: 'retry' }))
     }
   },
   onRun() {}, onDestroy() {},
