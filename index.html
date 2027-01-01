@@ -126,6 +126,7 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .clist li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
 .clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;}
+.clist.rg .n{width:38px}
 .clist .d{flex:1}.clist .d.none{color:var(--ink2)}
 .clist .g{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -384,6 +385,7 @@ body[data-view=home] #map,body[data-view=acts] #map{visibility:visible}
 .elist{position:absolute;left:0;width:var(--panel);overflow-y:auto}
 .elist ol{list-style:none;margin:0;padding:0}
 .elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 10px 6px 8px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
+.elist .rg li{grid-template-columns:24px 36px minmax(0,1fr) auto 32px}
 .elist li.sel{background:var(--forest)}
 .elist li.drag{opacity:.4}
 .elist li.before{border-top-color:var(--course)}
@@ -430,7 +432,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='45';
+const VERSION='46';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -475,6 +477,16 @@ const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],n
 const PTS=10,ptsOf=p=>p.pts||PTS,cleanPts=v=>Math.min(999,Math.max(1,Math.round(+v)||PTS));
 const rogText=c=>['r'+c.rog.mins,c.rog.pen,...c.cps.map(ptsOf)].join('.');
 const allOf=c=>c.cps.reduce((t,p)=>t+ptsOf(p),0);
+// What each control is called. In a rogaine that is its points, and when that number is taken, the next one free.
+// The first control of each value gets its own number before any are bumped, so a 20 pointer is 20 however many 10s there are.
+// Worked out each time, never stored, so everyone with the same course sees the same numbers.
+function nums(c){
+  if(!c.rog)return c.cps.map((_,i)=>i+1);
+  const used=new Set(),o=c.cps.map(p=>{const v=ptsOf(p);if(used.has(v))return 0;used.add(v);return v});
+  return o.map((v,i)=>{if(v)return v;let k=ptsOf(c.cps[i])+1;while(used.has(k))k++;used.add(k);return k});
+}
+const ctlNo=(i,c=C)=>nums(c)[i],nextNo=()=>nums({...C,cps:[...C.cps,{}]}).pop();
+const byNo=c=>{const N=nums(c);return N.map((_,i)=>i).sort((a,b)=>N[a]-N[b])}; // control places in order of number
 const points=n=>`${nice(n)} point${n===1?'':'s'}`;
 const limitText=m=>{const h=Math.floor(m/60),x=m%60;return [h?h+' h':'',x?x+' min':''].filter(Boolean).join(' ')};
 const orderWord=c=>c.rog?'Rogaine':c.ordered?'In order':'Any order';
@@ -608,7 +620,7 @@ function drawPins(){
     if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
     L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
 }
-const ptsTag=p=>C.rog?`<small>${ptsOf(p)} pts</small>`:'';
+const ptsTag=(p,no)=>C.rog&&no!==ptsOf(p)?`<small>${ptsOf(p)} pts</small>`:'';
 function drawCourse(){
   if(m3)draw3();
   const ran=view==='result'||view==='card';if(view!=='result')dotOff();
@@ -632,9 +644,9 @@ function drawCourse(){
     tm.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=-1;selStart=true;placingStart=false;drawCourse();editBar()}else if(lk)lookPick(-1);else if(SIM&&view==='run')simTo(L.latLng(C.start.lat,C.start.lng))});
     if(ed){tm.on('dragstart',pushUndo);tm.on('dragend',()=>{const p=tm.getLatLng();C.start={lat:p.lat,lng:p.lng};selStart=true;sel=-1;saveC();drawCourse();editBar()})}
   }
-  C.cps.forEach((c,i)=>{
+  const N=nums(C);C.cps.forEach((c,i)=>{
     const cls='ctl'+(done.has(i)?' done':'')+(i===hot?' sel':'')+(C.ordered&&n>1&&i===n-1?' fin':'');
-    const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}"><i>${i+1}${ptsTag(c)}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),draggable:ed,keyboard:false}).addTo(courseLayer);
+    const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}"><i>${N[i]}${ptsTag(c,N[i])}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),draggable:ed,keyboard:false}).addTo(courseLayer);
     m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(lk)lookPick(i);else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
     if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
   });
@@ -786,7 +798,7 @@ function draw3(){
     const k=new G.Marker({element:el,draggable:true,opacityWhenCovered:'0.35'}).setLngLat([m.lng,m.lat]).addTo(g);
     k.on('dragend',()=>{const c=k.getLngLat();insertCtl(m.i,c.lat,c.lng)});mk3.push(k);
   });
-  C.cps.forEach((c,i)=>add(c,`<div class="ctl${i===sel?' sel':''}${C.ordered&&n>1&&i===n-1?' fin':''}" style="background:rgba(255,255,255,.35)"><i>${i+1}${ptsTag(c)}</i></div>`,()=>{sel=i;selStart=false},(a,b)=>{c.lat=a;c.lng=b}));
+  const N=nums(C);C.cps.forEach((c,i)=>add(c,`<div class="ctl${i===sel?' sel':''}${C.ordered&&n>1&&i===n-1?' fin':''}" style="background:rgba(255,255,255,.35)"><i>${N[i]}${ptsTag(c,N[i])}</i></div>`,()=>{sel=i;selStart=false},(a,b)=>{c.lat=a;c.lng=b}));
   if(C.start)add(C.start,`<svg width="44" height="44" viewBox="0 0 44 44" style="display:block"><polygon points="22,5 36.7,30.5 7.3,30.5" fill="rgba(255,255,255,.35)" stroke="${selStart?'#ff6a00':'#a3238e'}" stroke-width="${selStart?5:3.2}" stroke-linejoin="round"/></svg>`,()=>{sel=-1;selStart=true},(a,b)=>{C.start={lat:a,lng:b}});
 }
 // bring a point into view on whichever map is showing
@@ -816,7 +828,7 @@ map.on('dragstart',()=>{if(lookFollow){lookFollow=false;lookInfo()}});
 const PLUS='<div class="mid"><b><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></b></div>';
 function insertCtl(i,lat,lng){
   pushUndo();C.cps.splice(i,0,{lat,lng,note:''});sel=i;selStart=false;placingStart=false;saveC();drawCourse();editBar();
-  toast(`Added control ${i+1}`);
+  toast(`Added control ${ctlNo(i)}`);
 }
 // legs long enough on screen to have room for a +
 function legMids(px_){
@@ -969,7 +981,7 @@ function courseHTML(){
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}${h.off?', started elsewhere':''}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
-  <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}${C.rog?`<br><b>${points(ptsOf(p))}</b>`:''}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
+  <ol class="clist${C.rog?' rg':''}">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${byNo(C).map(i=>[C.cps[i],ctlNo(i)]).map(([p,no])=>`<li><span class="n">${no}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}${C.rog?`<br><b>${points(ptsOf(p))}</b>`:''}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
   <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.<br>Kontour version ${VERSION}</p>
   </div>`;
 }
@@ -983,9 +995,9 @@ function editHTML(){
 function editWide(b,n){
   const el=$('#elist'),top=el.scrollTop,first=firstStart();
   const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
-  el.innerHTML=`<ol>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${i+1}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${i+1}">${i+1}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${i+1}">${C.rog?`<input class="lnote lpts" type="number" inputmode="numeric" min="1" max="999" step="1" data-i="${i}" value="${ptsOf(p)}" title="Points" aria-label="Points for control ${i+1}">`:`<span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span>`}<button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${i+1}" aria-label="Delete control ${i+1}">×</button></li>`).join('')}</ol>`;
+  const N=nums(C);el.innerHTML=`<ol${C.rog?' class="rg"':''}>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${N[i]}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${N[i]}">${N[i]}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${N[i]}">${C.rog?`<input class="lnote lpts" type="number" inputmode="numeric" min="1" max="999" step="1" data-i="${i}" value="${ptsOf(p)}" title="Points" aria-label="Points for control ${N[i]}">`:`<span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span>`}<button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${N[i]}" aria-label="Delete control ${N[i]}">×</button></li>`).join('')}</ol>`;
   b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'+gpxTip()}</p><div class="barrow">${first?'<button class="btn quiet" data-a="courseSettings">Course settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
-  `<p class="tip">${n?`Click the map to add control ${n+1}, or a + to add one in between. Drag a control to move it.`:'Click the map where you want control 1.'}${C.start?'':' This course still needs a start: click Place start.'}</p>
+  `<p class="tip">${n?`Click the map to add control <span id="nextNo">${nextNo()}</span>, or a + to add one in between. Drag a control to move it.`:`Click the map where you want ${C.rog?'the first control':'control 1'}.`}${C.start?'':' This course still needs a start: click Place start.'}</p>
   <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
   <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${orderWord(C)}${C.rog?`, <span id="allPts">${points(allOf(C))}</span> in ${limitText(C.rog.mins)}`:''}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
   $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;
@@ -1022,12 +1034,12 @@ function editBar(){
   }else if(selStart&&C.start){
     b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn quiet" data-a="placeStart">Move start</button><button class="btn" data-a="desel">Done</button></div>`;
   }else if(sel>=0&&sel<n){const p=C.cps[sel];
-    b.innerHTML=`<div class="selhead"><b>Control ${sel+1}</b><span class="meta">${gridRef(p)}</span></div>
+    b.innerHTML=`<div class="selhead"><b id="selNo">Control ${ctlNo(sel)}</b><span class="meta">${gridRef(p)}</span></div>
     <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">${C.rog?`
-    <div class="ptsrow"><span>Points</span><button class="btn sm quiet" data-a="ptsDown" aria-label="10 fewer points">−10</button><input id="cPts" class="field" aria-label="Points for control ${sel+1}" type="number" inputmode="numeric" min="1" max="999" step="1" value="${ptsOf(p)}"><button class="btn sm quiet" data-a="ptsUp" aria-label="10 more points">+10</button></div>`:''}
+    <div class="ptsrow"><span>Points</span><button class="btn sm quiet" data-a="ptsDown" aria-label="10 fewer points">−10</button><input id="cPts" class="field" aria-label="Points for this control" type="number" inputmode="numeric" min="1" max="999" step="1" value="${ptsOf(p)}"><button class="btn sm quiet" data-a="ptsUp" aria-label="10 more points">+10</button></div>`:''}
     <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
   }else{
-    b.innerHTML=`<p class="tip">${n?`Tap the map to add control ${n+1}, or a + to add one in between. Drag a control to move it, or tap it to edit.`:'Tap the map where you want control 1.'}${C.start?'':' This course still needs a start: tap Place start.'}</p>
+    b.innerHTML=`<p class="tip">${n?`Tap the map to add control <span id="nextNo">${nextNo()}</span>, or a + to add one in between. Drag a control to move it, or tap it to edit.`:`Tap the map where you want ${C.rog?'the first control':'control 1'}.`}${C.start?'':' This course still needs a start: tap Place start.'}</p>
     <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="addHere">Add here</button><button class="btn quiet" data-a="courseSettings">Settings</button></div>
     <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${orderWord(C)}${C.rog?`, <span id="allPts">${points(allOf(C))}</span> in ${limitText(C.rog.mins)}`:''}, ${C.radius} m punch radius.</div>`;
   }
@@ -1040,7 +1052,15 @@ function setPts(i,v,typing){
   const p=C.cps[i],n=cleanPts(v),box=$('#cPts')||document.querySelector(`.lpts[data-i="${i}"]`);if(!p)return;
   if(typing){if(!/^[1-9]\d{0,2}$/.test(v))return}else if(box)box.value=n;
   if(n===ptsOf(p))return;if(!typing||!box||!box.dataset.u)pushUndo();if(typing&&box)box.dataset.u=1;
-  p.pts=n;saveC();drawCourse();$('#undoB').disabled=false;const t=$('#allPts');if(t)t.textContent=points(allOf(C));
+  p.pts=n;saveC();drawCourse();$('#undoB').disabled=false;const t=$('#allPts');if(t)t.textContent=points(allOf(C));showNos();
+}
+// Changing points changes the numbers. Only the text is touched, so the box being typed in keeps its place.
+function showNos(){
+  const N=nums(C),h=$('#selNo'),x=$('#nextNo');if(h)h.textContent='Control '+N[sel];if(x)x.textContent=nextNo();
+  document.querySelectorAll('.numb[data-i]').forEach(b=>{
+    const no=N[+b.dataset.i],li=b.closest('li'),say=(q,t)=>{const e=li.querySelector(q);if(e)e.setAttribute('aria-label',t+no)};b.textContent=no;
+    say('.grip','Reorder control ');say('.numb','Select control ');say('.lnote:not(.lpts)','Description of control ');say('.lpts','Points for control ');say('.xb','Delete control ');li.querySelector('.xb').title='Delete control '+no;
+  });
 }
 function courseSettings(){
   sheet(`<h2>Course settings</h2>
@@ -1049,7 +1069,7 @@ function courseSettings(){
   <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered||C.rog?'':'checked'}><span><b>Any order</b><small>Find every control, in whatever order you like. Fastest time wins.</small></span></label>
   <label class="opt"><input type="radio" name="ord" value="r" ${C.rog?'checked':''}><span><b>Rogaine</b><small>Any order, with points for each control and a time limit. Most points wins.</small></span></label></fieldset>
   <div id="rogSet" ${C.rog?'':'hidden'}><div class="pair"><label class="lbl">Time limit<select id="sMins" class="field">${opts(MINS,C.rog?C.rog.mins:120,limitText)}</select></label><label class="lbl">Each minute late<select id="sPen" class="field">${opts([0,1,2,5,10,20,50],C.rog?C.rog.pen:10,n=>n?'−'+points(n):'No penalty')}</select></label></div>
-  <p class="note" style="margin-top:8px">Everyone finishes back at the start triangle. Controls are worth ${PTS} points until you change them: ${wide()?'type the points beside each control in the list':'tap a control on the map to set its points'}.</p></div>
+  <p class="note" style="margin-top:8px">Everyone finishes back at the start triangle. Controls are worth ${PTS} points until you change them: ${wide()?'type the points beside each control in the list':'tap a control on the map to set its points'}. A control’s number is its points. If that number is taken it gets the next one free, so two controls worth 10 are 10 and 11.</p></div>
   <label class="lbl">Punch radius<select id="sRad" class="field">${[10,15,20,25,30,40,50,75,100].map(r=>`<option value="${r}" ${r===C.radius?'selected':''}>${r} m</option>`).join('')}</select></label>
   <p class="note">Moving controls, or changing points or these settings, starts a fresh leaderboard. Earlier results are listed separately below it.</p>
   <p class="note">How close you need to get for a control to count. Phone GPS is usually within 5–15 m in the open and worse under bush, so 20–30 m suits most courses.</p>
@@ -1212,7 +1232,7 @@ function punch(i,t){
   if(C.rog){
     if(held)closeSheet(); // carried on after asking to finish
     const s=rogScore(C,R.punches,R.start,t),o=t-R.start-C.rog.mins*60000,left=n<tot;beep([[1046,.1],[1568,.25]]);
-    there({big:i+1,say:`You’re there, +${points(ptsOf(C.cps[i]))}`,time:o>0?'+'+fmt(o):fmt(-o),leg:(o>0?'Late. ':'Time left. ')+leg,count:`${points(s.net)}, ${count}`,next:left?'Keep going':'All found. Back to the start'});return;
+    there({big:ctlNo(i),say:`You’re there, +${points(ptsOf(C.cps[i]))}`,time:o>0?'+'+fmt(o):fmt(-o),leg:(o>0?'Late. ':'Time left. ')+leg,count:`${points(s.net)}, ${count}`,next:left?'Keep going':'All found. Back to the start'});return;
   }
   if(n>=tot){R.end=t;saveRun();beep([[880,.12],[1175,.12],[1568,.4]]);there({big:'Finished',word:1,say:n===C.cps.length?'All '+n+' found':n+' found',time:fmt(t-R.start),leg,count,ms:2600});stopWatch();setTimeout(finishRun,2300)}
   else{beep([[1046,.1],[1568,.25]]);const ni=C.ordered?nextIdx():-1;there({big:i+1,say:'You’re there',time:fmt(t-R.start),leg,count,next:ni>=0?`On to ${ni+1}${C.cps[ni].note?', '+C.cps[ni].note:''}`:'Keep going'})}
@@ -1257,7 +1277,7 @@ async function checkHere(){
     if(!running()){checking=false;return}
     last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
     const j=judge(lat,lng,accuracy);
-    if(j.verdict==='yes'){status=`Control ${j.i+1} found.`;punch(j.i,t)}
+    if(j.verdict==='yes'){status=`Control ${ctlNo(j.i)} found.`;punch(j.i,t)}
     else if(j.verdict==='no'){R.misses=(R.misses||0)+1;if(R.wrong)R.wrong.push([+lat.toFixed(6),+lng.toFixed(6),t,j.i]);R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(j.near)?'About '+km(j.near)+' away':'Keep looking'],true)}
     else{status=`GPS only good to ±${Math.round(accuracy)} m, so that check didn’t count.`;beep([[523,.12],[523,.12]]);flash(accuracy>Math.max(40,C.radius*2)?'GPS too weak':'Too close to call',[`GPS ±${Math.round(accuracy)} m`,'Not counted. Try again in the open'],'unsure')}
     saveRun();
@@ -1302,7 +1322,7 @@ function lookInfo(){
   if(view!=='look'||!$('#lkNext'))return;
   const i=lookSel,p=i===-1?C.start:C.cps[i],put=(q,h)=>{const e=$(q);if(e.was!==h){e.was=h;e.innerHTML=h}};
   const age=last?Date.now()-last.t:0,old=lookOld(),where=!p?'':!last?'':`${km(dist(last.lat,last.lng,p.lat,p.lng))} ${wayTo(last,p)} of ${old?'where you were':'you'}`;
-  put('#lkNext',p?`${i<0?'':`<span class="cn${i>98?' l':''}">${i+1}</span>`}<span>${i<0?'Start':p.note?esc(p.note):'Control '+(i+1)}${C.rog&&i>=0?', '+points(ptsOf(p)):''}<small>${where||'Distance shows once GPS finds you'}</small></span>`
+  put('#lkNext',p?`${i<0?'':`<span class="cn${ctlNo(i)>99?' l':''}">${ctlNo(i)}</span>`}<span>${i<0?'Start':p.note?esc(p.note):'Control '+ctlNo(i)}${C.rog&&i>=0?', '+points(ptsOf(p)):''}<small>${where||'Distance shows once GPS finds you'}</small></span>`
     :`<span>${esc(C.name)}<small>Just viewing. There’s no clock and nothing is saved.</small></span>`);
   const ago=age<90000?Math.round(age/1000)+' seconds':age<5400000?Math.round(age/60000)+' minutes':'over an hour';
   put('#lkGps',`<span class="dot ${old||lookErr?lookErr?'bad':'':last.acc<=15?'ok':last.acc<=40?'mid':'bad'}"></span><span>${lookErr?esc(lookErr):!last?'Finding you…':old?`Finding you. The grey dot is from ${ago} ago`:`${map.getBounds().contains([last.lat,last.lng])?`You’re the blue dot, GPS ±${Math.round(last.acc)} m`:'You’re outside this view. Tap Find me'}`}</span>`);
@@ -1418,7 +1438,7 @@ function pickWrong(k){
 }
 function wrongHTML(){
   if(V.mode!=='check')return '';const W=V.wrong||[],n=V.misses||0,lost=n-W.length;
-  return `<h2 class="sec">Wrong checks</h2>${n?'':'<p class="note" style="font-size:16px">None. Every check was at a control.</p>'}${W.length?`<ul class="wlist">${W.map((w,k)=>{const c=C.cps[w[3]];return `<li><button data-a="wrong" data-i="${k}" aria-pressed="${k===wrongSel}"><span class="wx">${k+1}</span><span>${c?`${km(dist(w[0],w[1],c.lat,c.lng))} from control ${w[3]+1}`:'Not at a control'}<small>${c&&c.note?esc(c.note)+', ':''}${fmt(w[2]-V.start)} into your run</small></span></button></li>`}).join('')}</ul><p class="note" style="margin-top:8px">Tap one to see it on the map.</p>`:''}${lost>0?`<p class="note" style="margin-top:8px">${V.via?`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} wasn’t saved. The watch keeps it from watch app version 1.5.0.`:`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} isn’t on this device.`}</p>`:''}`;
+  return `<h2 class="sec">Wrong checks</h2>${n?'':'<p class="note" style="font-size:16px">None. Every check was at a control.</p>'}${W.length?`<ul class="wlist">${W.map((w,k)=>{const c=C.cps[w[3]];return `<li><button data-a="wrong" data-i="${k}" aria-pressed="${k===wrongSel}"><span class="wx">${k+1}</span><span>${c?`${km(dist(w[0],w[1],c.lat,c.lng))} from control ${ctlNo(w[3])}`:'Not at a control'}<small>${c&&c.note?esc(c.note)+', ':''}${fmt(w[2]-V.start)} into your run</small></span></button></li>`}).join('')}</ul><p class="note" style="margin-top:8px">Tap one to see it on the map.</p>`:''}${lost>0?`<p class="note" style="margin-top:8px">${V.via?`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} wasn’t saved. The watch keeps it from watch app version 1.5.0.`:`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} isn’t on this device.`}</p>`:''}`;
 }
 const runWhen=v=>{const t=x=>new Date(x).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});return `${new Date(v.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}, ${t(v.start)} to ${t(v.end)}`};
 const ELSEWHERE='Started elsewhere'; // runs begun away from the start triangle, by choice
@@ -1441,7 +1461,7 @@ function cardHTML(){
   <div id="cmap"></div>
   <div class="ft"><div class="tt"><b>${z?nice(z.net)+`<small> point${z.net===1?'':'s'}</small>`:fmt(V.end-V.start)}</b><span>${z?fmt(V.end-V.start)+' of '+limitText(C.rog.mins)+'<br>':''}${all?'All '+C.cps.length+' controls':V.punches.length+' of '+C.cps.length+' controls'}</span></div>
   <div id="prof" data-h="96"></div>${dl(o.slice(0,6),'')}${dl(o.slice(6,9),'more')}
-  ${L_.length>1&&L_.length<=30?`<div class="lg" role="img" aria-label="Time for each leg">${L_.map(l=>{const t=l.t1-l.t0;return `<div class="${t===mx?'slow':''}">${lab?fmt(t):''}<i style="height:${Math.max(3,Math.round(t/mx*30))}px"></i>${L_.length<=18?l.i+1:''}</div>`}).join('')}</div>`:''}</div>
+  ${L_.length>1&&L_.length<=30?`<div class="lg" role="img" aria-label="Time for each leg">${L_.map(l=>{const t=l.t1-l.t0;return `<div class="${t===mx?'slow':''}">${lab?fmt(t):''}<i style="height:${Math.max(3,Math.round(t/mx*30))}px"></i>${L_.length<=18?ctlNo(l.i):''}</div>`}).join('')}</div>`:''}</div>
   <div class="pcb"><button class="ibtn" data-a="details">Details</button><p>Take a screenshot. Tap the screen to show or hide this.</p></div></div>`;
 }
 function placeCard(){
@@ -1528,7 +1548,7 @@ let heightMsg='';
 addEventListener('online',()=>{if(view==='result'||view==='card')runHeights()});
 
 const pace=(ms,m)=>m>=20?fmt(ms/m*1000):null,ht=m=>nice(Math.round(m))+' m';
-const legName=l=>l.i<0?V.back?'Back to the finish':'After the last control':C.cps[l.i].note?esc(C.cps[l.i].note):'Control '+(l.i+1);
+const legName=l=>l.i<0?V.back?'Back to the finish':'After the last control':C.cps[l.i].note?esc(C.cps[l.i].note):'Control '+ctlNo(l.i);
 // Distance beyond the straight lines between controls, over the legs that have both
 function extra(){const q=V.st.legs.filter(l=>l.line&&l.dist!=null);if(noRoute(V)||!q.length)return null;const a=q.reduce((t,l)=>t+l.line,0);return{m:Math.max(0,q.reduce((t,l)=>t+l.dist,0)-a),line:a}}
 function bestLine(){
@@ -1561,8 +1581,8 @@ function legsHTML(){
   if(d&&!chk){tag('Fastest pace',l=>l.dist>=20?l.dist/(l.t1-l.t0):null,0);tag('Straightest',l=>l.line>=50&&l.dist!=null?-l.dist/l.line:null,-9)}
   if(h)tag('Most climb',l=>l.up,5);
   const rows=L_.map((l,k)=>{const ms=l.t1-l.t0,p=d&&!chk&&pace(ms,l.dist),e=l.line&&l.dist!=null&&!chk?Math.round((l.dist/l.line-1)*100):null;
-    return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':l.i+1}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${C.rog&&l.i>=0?`<small>${points(ptsOf(C.cps[l.i]))}</small>`:''}${p?`<small>${p} per km</small>`:''}${wrongIn(l)?`<small class="bad">${wrongIn(l)} wrong check${wrongIn(l)===1?'':'s'}</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
-  C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${legName({i})}${C.rog?`<small>${points(ptsOf(c))}</small>`:''}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
+    return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':ctlNo(l.i)}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${C.rog&&l.i>=0?`<small>${points(ptsOf(C.cps[l.i]))}</small>`:''}${p?`<small>${p} per km</small>`:''}${wrongIn(l)?`<small class="bad">${wrongIn(l)} wrong check${wrongIn(l)===1?'':'s'}</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
+  byNo(C).forEach(i=>{const c=C.cps[i];if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${ctlNo(i)}</td><td class="l">${legName({i})}${C.rog?`<small>${points(ptsOf(c))}</small>`:''}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
   const map_=V.track.length>1;
   return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':V.via&&!V.route?'The watch has no route for this run. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
 }
@@ -1592,7 +1612,7 @@ function drawProf(){
   const x=d=>d/tot*w,y=h=>top+(hi-h)/span*(H-top),col=['#ef7f35','#f6b93b','#c3c93f','#5ea54a','#1c7a6c'];
   const line=P.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L');
   let d=0,lx=-99;const marks=s.legs.map(l=>{d+=l.dist||0;if(l.i<0)return '';const X=Math.min(w-10,Math.max(10,x(d))),yy=y(lerp(P.map(p=>p[0]),hs,d)),t=X-lx>=18||l===s.legs[s.legs.length-1]&&X-lx>=10;if(t)lx=X;
-    return `<path d="M${X.toFixed(1)} ${t?20:30}V${(yy-5).toFixed(1)}" stroke="#fff4dc" stroke-opacity=".55"/><circle cx="${X.toFixed(1)}" cy="${yy.toFixed(1)}" r="4" fill="#fff4dc" stroke="#0b3442" stroke-width="2"/>${t?`<text x="${X.toFixed(1)}" y="14">${l.i+1}</text>`:''}`}).join('');
+    return `<path d="M${X.toFixed(1)} ${t?20:30}V${(yy-5).toFixed(1)}" stroke="#fff4dc" stroke-opacity=".55"/><circle cx="${X.toFixed(1)}" cy="${yy.toFixed(1)}" r="4" fill="#fff4dc" stroke="#0b3442" stroke-width="2"/>${t?`<text x="${X.toFixed(1)}" y="14">${ctlNo(l.i)}</text>`:''}`}).join('');
   let a=0;const q=s.legs[legSel];if(q)for(const l of s.legs){if(l===q)break;a+=l.dist||0}
   const dim=q?`<rect x="0" y="${top-8}" width="${x(a).toFixed(1)}" height="${H}" fill="#0b3442" opacity=".62"/><rect x="${x(a+q.dist).toFixed(1)}" y="${top-8}" width="${w}" height="${H}" fill="#0b3442" opacity=".62"/>`:'';
   el.innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Height along your route, from ${ht(lo0)} to ${ht(hi)}"><defs><linearGradient id="hband" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${H}">${col.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/><stop offset="${(i+1)/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs><path d="M0 ${H}L${line}L${w} ${H}Z" fill="url(#hband)"/>${dim}${marks}<g id="pcur" visibility="hidden"><path d="M0 ${top-10}V${H}" stroke="#fff" stroke-width="2"/></g></svg>`;
@@ -1638,12 +1658,12 @@ function pickLeg(k){
 function resultText(){
   const st=V.st||runStats(V),chk=noRoute(V),x=l=>[l.dist!=null?km(l.dist):'',l.up!=null?`up ${ht(l.up)}, down ${ht(l.down)}`:''].filter(Boolean).join(', '),all=x(st);
   const z=isRog(V)?scoreOf(V):null;
-  return `${C.name}: ${z?points(z.net)+(z.pen?` (${nice(z.pts)} less ${nice(z.pen)} for being ${fmt(z.late)} late)`:'')+' in ':''}${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}${V.via?'':`, ${V.peeks} peeks`}${V.off?', started elsewhere':''}\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
+  return `${C.name}: ${z?points(z.net)+(z.pen?` (${nice(z.pts)} less ${nice(z.pen)} for being ${fmt(z.late)} late)`:'')+' in ':''}${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}${V.via?'':`, ${V.peeks} peeks`}${V.off?', started elsewhere':''}\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${ctlNo(l.i)}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
 }
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
 function gpx(){
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Kontour" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${i+1}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+V.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Kontour" xmlns="http://www.topografix.com/GPX/1/1">\n`+(C.start?`<wpt lat="${C.start.lat}" lon="${C.start.lng}"><name>Start</name></wpt>\n`:'')+C.cps.map((c,i)=>`<wpt lat="${c.lat}" lon="${c.lng}"><name>${ctlNo(i)}</name>${c.note?`<desc>${esc(c.note)}</desc>`:''}</wpt>`).join('\n')+`\n<trk><name>${esc(C.name)}</name><trkseg>\n`+V.track.map(t=>`<trkpt lat="${t[0]}" lon="${t[1]}"><time>${new Date(t[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk>\n</gpx>`;
   saveBlob(new Blob([g],{type:'application/gpx+xml'}),fileName(C.name)+'.gpx');
 }
 
@@ -2728,7 +2748,7 @@ const merc=(lat,lng,z)=>{const s=256*2**z,r=lat*Math.PI/180;return[(lng+180)/360
 // The descriptions sit on the right if they fit there, otherwise in columns across the page underneath.
 const FT={north:84,list:180,base:27,row:3.9};
 function footPlan(mw,ph){
-  const list=C.cps.map((c,i)=>({n:i+1,t:c.note})).filter(x=>x.t);if(!list.length)return{h:FT.base,list,cols:0};
+  const list=byNo(C).map(i=>({n:ctlNo(i),t:C.cps[i].note})).filter(x=>x.t);if(!list.length)return{h:FT.base,list,cols:0};
   const g=document.createElement('canvas').getContext('2d');g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;
   const w=Math.min(70,Math.max(30,Math.max(...list.map(x=>g.measureText(x.t).width))/px(1)+10)),n=list.length,plans=[];
   const side=Math.floor((mw-FT.list+4)/w);if(side>0){const rows=Math.ceil(n/side);plans.push({h:Math.max(FT.base,5+rows*FT.row),list,cols:side,rows,w,x:FT.list,y:0})}
@@ -3089,8 +3109,8 @@ async function renderPrint(o,prog){
   if(sxy){const t=xy.length?Math.atan2(xy[0][1]-sxy[1],xy[0][0]-sxy[0]):-Math.PI/2,R3=px(3.5);g.beginPath();for(let q=0;q<3;q++){const a=t+q*2*Math.PI/3;g[q?'lineTo':'moveTo'](sxy[0]+R3*Math.cos(a),sxy[1]+R3*Math.sin(a))}g.closePath();g.stroke()}
   xy.forEach(([x,y],j)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke();if(C.ordered&&j===xy.length-1&&xy.length>1){g.beginPath();g.arc(x,y,r*.7,0,7);g.stroke()}});
   g.font=`800 ${px(4.2)}px Overpass, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.lineJoin='round';
-  xy.forEach(([x,y],j)=>{const t=String(j+1);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
-  if(C.rog){g.font=`700 ${px(2.7)}px Overpass, Helvetica, Arial, sans-serif`;xy.forEach(([x,y],j)=>{const t=ptsOf(C.cps[j])+' pts';g.lineWidth=px(.8);g.strokeStyle='#fff';g.strokeText(t,x+r*1.25,y+px(.3));g.fillStyle=pur;g.fillText(t,x+r*1.25,y+px(.3))})}
+  const N=nums(C);xy.forEach(([x,y],j)=>{const t=String(N[j]);g.lineWidth=px(.9);g.strokeStyle='#fff';g.strokeText(t,x+r*1.1,y-r*1.1);g.fillStyle=pur;g.fillText(t,x+r*1.1,y-r*1.1)});
+  if(C.rog){g.font=`700 ${px(2.7)}px Overpass, Helvetica, Arial, sans-serif`;xy.forEach(([x,y],j)=>{if(N[j]===ptsOf(C.cps[j]))return;const t=ptsOf(C.cps[j])+' pts';g.lineWidth=px(.8);g.strokeStyle='#fff';g.strokeText(t,x+r*1.25,y+px(.3));g.fillStyle=pur;g.fillText(t,x+r*1.25,y+px(.3))})}
   g.restore();g.strokeStyle='#000';g.lineWidth=px(.3);g.strokeRect(x0,y0,mwp,mhp);
   const nx=x0+mwp-px(9),ny=y0+px(5);g.beginPath();g.moveTo(nx,ny);g.lineTo(nx-px(2.2),ny+px(7));g.lineTo(nx,ny+px(5.6));g.lineTo(nx+px(2.2),ny+px(7));g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=px(.6);g.fill();g.stroke();
   g.fillStyle='#000';g.font=`700 ${px(3.5)}px Overpass, Helvetica, Arial, sans-serif`;g.textAlign='center';g.fillText('N',nx,ny+px(10.4));
@@ -3118,7 +3138,7 @@ async function renderPrint(o,prog){
     g.fillStyle='#000';g.font=`700 ${px(3.1)}px Overpass, Helvetica, Arial, sans-serif`;g.fillText('Controls'+(more>0?` (first ${max} of ${F.list.length} descriptions)`:''),lx,ly);
     F.list.slice(0,max).forEach((q,j)=>{const x=lx+px(Math.floor(j/F.rows)*F.w),y=ly+px(4.8+(j%F.rows)*FT.row);
       g.font=`800 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle=pur;g.fillText(String(q.n),x,y);
-      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(5.5),y,px(F.w-7.5))});
+      g.font=`400 ${px(2.9)}px Overpass, Helvetica, Arial, sans-serif`;g.fillStyle='#000';g.fillText(q.t,x+px(C.rog?7:5.5),y,px(F.w-(C.rog?9:7.5)))});
   }
   const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.9));
   return{lidar:clean?lidar:null,pdf:pdfJpeg(new Uint8Array(await blob.arrayBuffer()),P.pw/25.4*72,P.ph/25.4*72,W,H),fail,total,fellBack};
@@ -3249,7 +3269,7 @@ const A={
   delCtl(){pushUndo();C.cps.splice(sel,1);sel=-1;saveC();drawCourse();editBar()},
   earlier(){pushUndo();const [c]=C.cps.splice(sel,1);sel--;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
-  addHere(b){here(b,(lat,lng)=>{C.cps.push({lat,lng,note:''});return `Added control ${C.cps.length}`})},
+  addHere(b){here(b,(lat,lng)=>{C.cps.push({lat,lng,note:''});return `Added control ${ctlNo(C.cps.length-1)}`})},
   startHere(b){here(b,(lat,lng)=>{C.start={lat,lng};placingStart=false;return 'Start placed'})},
   delCourseAsk(){
     if(R&&!R.done&&R.cid===C.id){toast('Finish or discard your run first');return}
