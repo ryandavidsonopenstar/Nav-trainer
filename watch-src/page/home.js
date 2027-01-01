@@ -57,11 +57,11 @@ Page(BasePage({
     if (!cs.length && !L.linked) {
       w.push(text({ x: 90, y: y - 4, w: 300, h: 36, size: 26, color: K.grey, text: L.code ? 'Your watch code' : 'Link to Kontour' }))
       w.push(text({ x: 40, y: y + 30, w: 400, h: 80, size: L.code ? 68 : 28, color: L.code ? K.lilac : K.paper, text: L.code ? L.code.slice(0, 3).toUpperCase() + ' ' + L.code.slice(3).toUpperCase() : S.msg === 'Checking your phone…' ? 'Getting a code…' : 'No code yet' }))
-      w.push(text({ x: 50, y: y + 112, w: 380, h: 106, size: 24, color: K.grey, wrap: true, text: L.code ? 'In Kontour on your phone, tap Amazfit watch and enter this. Then tap Refresh.' : 'This needs your phone nearby with the Zepp app open.' }))
+      w.push(text({ x: 50, y: y + 112, w: 380, h: 106, size: 24, color: K.grey, wrap: true, text: L.code ? 'In Kontour on your phone, open Menu, then Watch, and enter this. Then tap Refresh.' : 'This needs your phone nearby with the Zepp app open.' }))
       y += 226
     } else if (!cs.length) {
       w.push(text({ x: 60, y, w: 360, h: 48, size: 34, text: 'No courses yet' }))
-      w.push(text({ x: 50, y: y + 50, w: 380, h: 140, size: 25, color: K.grey, wrap: true, text: 'Set a course in Kontour on your phone, then tap Refresh.' }))
+      w.push(text({ x: 50, y: y + 50, w: 380, h: 140, size: 25, color: K.grey, wrap: true, text: 'Open a course in Kontour on your phone and tap Send to watch. Then tap Refresh here.' }))
       y += 204
     } else {
       for (const c of cs) {
@@ -74,7 +74,7 @@ Page(BasePage({
     w.push(button({ x: 130, y, w: 220, h: 72, text: 'Refresh', size: 28, tap: () => this.refresh() }))
     y += 82
     w.push(text({ x: 70, y, w: 340, h: 70, size: 22, color: K.grey, wrap: true, text: S.msg }))
-    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.1.2' }))
+    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.2.0' }))
     // room to scroll the last line clear of the round edge
     w.push(text({ x: 0, y: y + 108, w: 480, h: 70, size: 20, text: '' }))
   },

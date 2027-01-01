@@ -9,7 +9,7 @@ AppSettingsPage({
     return View({ style: { padding: '8px 20px 40px', background: '#fff', minHeight: '100vh' } }, [
       H('Watch code'),
       code ? P(code.toUpperCase(), { fontSize: '34px', fontWeight: '800', color: '#a3238e', letterSpacing: '0.1em' }) : P('Open Kontour on your watch to get a code.'),
-      P(st.linked ? 'Linked as ' + st.runner + '.' : 'At navtrainer.vercel.app, tap Amazfit watch and enter the code. Then tap Refresh on the watch.'),
+      P(st.linked ? 'Linked as ' + st.runner + '.' : 'In Kontour, open Menu, then Watch, then Amazfit, and enter the code. Then tap Refresh on the watch.'),
       H('On your watch'),
       cs.length ? null : P('No courses yet.'),
       ...cs.map((c) => P(c.name + ', ' + c.cps.length + ' controls')),

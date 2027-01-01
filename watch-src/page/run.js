@@ -1,18 +1,22 @@
 import { BasePage } from '@zeppos/zml/base-page'
 import * as hmUI from '@zos/ui'
 import { px } from '@zos/utils'
-import { replace } from '@zos/router'
+import { replace, home } from '@zos/router'
 import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_DURATION, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
 import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, pausePalmScreenOff, resetPalmScreenOff } from '@zos/display'
-import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from '@zos/interaction'
+import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
 import { K, text, button, rect, circle, show, setText, remove, later } from '../lib/look'
 import { store } from '../lib/store'
 import { fmt, nextIdx, remaining, target, fixFrom, judge } from '../lib/core'
 
 const REST_AFTER = 30000 // then only a dim clock, to save the battery
 const GIVE_UP = 25000 // longest wait for GPS after pressing check
+const GIVE_UP_COLD = 45000 // the same, when GPS hasn't found you since the app was opened
+const BYE = 1800 // how long the leaving message shows
 
-// The watch only allows GPS while the app is open on screen, so the screen is kept on for the whole run.
+// The watch only allows GPS while the app is open on screen, so the screen is kept on during a run.
+// Leaving is still safe: the run is saved as it happens, its clock counts from the start time, and GPS is
+// only needed to check a control. Opening Kontour again goes from page/home straight back to this page.
 Page(BasePage({
   state: { R: null, base: [], over: [], rest: [], mode: 'run', seen: [], sats: null, busy: null, touched: 0, timer: null, last: '', gone: false },
   onInit() {
@@ -33,6 +37,7 @@ Page(BasePage({
     this.geo.start()
     S.touched = Date.now()
     this.drawBase()
+    this.hint('BACK: menu, or leave')
     onKey({ callback: (key, ev) => this.key(key, ev) })
     onGesture({ callback: () => true }) // a stray swipe must not close the run
     S.timer = setInterval(() => this.tick(), 500)
@@ -93,7 +98,7 @@ Page(BasePage({
     try {
       if (this.geo.getStatus() === 'A') {
         const lat = this.geo.getLatitude(), lng = this.geo.getLongitude()
-        if (typeof lat === 'number' && typeof lng === 'number' && (lat || lng)) { S.seen.push({ lat, lng, t: now }); ok = true }
+        if (typeof lat === 'number' && typeof lng === 'number' && (lat || lng)) { S.seen.push({ lat, lng, t: now }); ok = S.got = true }
       }
     } catch (e) { S.err = String(e) }
     S.seen = S.seen.filter((x) => now - x.t < 10000)
@@ -103,7 +108,7 @@ Page(BasePage({
       // use positions from the last couple of seconds, so it has caught up with where you stopped
       const s = S.seen.filter((x) => x.t >= S.busy + 1000)
       if (s.length >= 5) this.verdict(fixFrom(s, S.sats))
-      else if (now - S.busy > GIVE_UP) this.verdict(null)
+      else if (now - S.busy > S.wait) this.verdict(null)
     } else if (S.mode === 'run' && now - S.touched > REST_AFTER) { S.mode = 'rest'; show(S.rest, true) }
     if (S.mode === 'result' && now > S.resultTo) this.closeResult()
   },
@@ -112,6 +117,9 @@ Page(BasePage({
   key(key, ev) {
     const S = this.state
     if (![KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN].includes(key)) return false
+    if (S.mode === 'bye') return true
+    // holding BACK goes to the watch face, as it does in the watch's own workouts
+    if (key === KEY_BACK && ev === KEY_EVENT_LONG_PRESS) { this.leave(); return true }
     if (ev !== KEY_EVENT_CLICK) return true
     if (S.mode === 'result') { if (Date.now() > S.resultFrom + 700) this.closeResult(); return true }
     if (key === KEY_SELECT) { if (S.mode === 'menu') this.closeMenu(); else { this.touch(); this.check() } }
@@ -136,7 +144,7 @@ Page(BasePage({
   check() {
     const S = this.state
     if (S.busy || S.mode !== 'run') return
-    S.busy = Date.now()
+    S.busy = Date.now(); S.wait = S.got ? GIVE_UP : GIVE_UP_COLD
     this.buzz(VIBRATOR_SCENE_SHORT_STRONG, 250)
     S.btn.setProperty(hmUI.prop.MORE, { x: px(44), y: px(272), w: px(392), h: px(96), text: 'Checking…' })
   },
@@ -195,12 +203,27 @@ Page(BasePage({
     const S = this.state, o = S.over, i = S.R.course.ordered ? nextIdx(S.R) : -1
     remove(o); S.mode = 'menu'
     o.push(rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 }))
-    let y = 64
-    const add = (label, tap, more) => { o.push(button(Object.assign({ x: 70, y, w: 340, h: 76, text: label, size: 29, tap }, more))); y += 88 }
+    let y = 60
+    const add = (label, tap, more) => { o.push(button(Object.assign({ x: 70, y, w: 340, h: 64, text: label, size: 28, tap }, more))); y += 73 }
     add('Keep going', () => this.closeMenu(), { bg: K.purple, press: 0x7d186c })
+    add('Leave, keep running', () => this.leave())
     if (i >= 0 && remaining(S.R).length > 1) add('Skip control ' + (i + 1), () => { S.R.skips.push(i); store.setRun(S.R); this.info(); this.closeMenu() })
     add(sure === 'fin' ? 'Tap again to finish' : 'Finish now', () => { if (sure === 'fin') { S.R.end = Date.now(); store.setRun(S.R); this.finish() } else this.menu('fin') })
     add(sure === 'bin' ? 'Tap again to discard' : 'Discard run', () => { if (sure === 'bin') { store.setRun(null); replace({ url: 'page/home' }) } else this.menu('bin') }, { color: 0xff8f9c })
+  },
+  // Go to the watch face with the run still going.
+  leave() {
+    const S = this.state, o = S.over
+    if (S.mode === 'bye' || S.R.end) return
+    S.busy = null // leaving drops a check that is still waiting for GPS
+    this.hush()
+    remove(o); S.mode = 'bye'
+    store.setRun(S.R)
+    setWakeUpRelaunch({ relaunch: false }) // or raising your wrist could pull you back in here
+    o.push(rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 }))
+    o.push(text({ x: 50, y: 130, w: 380, h: 60, size: 40, color: K.lilac, text: 'Still running' }))
+    o.push(text({ x: 60, y: 200, w: 360, h: 120, size: 28, wrap: true, text: 'Open Kontour again to check in at a control.' }))
+    setTimeout(() => home(), BYE)
   },
   closeMenu() { const S = this.state; remove(S.over); S.mode = 'run'; S.touched = Date.now() },
   finish() {
