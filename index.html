@@ -30,7 +30,7 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1.08}
 
 <style>
 #map{position:fixed;left:0;right:0;top:0;bottom:0;background:#e8ebe4;z-index:0}
-body[data-view=home] #map{visibility:hidden}
+body[data-view=home] #map,body[data-view=acts] #map{visibility:hidden}
 body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{bottom:auto;height:46vh}
 body[data-view=find] #map{height:38vh}body[data-view=find] .sheetpage{top:38vh}
 #screen{position:fixed;inset:0;z-index:500;pointer-events:none}
@@ -167,6 +167,20 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .runs .rr{text-align:right}
 .runs li:has(.runb){padding:0}
 .runb{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer}
+/* Past activities */
+.acts-top{margin-bottom:18px}
+.acts-top+.htitle{margin-bottom:0}
+.month{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:26px 0 8px;font-size:20px}
+.month small{font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink2);text-align:right}
+.act{gap:12px;padding:10px 0;font-variant-numeric:tabular-nums}
+div.act{cursor:default}div.act:hover{background:none}
+.act .glyph{width:60px;height:60px}
+.act .cinfo{flex:1;gap:2px}
+.act .cinfo b{font-size:18px;overflow-wrap:anywhere}
+.act .cmeta{gap:0 12px;font-size:14px}
+.act .at{flex:none;text-align:right;display:grid;gap:2px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.act .at b{font-size:18px;font-weight:800;line-height:1.15;color:var(--ink)}
+.act .tag{margin:0;color:var(--ink)}
 .credit{margin-top:28px;font-size:12px;color:var(--ink2)}
 </style>
 
@@ -281,7 +295,7 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 @media (min-width:900px){
 :root{--panel:400px}
 #map,body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{left:var(--panel);top:0;bottom:0;height:auto}
-body[data-view=home] #map{visibility:visible}
+body[data-view=home] #map,body[data-view=acts] #map{visibility:visible}
 .leaflet-control-zoom,.leaflet-control-scale{display:block}
 #map3{left:var(--panel)}
 .page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
@@ -358,7 +372,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='34';
+const VERSION='35';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -388,6 +402,7 @@ const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
 function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
 let V=null; // the finished run being viewed
+let fromActs=false,actsN=40,actsTop=0; // the finish page was opened from the activities list; rows shown; where the list was scrolled to
 const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],needStart:true,created:Date.now()});
 
 // course identity: same controls, order type and radius = same course (and same leaderboard)
@@ -509,6 +524,7 @@ function drawCourse(){
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(view==='area'){drawPins();drawAreas();showMe();return}
   if(view==='find'){drawFound();showMe();return}
+  if(view==='acts'){if(wide())drawActs();return}
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   drawGuide();
@@ -690,6 +706,7 @@ function look(p){
 function fitCourse(){
   if(view==='find'){drawCourse();return}
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
+  if(view==='acts'){fitActs();return}
   if(view==='result'&&C){fitRun();drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
   else if(C&&C.guide)fitGuide();
@@ -697,7 +714,7 @@ function fitCourse(){
   drawCourse();
 }
 map.on('moveend',()=>{if(view==='area')areaInfo();else if(view==='find')findMoved()});
-map.on('zoomend',()=>{if(view!=='home'&&view!=='find')drawCourse()});
+map.on('zoomend',()=>{if(view!=='home'&&view!=='find'&&view!=='acts')drawCourse()});
 map.on('click',e=>{
   if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
   else if(view==='run'&&SIM)simTo(e.latlng);
@@ -778,10 +795,10 @@ screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document
 addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
 
 // ================= views =================
-function go(v,o={}){close3();if(v==='result')legSel=-1;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function go(v,o={}){close3();if(v==='result')legSel=-1;else fromActs=false;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
   peekOff();
-  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():resultHTML();
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
   if(view==='area')areaInfo();
@@ -1097,6 +1114,76 @@ function finishRun(){
 // ---------- Results ----------
 function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
 const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
+// ---------- past activities ----------
+// Every run in hist, newest first. Watch runs carry via:'amazfit' or 'garmin' and are otherwise the same as phone runs.
+const VIA={amazfit:'Amazfit watch',garmin:'Garmin watch'};
+const actCourse=h=>h.course||lib.find(c=>c.id===h.cid)||null;
+const actDist=h=>(h.st&&h.st.dist)||h.dist||0,actUp=h=>h.st&&h.st.up!=null?h.st.up:null;
+const count=(n,w)=>`${nice(n)} ${w}${n===1?'':'s'}`;
+const longTime=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':m<600?Math.floor(m/60)+'h '+m%60+'m':nice(Math.round(m/60))+' h'};
+const actTotals=q=>({n:q.length,ms:q.reduce((t,h)=>t+h.end-h.start,0),m:q.reduce((t,h)=>t+actDist(h),0),up:q.reduce((t,h)=>t+(actUp(h)||0),0)});
+function actsSummary(){const t=actTotals(hist);return t.n?count(t.n,'run')+(t.m?', '+km(t.m):''):'All your past runs'}
+// The fastest full run of each course version, once it has been run more than once
+function actBests(){
+  const m=new Map();for(const h of hist)if(h.key&&h.found===h.total){const e=m.get(h.key)||{n:0,h};e.n++;if(h.end-h.start<e.h.end-e.h.start)e.h=h;m.set(h.key,e)}
+  return new Set([...m.values()].filter(e=>e.n>1).map(e=>e.h));
+}
+function actRow(h,best){
+  const c=actCourse(h),d=actDist(h),up=actUp(h),chk=h.mode==='check',bits=[];
+  if(d)bits.push((chk&&!h.route?'At least ':'')+km(d));if(up!=null)bits.push(ht(up)+' climb');if(VIA[h.via])bits.push(VIA[h.via]);else if(chk)bits.push('Check button');if(h.queued)bits.push('Waiting for signal');
+  const when=new Date(h.start).toLocaleString('en-NZ',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  const inner=`${glyph(c||{cps:[]})}<span class="cinfo"><b>${esc(c?c.name:'Course no longer saved')}</b><span class="cmeta"><span>${when}</span></span><span class="cmeta">${bits.map(b=>`<span>${b}</span>`).join('')}</span></span><span class="at"><b>${fmt(h.end-h.start)}</b><span>${h.found===h.total?`All ${h.total} found`:`${h.found} of ${h.total}`}</span>${best?'<span><span class="tag">Your best</span></span>':''}</span>`;
+  return `<li>${h.punches&&h.course?`<button class="crow act" data-a="openRun" data-id="${esc(h.id)}">${inner}</button>`:`<div class="crow act">${inner}</div>`}</li>`;
+}
+function actsHTML(){
+  const t=actTotals(hist),best=actBests(),month=h=>new Date(h.start).toLocaleDateString('en-NZ',{month:'long',year:'numeric'}),by=new Map();
+  for(const h of hist){const k=month(h);by.has(k)?by.get(k).push(h):by.set(k,[h])}
+  let left=actsN,list='';
+  for(const [k,q] of by){if(left<=0)break;const s=actTotals(q);list+=`<h2 class="month">${k}<small>${count(s.n,'run')}${s.m?', '+km(s.m):''}</small></h2><ul class="courses">${q.slice(0,left).map(h=>actRow(h,best.has(h))).join('')}</ul>`;left-=q.length}
+  const gaps=hist.filter(h=>actUp(h)==null).length;
+  return `<div class="page">
+  <div class="acts-top"><button class="ibtn" data-a="home">Courses</button></div>
+  <h1 class="htitle">Activities</h1>
+  ${t.n?`<dl class="stats"><div><dt>Runs</dt><dd>${nice(t.n)}</dd></div><div><dt>Time</dt><dd>${longTime(t.ms)}</dd></div><div><dt>Distance</dt><dd>${t.m?km(t.m):'–'}</dd></div><div><dt>Climb</dt><dd>${gaps<t.n?ht(t.up):'–'}</dd></div></dl>
+  ${gaps?`<p class="note">${gaps===t.n?'Climb isn’t known for these runs yet.':`The climb total leaves out ${count(gaps,'run')} where it isn’t known.`}</p>`:''}${list}
+  ${t.n>actsN?'<button class="btn wide quiet" style="margin-top:16px" data-a="actsMore">Show more</button>':''}
+  ${t.n>=300?'<p class="note" style="margin-top:16px">Kontour keeps your latest 300 runs.</p>':''}`
+  :'<div class="empty" style="margin-top:14px"><p>No runs yet. Each course you run is kept here, with its time, route and climb.</p></div>'}
+  ${AU&&!AU.expired||SIM?'':`<p class="note" style="margin-top:20px">These are the runs on this device. Sign in to see the ones from your other devices too.</p><button class="link" data-a="account">${AU?'Sign in again':'Sign in'}</button>`}
+  </div>${wide()?'<div class="layerfab"><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>':''}`;
+}
+// Redraw the list where it is, keeping the scroll position and the row that has keyboard focus
+function refreshActs(){
+  if(view!=='acts')return;const p=$('.page'),y=p?p.scrollTop:0,f=document.activeElement,id=f&&f.closest&&f.closest('.act')?f.dataset.id:null;
+  render();$('.page').scrollTop=y;if(id){const b=[...document.querySelectorAll('.act')].find(x=>x.dataset.id===id);if(b)b.focus({preventScroll:true})}
+}
+// On a PC the map shows the routes stored on this device
+const actRoutes=()=>hist.filter(h=>h.track&&h.track.length>1&&h.course&&h.punches);
+function drawActs(){
+  for(const h of actRoutes()){const q=h.track.map(t=>[t[0],t[1]]);L.polyline(q,{color:'#fff',weight:6,opacity:.7,interactive:false}).addTo(trackLayer);
+    L.polyline(q,{color:'#1565d8',weight:3.5,opacity:.9}).bindTooltip(`${esc(h.course.name)}, ${fmt(h.end-h.start)}`,{sticky:true}).on('click',()=>{if(view==='acts')A.openRun({dataset:{id:h.id}})}).addTo(trackLayer)}
+}
+function fitActs(){
+  if(!wide())return;let q=actRoutes().flatMap(h=>h.track.map(t=>[t[0],t[1]]));if(!q.length)q=hist.map(actCourse).filter(Boolean).flatMap(allPts).map(p=>[p.lat,p.lng]);
+  if(q.length)map.fitBounds(L.latLngBounds(q),{padding:[60,60],maxZoom:15,animate:false});drawCourse();
+}
+// Work out the climb of runs that don't have it yet. Older runs keep their route only in the account, so it is fetched for
+// the sum and not stored. Stops at the first sign of no signal and tries again next time the page opens.
+const climbTried=new Set();let climbBusy=false;
+async function fillClimb(){
+  if(climbBusy)return;climbBusy=true;let n=0;
+  try{
+    for(const h of [...hist]){
+      if(view!=='acts')break;if(actUp(h)!=null||!h.punches||!h.course||climbTried.has(h.id))continue;
+      let track=h.track&&h.track.length>1?h.track:null;
+      if(!track&&!(h.st&&h.st.dist===null&&!h.dist)&&AU&&!AU.expired){const g=await fetchItems('run',[h.id]);track=g[0]&&g[0].data&&g[0].data.track||null}
+      if(track&&track.length>1){const v={...h,track},st=runStats(v);if(await addHeights(v,st)){const x=hist.find(y=>y.id===h.id);if(x&&actUp(x)==null){x.st=st;n++}}}
+      climbTried.add(h.id);
+    }
+  }catch(e){}
+  climbBusy=false;if(n){saveHist();refreshActs()}
+}
+addEventListener('online',()=>{if(view==='acts')fillClimb()});
 // ---------- finish page ----------
 // v.st keeps the numbers worked out from the route, because the route itself is dropped from older runs:
 // {dist, still, legs:[{i,t0,t1,dist,line,up,down}], up, down, hi, prof:[[metres along, height]]}. Heights join later.
@@ -1210,7 +1297,7 @@ function legsHTML(){
 function resultHTML(){
   if(!V.st)V.st=runStats(V);heightMsg=V.st.prof||!V.track.length?'':'Working out the climb…';
   const all=V.punches.length===C.cps.length,best=bestLine();
-  return `<div class="topfloat"><button class="ibtn" data-a="toCourse">Course</button><button class="ibtn" data-a="layers">Map</button></div>
+  return `<div class="topfloat">${fromActs?'<button class="ibtn" data-a="actsBack">Activities</button>':'<button class="ibtn" data-a="toCourse">Course</button>'}<button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <section class="rhero"><p class="rlabel">${all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1>
   <div class="bigtime">${fmt(V.end-V.start)}</div>${best?`<p class="rbest">${best}</p>`:''}
@@ -1221,7 +1308,7 @@ function resultHTML(){
   <h2 class="sec">Leg by leg</h2><div id="rlegs">${legsHTML()}</div>
   <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
   <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
-  <button class="btn wide" style="margin-top:10px" data-a="toCourse">Done</button>
+  ${fromActs?'<button class="btn wide quiet" style="margin-top:10px" data-a="toCourse">Open course</button>':''}<button class="btn wide" style="margin-top:10px" data-a="${fromActs?'actsBack':'toCourse'}">Done</button>
   </div>`;
 }
 const readout=t=>{const e=$('#rread');if(e)e.textContent=t||heightMsg||(V.st.prof?`${ht(Math.min(...V.st.prof.map(p=>p[1])))} to ${ht(V.st.hi)} above sea level`:'')};
@@ -1388,6 +1475,7 @@ async function flushQueue(first){
   if(n)toast(n===1?'Result posted':n+' results posted');else if(err)toast(`The leaderboard refused that result (${err})`);
   if(view==='result'&&(first||q.includes(V))){const p=$('#post');if(p)p.innerHTML=postHTML();if(n)loadBoard('#lbres',20)}
   else if(view==='course'&&n)render();
+  else if(view==='acts'&&q.length)refreshActs();
 }
 addEventListener('online',()=>flushQueue());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushQueue()});
@@ -1480,7 +1568,7 @@ async function doSync(who){
     for(let i=0;i<push.length;i+=10){await api(`${IT}?on_conflict=user_id,kind,id`,{method:'POST',body:JSON.stringify(push.slice(i,i+10)),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});if(!same())return false}
     push.forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
     for(const k in dels){const [kind,id]=k.split(':'),m=meta[kind].find(y=>y.id===id);if(!m||m.deleted)delete dels[k]}LS.set('nt.dels',dels);
-    if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
+    if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='acts'){refreshActs();fitActs();fillClimb()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
     if(syncAgain)syncSoon();
     // edits made while this was running
     if(lib.some(c=>(c.cps.length||c.guide)&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
@@ -1489,7 +1577,7 @@ async function doSync(who){
 }
 addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
-setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==='course'))sync()},60000);
+setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==='course'||view==='acts'))sync()},60000);
 
 function accountSheet(msg){
   if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
@@ -1507,7 +1595,7 @@ const authMsg=r=>{const c=(r.j&&(r.j.error_code||r.j.code))||'',m=(r.j&&(r.j.msg
   return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Kontour.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
 const say=t=>{const e=$('#acMsg');if(e)e.textContent=t};
 const creds=()=>{const f=$('#acForm');if(!f.reportValidity())return null;return{email:$('#acEmail').value.trim(),password:$('#acPass').value}};
-async function signedIn(){closeSheet();if(view==='home')render();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else if(ok)toast('Your courses are synced')}
+async function signedIn(){closeSheet();if(view==='home')render();refreshActs();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else if(ok)toast('Your courses are synced')}
 async function signIn(){
   const c=creds();if(!c)return;say('Signing in…');const r=await post('/auth/v1/token?grant_type=password',c);
   if(!r.ok||!r.j||!r.j.access_token){say(authMsg(r));return}
@@ -1575,7 +1663,7 @@ function tourShow(){
 document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
 
 // ---------- menu ----------
-const ICONS={find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
+const ICONS={acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
 const icon=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
 const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow" data-a="${act}"${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
 // back is the action the arrow goes to; without it there is only the cross
@@ -1588,7 +1676,7 @@ function menuPage(back){
 function menuSheet(){
   wantSend=null;
   const on=Object.values(WATCHES).filter(w=>w.link).map(w=>w.name);
-  sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
+  sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('acts','Activities',actsSummary(),'acts')}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
 }
 function howSheet(){
   sheet(`<h2>How it works</h2><div class="mrows">${mrow('course','One-minute tour','Set a course, run it, compare times','tour')}${mrow('watch','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}${mrow('map','Running with no signal','Save the map before you go','noSignal')}</div>`);menuPage('menu');
@@ -2506,6 +2594,9 @@ const A={
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
   resumeGps(){unlock();startWatch();wake();barSig='';runUpdate()},
+  acts(){actsN=40;actsTop=0;go('acts',{fit:true});fillClimb();sync()},
+  actsBack(){go('acts',{fit:true});const p=$('.page');if(p)p.scrollTop=actsTop;fillClimb()},
+  actsMore(){actsN+=40;refreshActs()},
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   three:toggle3,
   layers:layersSheet,
@@ -2569,7 +2660,7 @@ const A={
   async forgot(){const e=$('#acEmail');if(!e.reportValidity())return;say('Sending…');const r=await post('/auth/v1/recover?redirect_to='+back(),{email:e.value.trim()});say(r.ok?'If that email has an account, a link to set a new password is on its way.':authMsg(r))},
   post:postResult,
   async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
-  async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}V=h;C=h.course;go('result',{fit:true})},
+  async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}if(view==='acts'){fromActs=true;actsTop=$('.page').scrollTop}V=h;C=h.course;go('result',{fit:true})},
   leg(b){pickLeg(+b.dataset.i)},
   replay,
   copyres(b){copyText(resultText(),b,'Copied')},
