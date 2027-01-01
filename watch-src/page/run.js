@@ -40,6 +40,7 @@ Page(BasePage({
     S.touched = Date.now()
     this.drawBase()
     this.hint('BACK: menu, or leave')
+    if (S.R.course.start && Date.now() - S.R.start < 3000) this.buzz(VIBRATOR_SCENE_SHORT_STRONG, 250) // Go may have waited for GPS, so say when the clock starts
     onKey({ callback: (key, ev) => this.key(key, ev) })
     onGesture({ callback: () => true }) // a stray swipe must not close the run
     S.timer = setInterval(() => this.tick(), 500)
