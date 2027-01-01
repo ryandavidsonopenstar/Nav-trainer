@@ -248,6 +248,9 @@ div.act{cursor:default}div.act:hover{background:none}
 .next small{display:block;font-size:15px;font-weight:400;color:var(--ink2)}
 .hud.run{padding-top:calc(env(safe-area-inset-top) + 16px)}
 .hud.run .gps{margin-top:8px}
+/* Viewing a course without running it */
+.looktip{margin:8px 0 0;font-size:14px;color:var(--ink2)}.looktip .link{padding:0}.looktip:empty{display:none}
+.me.old{background:#8a938d;box-shadow:0 0 0 2px rgba(90,100,94,.35)}
 /* On a phone the run panel sits below the map */
 @media (max-width:899px){.hud.run{top:auto;border-top:4px solid var(--ink);border-bottom:0;padding:16px 16px 0}.hud.run+.layerfab+.bar{border-top:0}}
 .gps{margin-top:2px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-height:20px}
@@ -427,7 +430,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='43';
+const VERSION='44';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -616,7 +619,7 @@ function drawCourse(){
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   drawGuide();
-  const ed=view==='edit',RR=ran?V:view==='run'?R:null,n=C.cps.length;
+  const ed=view==='edit',lk=view==='look',hot=ed?sel:lk?lookSel:-1,hotS=ed?selStart:lk&&lookSel===-1,RR=ran?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
   if(ed&&C.start)L.circle([C.start.lat,C.start.lng],{radius:startZone(C),color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer);
@@ -624,15 +627,15 @@ function drawCourse(){
   if(C.ordered&&seq.length>1){const rp=19;for(let i=1;i<seq.length;i++){const a=map.latLngToLayerPoint([seq[i-1].lat,seq[i-1].lng]),b=map.latLngToLayerPoint([seq[i].lat,seq[i].lng]),d=a.distanceTo(b);if(d<rp*2.3)continue;const u=b.subtract(a).divideBy(d);L.polyline([map.layerPointToLatLng(a.add(u.multiplyBy(rp))),map.layerPointToLatLng(b.subtract(u.multiplyBy(rp)))],{color:'#a3238e',weight:3,opacity:.9,interactive:false}).addTo(courseLayer)}}
   if(C.start){
     let ang=-90;if(n){const a=map.latLngToLayerPoint([C.start.lat,C.start.lng]),b=map.latLngToLayerPoint([C.cps[0].lat,C.cps[0].lng]);if(a.distanceTo(b)>1)ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}
-    const sc=ed&&selStart?'#ff6a00':'#a3238e';
-    const tm=L.marker([C.start.lat,C.start.lng],{icon:L.divIcon({className:'',html:`<svg width="44" height="44" viewBox="0 0 44 44" style="overflow:visible"><polygon points="39,22 13.5,7.3 13.5,36.7" transform="rotate(${ang.toFixed(1)} 22 22)" fill="rgba(255,255,255,.01)" stroke="${sc}" stroke-width="${ed&&selStart?5:3.2}" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]}),draggable:ed,keyboard:false,zIndexOffset:-10}).addTo(courseLayer);
-    tm.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=-1;selStart=true;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(C.start.lat,C.start.lng))});
+    const sc=hotS?'#ff6a00':'#a3238e';
+    const tm=L.marker([C.start.lat,C.start.lng],{icon:L.divIcon({className:'',html:`<svg width="44" height="44" viewBox="0 0 44 44" style="overflow:visible"><polygon points="39,22 13.5,7.3 13.5,36.7" transform="rotate(${ang.toFixed(1)} 22 22)" fill="rgba(255,255,255,.01)" stroke="${sc}" stroke-width="${hotS?5:3.2}" stroke-linejoin="round"/></svg>`,iconSize:[44,44],iconAnchor:[22,22]}),draggable:ed,keyboard:false,zIndexOffset:-10}).addTo(courseLayer);
+    tm.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=-1;selStart=true;placingStart=false;drawCourse();editBar()}else if(lk)lookPick(-1);else if(SIM&&view==='run')simTo(L.latLng(C.start.lat,C.start.lng))});
     if(ed){tm.on('dragstart',pushUndo);tm.on('dragend',()=>{const p=tm.getLatLng();C.start={lat:p.lat,lng:p.lng};selStart=true;sel=-1;saveC();drawCourse();editBar()})}
   }
   C.cps.forEach((c,i)=>{
-    const cls='ctl'+(done.has(i)?' done':'')+(ed&&i===sel?' sel':'')+(C.ordered&&n>1&&i===n-1?' fin':'');
+    const cls='ctl'+(done.has(i)?' done':'')+(i===hot?' sel':'')+(C.ordered&&n>1&&i===n-1?' fin':'');
     const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div class="${cls}"><i>${i+1}${ptsTag(c)}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]}),draggable:ed,keyboard:false}).addTo(courseLayer);
-    m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
+    m.on('click',e=>{L.DomEvent.stop(e);if(ed){sel=i;selStart=false;placingStart=false;drawCourse();editBar()}else if(lk)lookPick(i);else if(SIM&&view==='run')simTo(L.latLng(c.lat,c.lng))});
     if(ed){m.on('dragstart',pushUndo);m.on('dragend',()=>{const p=m.getLatLng();c.lat=p.lat;c.lng=p.lng;sel=i;saveC();drawCourse();editBar()})}
   });
   if(ed)legMids(p=>map.latLngToLayerPoint([p.lat,p.lng])).forEach(m=>{
@@ -702,9 +705,9 @@ function fitGuide(){
   if(m3)m3.fitBounds([[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]],{padding:50,maxZoom:15,animate:false});
 }
 function showMe(){
-  if(SIM){if(simMk){if(view==='run'||view==='edit')simMk.addTo(map);else simMk.remove()}return}
-  const vis=last&&(view==='edit'||view==='find'||view==='found'||view==='area'||view==='course'||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
-  if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map)}else{me.remove();meAcc.remove()}
+  if(SIM){if(simMk){if(view==='run'||view==='edit'||view==='look')simMk.addTo(map);else simMk.remove()}return}
+  const vis=last&&(view==='edit'||view==='find'||view==='found'||view==='area'||view==='look'||(view==='course'&&!(R&&!R.done&&!R.showPos))||(view==='run'&&R&&(R.showPos||Date.now()<peekUntil)));
+  if(vis){me.setLatLng([last.lat,last.lng]).addTo(map);meAcc.setLatLng([last.lat,last.lng]).setRadius(last.acc).addTo(map);me.getElement().firstChild.classList.toggle('old',view==='look'&&lookOld())}else{me.remove();meAcc.remove()}
 }
 // ================= 3D map (course editor, and the main page on a PC) =================
 // MapLibre and LINZ's elevation model, loaded the first time 3D is opened. The 2D map stays underneath.
@@ -801,12 +804,14 @@ function fitCourse(){
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
 }
-map.on('moveend',()=>{if(view==='area')areaInfo();else if(view==='find')findMoved()});
+map.on('moveend',()=>{if(view==='area')areaInfo();else if(view==='find')findMoved();else if(view==='look')lookInfo()});
 map.on('zoomend',()=>{if(view!=='home'&&view!=='find'&&view!=='acts')drawCourse()});
 map.on('click',e=>{
   if(view==='edit'){if(placingStart){pushUndo();C.start={lat:e.latlng.lat,lng:e.latlng.lng};placingStart=false;selStart=false;saveC();drawCourse();editBar();toast('Start placed');return}if(!wide()&&(sel>=0||selStart)){sel=-1;selStart=false;drawCourse();editBar();return}pushUndo();C.cps.push({lat:e.latlng.lat,lng:e.latlng.lng,note:''});if(wide()){sel=C.cps.length-1;selStart=false}saveC();drawCourse();editBar()}
+  else if(view==='look')lookPick(-2);
   else if(view==='run'&&SIM)simTo(e.latlng);
 });
+map.on('dragstart',()=>{if(lookFollow){lookFollow=false;lookInfo()}});
 // A + in the middle of each leg, to add a control between two others. i = the number it will take, from 0.
 const PLUS='<div class="mid"><b><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></b></div>';
 function insertCtl(i,lat,lng){
@@ -883,12 +888,13 @@ screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document
 addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
 
 // ================= views =================
-function go(v,o={}){close3();if(v==='result'||v==='card'){legSel=-1;wrongSel=-1}else fromActs=false;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function go(v,o={}){close3();if(v==='result'||v==='card'){legSel=-1;wrongSel=-1}else fromActs=false;if(v!=='look')lookOff();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
   peekOff();
-  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():view==='card'?cardHTML():resultHTML();
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():view==='card'?cardHTML():view==='look'?lookHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
+  if(view==='look')lookInfo();
   if(view==='area')areaInfo();
   sizeMap();drawCourse();
   if(view==='course'||view==='found')loadBoard('#lbmini',5);
@@ -902,11 +908,11 @@ function size2(){
   if(wide()){
     mp.style.top='';mp.style.bottom='';const f=$('.layerfab');if(f)f.style.top='';
     const h=$('#hud'),b=$('#bar'),e=$('#elist');
-    if((view==='run'||view==='area')&&h&&b){b.style.top=h.offsetHeight+'px';b.style.bottom='auto'}
+    if((view==='run'||view==='look'||view==='area')&&h&&b){b.style.top=h.offsetHeight+'px';b.style.bottom='auto'}
     if(e){e.style.top=h.offsetHeight+'px';e.style.bottom=b.offsetHeight+'px'}
     map.invalidateSize({pan:false});return;
   }
-  if(view==='edit'||view==='run'||view==='area'){const h=$('#hud'),b=$('#bar'),low=view==='run',hh=h?h.offsetHeight:0,bh=b?b.offsetHeight:0,t=low?0:hh,bt=low?bh+hh:bh;if(low&&h)h.style.bottom=bh+'px';if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=low?'calc(env(safe-area-inset-top) + 12px)':(t+12)+'px'}
+  if(view==='edit'||view==='run'||view==='look'||view==='area'){const h=$('#hud'),b=$('#bar'),low=view==='run'||view==='look',hh=h?h.offsetHeight:0,bh=b?b.offsetHeight:0,t=low?0:hh,bt=low?bh+hh:bh;if(low&&h)h.style.bottom=bh+'px';if(mp.style.top!==t+'px'||mp.style.bottom!==bt+'px'){mp.style.top=t+'px';mp.style.bottom=bt+'px';map.invalidateSize({pan:false})}const f=$('.layerfab');if(f)f.style.top=low?'calc(env(safe-area-inset-top) + 12px)':(t+12)+'px'}
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{if(m3&&!can3())close3();render();fitCourse()});
@@ -945,6 +951,7 @@ const lateRule=c=>c.rog.pen?`Each minute late, or part of one, costs ${points(c.
 function courseHTML(){
   const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C),need=needsStart(C),ok=n&&!need;
   const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
+  const look=allPts(C).length?`<button class="btn wide quiet" style="margin-top:8px;gap:8px" data-a="look">${icon('map',20)}View without running</button>`:'';
   const toWatch=`<button class="btn wide quiet" style="margin-top:8px;gap:8px" data-a="toWatch" ${ok?'':'disabled'}>${icon('watch',20)}${onWatch(C)&&!C.rog&&watchLinked()?'On your watch':'Send to watch'}</button>`;
   return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
@@ -953,10 +960,11 @@ function courseHTML(){
   ${statsRow(C.ordered?'Length':'Spread',C.ordered?km(courseLen(C)):km(spread(C)))}
   ${need?`<p class="warn" style="margin-bottom:10px">Place a start triangle to finish this course. Then you can run, share and print it.</p>`:''}
   ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
-  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>${toWatch}
+  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>${look}${toWatch}
   ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${ok?'':'disabled'}>Run on this device</button></div>`}`:`
   ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:need?'<button class="btn go wide" data-a="edit">Place start</button>':`<button class="btn go wide" data-a="startSheet" ${ok?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
+  ${look}
   <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>${toWatch}`}
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}${h.off?', started elsewhere':''}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
@@ -1264,6 +1272,47 @@ function finishRun(){
   if(V.mode==='check'){if(R.wrong&&R.wrong.length===V.misses)V.wrong=R.wrong;else keepWrong(V)}
   V.dist=trackLen();V.st=runStats(V);hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
 }
+
+// ---------- Viewing a course without running it ----------
+// For someone going along with a runner: the course and your own live position, from anywhere. Nothing is timed, saved or posted.
+// It has its own GPS watch, so a run waiting on this phone never hears from it.
+let lookId=null,lookSel=-2,lookFollow=false,lookErr=''; // lookSel: a control, -1 the start, -2 nothing
+const lookOld=()=>!SIM&&(!last||Date.now()-last.t>30000);
+const runOn=()=>!!(R&&!R.done);
+function lookWatch(){
+  if(lookId!==null||SIM||view!=='look')return;
+  if(!navigator.geolocation){lookErr='This device has no GPS access, so it can’t show where you are.';return}
+  lookErr='';lookId=navigator.geolocation.watchPosition(p=>{
+    lookErr='';last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};
+    if(view!=='look')return;showMe();if(lookFollow)map.panTo([last.lat,last.lng]);lookInfo();
+  },e=>{if(e.code===1){lookErr='Location permission is off. Allow it in Settings, then tap Find me.';lookStop()}lookInfo()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function lookStop(){if(lookId!==null){navigator.geolocation.clearWatch(lookId);lookId=null}}
+function lookOff(){lookStop();lookFollow=false}
+function lookOpen(){lookSel=-2;lookFollow=false;lookErr='';go('look',{fit:true});lookWatch();lookInfo()}
+function lookPick(i){lookSel=i===lookSel?-2:i;drawCourse();lookInfo()}
+const WAYS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+function wayTo(a,b){const r=Math.PI/180,d=(b.lng-a.lng)*r,y=Math.sin(d)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos(d);return WAYS[Math.round((Math.atan2(y,x)/r+360)%360/45)%8]}
+function lookHTML(){
+  return `<div id="hud" class="hud run"><div class="next" id="lkNext" role="status"></div><div class="gps" id="lkGps"></div><p class="looktip" id="lkTip"></p></div>
+  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div>
+  <div id="bar" class="bar"><div class="barrow">${runOn()?`<button class="btn quiet" data-a="resumeRun" data-id="${esc(R.cid)}">Back to run</button>`:'<button class="btn quiet" data-a="lookBack">Back</button>'}<button class="btn quiet" data-a="lookAll">Show all</button><button class="btn" id="lkMe" data-a="lookMe">Find me</button></div></div>`;
+}
+function lookInfo(){
+  if(view!=='look'||!$('#lkNext'))return;
+  const i=lookSel,p=i===-1?C.start:C.cps[i],put=(q,h)=>{const e=$(q);if(e.was!==h){e.was=h;e.innerHTML=h}};
+  const age=last?Date.now()-last.t:0,old=lookOld(),where=!p?'':!last?'':`${km(dist(last.lat,last.lng,p.lat,p.lng))} ${wayTo(last,p)} of ${old?'where you were':'you'}`;
+  put('#lkNext',p?`${i<0?'':`<span class="cn${i>98?' l':''}">${i+1}</span>`}<span>${i<0?'Start':p.note?esc(p.note):'Control '+(i+1)}${C.rog&&i>=0?', '+points(ptsOf(p)):''}<small>${where||'Distance shows once GPS finds you'}</small></span>`
+    :`<span>${esc(C.name)}<small>Just viewing. There’s no clock and nothing is saved.</small></span>`);
+  const ago=age<90000?Math.round(age/1000)+' seconds':age<5400000?Math.round(age/60000)+' minutes':'over an hour';
+  put('#lkGps',`<span class="dot ${old||lookErr?lookErr?'bad':'':last.acc<=15?'ok':last.acc<=40?'mid':'bad'}"></span><span>${lookErr?esc(lookErr):!last?'Finding you…':old?`Finding you. The grey dot is from ${ago} ago`:`${map.getBounds().contains([last.lat,last.lng])?`You’re the blue dot, GPS ±${Math.round(last.acc)} m`:'You’re outside this view. Tap Find me'}`}</span>`);
+  put('#lkTip',`${p?'':'Tap a control to see how far it is from you.'}${!wide()&&OFF&&!areasFor(C).length?`${p?'':' '}No offline map saved here. <button class="link" data-a="offline">Save it</button>`:''}`);
+  $('#lkMe').setAttribute('aria-pressed',lookFollow);$('#lkMe').classList.toggle('go',lookFollow);
+  showMe();if($('#hud').offsetHeight!==lookInfo.h){lookInfo.h=$('#hud').offsetHeight;sizeMap()}
+}
+setInterval(()=>{if(view==='look')lookInfo()},5000);
+// phones stop GPS in the background and don't always start it again, so ask afresh on return
+document.addEventListener('visibilitychange',()=>{if(view!=='look')return;if(document.visibilityState==='visible'){lookWatch();lookInfo()}else lookStop()});
 
 // ---------- Results ----------
 function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
@@ -2390,7 +2439,7 @@ async function dropFromWatch(cs){
   const a=await pushAll();toast(a==='ok'?'Removed. It goes when you refresh the watch':a==='gone'?'Link your watch again. Its code has changed.':'No signal. It’s removed when you’re back online');
 }
 function shareSheet(){
-  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again.</p>
+  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again. Someone coming along to help can open it and tap <b>View without running</b> to see the course and where they are.</p>
   <div id="qr" style="min-height:min(300px,80vw);display:grid;place-items:center"></div>
   <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link and tap Paste course link there.</p>
   <input id="shUrl" class="field" readonly value="Making a link…" aria-label="Course link"><p class="note" id="shNote" role="status" hidden></p>
@@ -2667,7 +2716,7 @@ async function dlGo(){
   if(dl)return;const c=C,z=Math.min(+$('#dz').value,curLayer.nat),id='c-'+c.id+'-'+curLayer.name;
   $('#dlgo').disabled=true;$('#dlgo').textContent='Saving…';
   const r=await saveArea({id,name:c.name,layer:curLayer.name,z,b:courseBox(c),key:keyOf(c)});
-  if(view==='course'&&C&&C.id===c.id){const open=!!$('#dz');render();if(open)offSheet(dlResult(r,'This course’s map'));else if(r)toast(dlResult(r,'This course’s map'))}
+  if((view==='course'||view==='look')&&C&&C.id===c.id){const open=!!$('#dz');render();if(open)offSheet(dlResult(r,'This course’s map'));else if(r)toast(dlResult(r,'This course’s map'))}
 }
 // older saves were filed by course only: give them their real outline where the course still exists
 {const l=getAreas();if(l.some(a=>!a.b)){l.forEach(a=>{if(!a.id)a.id=uid();if(!a.b){const c=lib.find(x=>x.cps.length&&keyOf(x)===a.key);if(c)a.b=courseBox(c)}});putAreas(l)}}
@@ -3159,6 +3208,16 @@ const A={
   acts(){actsN=40;actsTop=0;go('acts',{fit:true});fillClimb();sync()},
   actsBack(){go('acts',{fit:true});const p=$('.page');if(p)p.scrollTop=actsTop;fillClimb()},
   actsMore(){actsN+=40;refreshActs()},
+  look(){
+    if(!runOn()){lookOpen();return}
+    ask('View with a run going?',`This shows where you are, ${R.assisted?'and your run is already marked “assisted”':'so your run will be marked “assisted” on the leaderboard'}. Its clock keeps going, but controls aren’t checked until you go back to it.`,'View course',()=>{if(runOn()&&!R.assisted){R.assisted=true;saveRun()}lookOpen()});
+  },
+  lookBack(){const c=lib.find(x=>x.id===C.id);if(c){C=c;go('course',{fit:true})}else go('home',{fit:true})},
+  lookAll(){lookFollow=false;fitCourse();lookInfo()},
+  lookMe(){
+    if(lookFollow){lookFollow=false;lookInfo();return}
+    lookFollow=true;lookWatch();if(last)map.setView([last.lat,last.lng],Math.max(map.getZoom(),15));else if(!lookErr)toast('Finding you…');lookInfo();
+  },
   toCourse(){C=lib.find(c=>c.id===C.id)||C;go('course',{fit:true})},
   three:toggle3,
   layers:layersSheet,
@@ -3266,7 +3325,7 @@ const A={
   copyLink(b){copyText($('#shUrl').value,b,'Link copied')},
   nshare(){navigator.share({title:C.name,text:`Kontour course: ${C.name}`,url:$('#shUrl').value}).catch(()=>{})},
   offline(){offSheet()},dlgo:dlGo,dlstop(){if(dl)dl.stop=true},
-  dlclear(){ask('Delete all offline maps?','Every saved map on this device will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course'||view==='home')render()},true)},
+  dlclear(){ask('Delete all offline maps?','Every saved map on this device will be removed. Courses and results stay.','Delete maps',async()=>{try{await caches.delete('nt-tiles')}catch(e){}LS.set('nt.areas',[]);toast('Offline maps deleted');if(view==='course'||view==='look'||view==='home')render()},true)},
   pgo:pGo,
   pshare(){navigator.share({files:[printOut],title:C.name}).catch(()=>{})},
   psave(){saveBlob(printOut,printOut.name)}
