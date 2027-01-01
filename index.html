@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Kontour">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0b3442">
 <title>Kontour</title>
 <meta name="claude:search" content="A navigation training app for orienteering and adventure racing. Set a course of controls on a topo map, share it, print it, then run it with GPS punching or a check button, and compare times on a leaderboard. Like MapRun or virtual orienteering.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 104 104%22%3E%3Crect width=%22104%22 height=%22104%22 fill=%22%23dcebc6%22/%3E%3Cpath d=%22M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z%22 fill=%22%23ffffff%22 stroke=%22%23c96f26%22 stroke-width=%224%22/%3E%3Cpath d=%22M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0%22 fill=%22none%22 stroke=%22%2314201a%22 stroke-width=%2216%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -16,103 +16,152 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400..900&display=swap" rel="stylesheet">
 <style>
-/* Kontour. Colours of a paper topo map: map black, contour brown, overprint purple, forest green */
-:root{--ink:#14201a;--ink2:#45544b;--rule:#dfe6d8;--paper:#fff;--wash:#edf4e2;--forest:#dcebc6;--contour:#c96f26;--deep:#0b3442;--snow:#fff4dc;--flag:#ff6a00;--course:#a3238e;--ok:#14803a;--bad:#c8102e;--me:#1565d8;--f:'Overpass',system-ui,-apple-system,'Segoe UI',sans-serif}
+/* Kontour. The map is always the brightest thing. Panels are dark teal with snow text and one amber button, and heights run
+   teal, green, lime, amber, orange. --course, --flag and --me are for things drawn on the map, which keep paper map colours. */
+:root{--ink:#fff4dc;--ink2:#b9d0cc;--rule:#2b5d6f;--paper:#0b3442;--wash:#15475a;--deep:#0b3442;--snow:#fff4dc;--amb:#f6b93b;--flag:#ff6a00;--course:#a3238e;--ok:#8fd16f;--good:#1c5b3c;--bad:#ffab9a;--stop:#c8102e;--me:#1565d8;--sh:0 2px 8px rgba(11,52,66,.35);--st:40vh;
+--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 40' preserveAspectRatio='none'%3E%3Cpath d='M0 26Q30 28.1 45 28.3Q60 28.5 75 27.1Q90 25.6 105 22.7Q120 19.9 135 16.7Q150 13.4 165 11.3Q180 9.1 195 8.8Q210 8.5 225 9.9Q240 11.3 255 13.5Q270 15.6 285 17.4Q300 19.1 315 19.7Q330 20.4 345 20.3Q360 20.2 390 20.4L390 42L0 42Z' fill='%230b3442'/%3E%3C/svg%3E");--f:'Overpass',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 var(--f);-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1.08}
-:focus-visible{outline:3px solid var(--course);outline-offset:2px}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#sheet [data-a=go]{position:sticky;bottom:12px;z-index:2;box-shadow:0 0 0 12px var(--paper)}
 </style>
 </head>
 <body data-view="home">
 
 <style>
 #map{position:fixed;left:0;right:0;top:0;bottom:0;background:#e8ebe4;z-index:0}
-body[data-view=home] #map,body[data-view=acts] #map{visibility:hidden}
-body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{bottom:auto;height:46vh}
-body[data-view=find] #map{height:38vh}body[data-view=find] .sheetpage{top:38vh}
+body[data-view=home],body[data-view=acts]{--st:min(35vh,300px)}
+body[data-view=find]{--st:38vh}
+body:is([data-view=home],[data-view=acts],[data-view=course],[data-view=result],[data-view=find],[data-view=found]) #map{bottom:auto;height:calc(var(--st) + 1px)}
 #screen{position:fixed;inset:0;z-index:500;pointer-events:none}
 #screen>*{pointer-events:auto}
 .leaflet-container{font-family:var(--f)}
 .leaflet-control-attribution{font-size:10px}
-.page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 120px);max-width:640px;margin:0 auto}
-.sheetpage{position:absolute;left:0;right:0;top:46vh;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border-top:4px solid var(--ink);padding:20px 20px calc(env(safe-area-inset-bottom) + 28px)}
-.sheetpage>*{max-width:600px;margin-left:auto;margin-right:auto}
+.page,.sheetpage{position:absolute;left:0;right:0;top:var(--st);bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);padding:4px 20px calc(env(safe-area-inset-bottom) + 28px)}
+.page>*,.sheetpage>*{max-width:600px;margin-left:auto;margin-right:auto}
+/* the top edge of a panel is a hillside */
+.wave,.hud.run::before{content:'';position:absolute;left:0;right:0;height:28px;background:var(--wave) 0 0/100% 100% no-repeat;pointer-events:none!important}
+.wave{top:calc(var(--st) - 27px)}
+@media (max-width:899px){body:is([data-view=home],[data-view=acts],[data-view=find],[data-view=run],[data-view=look]) .leaflet-bottom,body:has(.wave:not([hidden])) .leaflet-bottom{bottom:20px}}
 .topfloat{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
 .topfloat>*{pointer-events:auto}
-.ibtn{height:44px;min-width:44px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:700;cursor:pointer}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;min-width:46px;padding:2px 15px 0;border:0;border-radius:23px;background:var(--deep);color:var(--snow);font-weight:700;box-shadow:var(--sh);cursor:pointer}
+.ibtn svg{margin-top:-2px}.ibtn.rd{width:46px;padding:0}.ibtn.rd svg{margin:0}
 .layerfab{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:none!important}
 .layerfab .ibtn{pointer-events:auto}
-.ibtn[aria-pressed=true]{background:var(--ink);color:#fff}
+.ibtn[aria-pressed=true]{background:var(--amb);color:var(--deep)}
 #map3{position:fixed;left:0;right:0;top:0;bottom:0;z-index:1;background:#cfe0ea;display:none}
 body.three #map3{display:block}
 #map3 .maplibregl-canvas-container{cursor:crosshair}
 body[data-view=home] #map3 .maplibregl-canvas-container{cursor:grab}
 #map3 .maplibregl-marker{cursor:pointer}
 #map3 .maplibregl-map{font-family:var(--f)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
-.btn.go{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.go.wide{min-height:56px;font-size:18px}
-.btn.quiet{border-color:var(--rule)}
-.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:2px 18px 0;border:0;border-radius:25px;background:var(--wash);color:var(--snow);font-weight:700;font-size:16px;cursor:pointer;text-align:center;line-height:1.15}
+.btn svg{margin-top:-2px}
+.btn.go{background:var(--amb);color:var(--deep);font-weight:800}
+.btn.go.wide{min-height:58px;border-radius:29px;font-size:19px}
+.btn.danger{background:none;box-shadow:inset 0 0 0 2px var(--rule);color:var(--bad)}
 .btn.wide{width:100%}
-.btn.huge{width:100%;min-height:72px;font-size:25px;font-weight:800}
-.btn.go.huge{background:var(--course);border-color:var(--course)}
-.btn.sm{min-height:42px;padding:0 12px}
-.btn:disabled{opacity:.4;cursor:default}
-.link{background:none;border:0;padding:10px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.field{width:100%;font-size:16px;padding:12px;border:2px solid var(--rule);border-radius:6px;background:#fff}
-.field:focus{border-color:var(--ink);outline:none}
+.btn.huge{width:100%;min-height:80px;border-radius:40px;font-size:28px;font-weight:800}
+.btn.sm{min-height:46px;border-radius:23px;padding:2px 16px 0}
+.btn.rd{width:46px;padding:0;flex:none}
+.btn:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;padding:10px 0;font-weight:700;color:var(--amb);text-decoration:none;cursor:pointer}
+.field{width:100%;font-size:16px;padding:14px 16px 12px;border:2px solid var(--rule);border-radius:14px;background:var(--wash);color:var(--snow)}
+.field::placeholder,.namein::placeholder,.lnote::placeholder{color:var(--ink2);opacity:1}
+select.field{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23b9d0cc' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select.field option{background:#fff;color:#14201a}
+.field:focus{border-color:var(--amb);outline:none}
 .lbl{display:grid;gap:6px;font-weight:700}
 .note{margin:0;font-size:14px;color:var(--ink2)}
-.warn{margin:0;background:#fbf0e4;border-radius:8px;padding:12px 14px;font-size:14px}
+.warn{margin:0;background:#4a3a1c;border-radius:14px;padding:12px 16px;font-size:15px}
+.warn.fine{background:var(--good)}
 h2.sec{font-size:20px;margin:28px 0 8px}
 </style>
 
 <style>
 /* Courses list */
-.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-.brand>svg{border-radius:9px;flex:none}
-.brand b{flex:1;white-space:nowrap;font-size:25px;font-weight:900;letter-spacing:-.04em;line-height:1}
-.htitle{font-size:40px;margin:0 0 10px}
-.acct{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:2px solid var(--rule);border-radius:6px;background:#fff;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
-.resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:18px;background:var(--course);color:#fff;border:0;border-radius:8px;font-weight:700;text-align:left;cursor:pointer}
-.courses{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
-.crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:12px 0;cursor:pointer}
-.glyph{width:92px;height:92px;flex:none;background:var(--forest);border-radius:6px;outline:1.5px solid #cfdac3;outline-offset:-1px}
-.cinfo{display:grid;gap:3px}
-.cinfo b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
-.cmeta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink2);font-size:15px}
-.cbest{font-size:15px;font-weight:700}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg:first-child{border-radius:11px;flex:none}
+.brand b{flex:1;white-space:nowrap;font-size:25px;font-weight:900;letter-spacing:-.04em;line-height:1;padding-top:3px}
+.brand.onmap{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);justify-content:space-between;pointer-events:none}
+.brand.onmap>*{pointer-events:auto}.brand.onmap>svg{box-shadow:var(--sh);border-radius:12px}
+.htop{position:sticky;top:-4px;z-index:2;display:grid;gap:12px;background:var(--paper);padding:4px 0 8px;margin-top:-4px}
+.hrow{display:flex;gap:12px;align-items:center}
+.switch{display:flex;flex:1;gap:4px;padding:4px;border-radius:26px;background:var(--wash)}
+.switch button{flex:1;height:44px;padding:2px 0 0;border:0;border-radius:22px;background:none;color:var(--snow);font-weight:800;font-size:17px;cursor:pointer}
+.switch button[aria-pressed=true]{background:var(--snow);color:var(--deep)}
+.plus{display:grid;place-items:center;width:52px;height:52px;flex:none;padding:0;border:0;border-radius:26px;background:var(--amb);color:var(--deep);cursor:pointer}
+.find1{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:24px;background:var(--wash);color:var(--ink2);cursor:text}
+.find1:focus-within{box-shadow:inset 0 0 0 2px var(--amb)}
+.find1 input{flex:1;border:0;background:none;outline:none;font-size:16px;padding:3px 0 0;color:var(--snow);-webkit-appearance:none}
+.find1 input::placeholder{color:inherit;opacity:1}.find1 input::-webkit-search-cancel-button{filter:invert(1) grayscale(1)}
+.sub{margin:20px 0 2px;font-size:15px;font-weight:700;letter-spacing:0;color:var(--ink2);line-height:1.3}
+.resume{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:12px 18px;margin-bottom:8px;background:var(--good);color:var(--snow);border:0;border-radius:16px;font-weight:700;text-align:left;cursor:pointer}
+.resume span:last-child{color:#a9e58b;font-weight:800}
+.courses{list-style:none;margin:0;padding:0}
+.crow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:10px 0;color:inherit;cursor:pointer}
+.glyph{width:62px;height:62px;flex:none;background:#dcebc6;border-radius:10px;overflow:hidden}
+.cinfo{display:grid;gap:3px;flex:1}
+.cinfo b{font-size:18px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.cmeta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--ink2);font-size:14px;line-height:1.3}
+.cbest{flex:none;display:grid;gap:3px;text-align:right;font-size:13px;color:var(--ink2)}
+.cbest b{font-size:17px;font-weight:800;line-height:1.15;color:var(--amb);font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{padding:8px 0 0;display:grid;gap:16px}
 .empty p{margin:0;color:var(--ink2);max-width:36ch;font-size:17px}
 /* Public courses */
-.htitle+.mrow{border-top:1px solid var(--rule);margin-bottom:22px}
 .pfrow{display:flex;gap:8px;margin-top:8px}
-.pfrow .field{flex:1;min-height:46px;padding:8px 12px}
+.pfrow .field,.pfrow .find1{flex:1}.pfrow .field{min-height:46px;padding:10px 34px 8px 16px;border-radius:23px}
 .pfrow .btn{min-height:46px;flex:none}
 .pfinfo{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;min-height:44px;margin-top:6px;font-size:15px;color:var(--ink2)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Menu */
-.mhead{display:flex;align-items:center;gap:4px}
+.mhead{display:flex;align-items:center;gap:6px}
 .mhead h2{flex:1}
-.mib{width:44px;height:44px;flex:none;border:0;background:none;padding:0;display:grid;place-items:center;border-radius:8px;cursor:pointer}
-.mib.back{margin-left:-10px}.mib.x{margin-right:-10px}
+.mib{width:46px;height:46px;flex:none;border:0;border-radius:23px;background:var(--wash);color:var(--snow);padding:0;display:grid;place-items:center;cursor:pointer}
+.mib.back{margin-right:6px}
 .mrows{border-top:1px solid var(--rule)}
-.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:10px 0;color:inherit;text-decoration:none;cursor:pointer}
-.mrow .mi{width:40px;height:40px;flex:none;border-radius:8px;background:var(--wash);display:grid;place-items:center}
-.mrow .mt{flex:1;display:grid;gap:1px}
+.mrow{display:flex;align-items:center;gap:16px;width:100%;min-height:66px;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:9px 0;color:inherit;text-decoration:none;cursor:pointer}
+.mrow .mi{width:46px;height:46px;flex:none;border-radius:23px;background:var(--wash);color:var(--amb);display:grid;place-items:center}
+.mrow .mt{flex:1;display:grid;gap:2px}
 .mrow b{font-size:18px;font-weight:800;line-height:1.2;display:flex;align-items:center;gap:8px}
-.mrow small{font-size:14px;color:var(--ink2)}
-.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(env(safe-area-inset-bottom) + 12px);background:#fff;border-top:1px solid var(--rule)}
-.dock .btn{max-width:600px;margin:0 auto;display:flex}
+.mrow small{font-size:14px;line-height:1.3;color:var(--ink2)}
+.mrow:disabled{opacity:.45;cursor:default}
+.mrow.danger b,.mrow.danger .mi{color:var(--bad)}
+.mrows+.sub{margin-top:24px}
+#sheet.menu .mrow.slim{min-height:60px}.mrow.slim .mi{width:30px;background:none}.mrow.slim b{font-size:19px;padding-top:2px}.mrow.slim small{font-size:15px;padding-top:2px}
+/* the menu itself opens under the contour rings */
+.mtop{position:relative;height:190px;margin:-22px -20px 0;overflow:hidden;background:#0f4a5c}
+.mtop .rings{position:absolute;left:30%;top:-150px;width:390px;height:600px;overflow:visible}
+.mtop .edge{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:28px;display:block}
+.mtop>svg:not(.rings):not(.edge){position:absolute;left:20px;top:calc(env(safe-area-inset-top) + 22px);border-radius:14px}
+.mtop .mib{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 16px);background:var(--deep)}
+.mwho{display:flex;margin-top:12px;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.mwho span{flex:1}.mwho h2:focus{outline:none}.mwho h2{font-size:31px;overflow-wrap:anywhere}.mwho small{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:16px;color:var(--ink2)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 24px 24px;background:var(--paper)}
 </style>
 
 <style>
 /* Course + results */
-.ctitle{font-size:34px;margin-bottom:4px}
+.ctitle{font-size:32px;line-height:1.05;margin-bottom:5px;overflow-wrap:anywhere}
+.cline{margin:0 0 14px;font-size:16px;color:var(--ink2)}
+.cprof{margin:0 -20px 12px;max-width:none!important;background:var(--deep)}.cprof:empty{display:none}
+.cprof svg,.cstrip svg{display:block;width:100%}
+.cprof text,.cstrip text{font:800 14px var(--f);fill:var(--snow);text-anchor:middle}
+.five{display:flex;margin:16px -6px 0}
+.five button{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--snow);font-size:14px;font-weight:700;line-height:1.2;cursor:pointer}
+.five button:disabled{opacity:.45;cursor:default}
+.five i{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:26px;background:var(--wash)}
+.five i u{position:absolute;right:-3px;top:-3px;display:grid;place-items:center;width:21px;height:21px;border-radius:11px;background:var(--ok);color:var(--deep)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.grid2 .btn{justify-content:flex-start;padding:2px 16px 0;min-height:46px;border-radius:14px;font-size:15px}
+.hsec{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:22px 0 2px}.hsec h2{font-size:20px;letter-spacing:-.02em}
+.hsec small{font-size:14px;color:var(--ink2)}
+.cstrip{position:absolute;left:calc(var(--panel) + 20px);bottom:36px;width:min(620px,calc(100vw - var(--panel) - 120px));border-radius:18px;overflow:hidden;background:var(--deep);padding-top:14px;box-shadow:var(--sh)}
+.cstrip p{display:flex;justify-content:space-between;margin:0;padding:0 18px 6px;font-size:15px}.cstrip p span{color:var(--ink2)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0 16px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .stats div{padding:10px 8px 10px 0}
 .stats dt{font-size:13px;color:var(--ink2)}
@@ -121,45 +170,46 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .acts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .acts .btn{padding:0 6px;font-size:15px}
-.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--wash);color:var(--ink)}
-.badge.ok{background:#e3f2e7;color:var(--ok)}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px 1px;border-radius:11px;background:var(--wash);color:var(--ink)}
+.badge.ok{background:var(--good);color:#d5ead0}
 .clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .clist li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
-.clist .n{color:var(--course);font-weight:800;width:26px;flex:none;font-size:19px;}
+.clist .n{color:var(--amb);font-weight:800;width:26px;flex:none;font-size:19px;}
 .clist.rg .n{width:46px}
 .clist .d{flex:1}.clist .d.none{color:var(--ink2)}
-.clist .g{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clist .g{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.clist .g small{display:block;font-size:13px;color:var(--ink2)}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.tbl th{font-size:13px;color:var(--ink2);font-weight:600;text-align:right;padding:6px 4px;border-bottom:2px solid var(--ink)}
+.tbl th{font-size:13px;color:var(--ink2);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--rule)}
 .tbl td{padding:10px 4px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}
 .tbl .l{text-align:left}
 .tbl small{display:block;color:var(--ink2);font-size:13px;font-weight:400}
-.tbl tr.mine td{background:var(--forest)}
-.tbl td.sn{color:var(--course);font-weight:800;text-align:left;width:30px}
-.lbar{display:block;height:5px;margin-top:5px;background:var(--contour)}
-.lbar.slow{background:var(--course)}
+.tbl tr.mine td,.tbl tr.mine small{color:var(--amb)}
+.tbl td.sn{color:var(--amb);font-weight:800;text-align:left;width:30px}
+.lbar{display:block;height:8px;margin-top:6px;border-radius:3px;background:#5ea54a}
+.lbar.slow{background:#ef7f35}
 .tbl td.lg{font-weight:800}
+.tbl.mini{color:var(--ink)}.tbl.mini td{padding:12px 4px 8px;font-size:17px}.tbl.mini .rk{width:28px;font-weight:800;padding-left:0}
 .tbl tr.miss td{color:var(--ink2)}
 .rlabel{margin:0 0 6px;font-weight:800;color:var(--ok);font-size:18px}
 .rlabel.part{color:var(--ink2)}
 /* Finish page: the height profile wears the same height colours as the You're there screen */
-.rhero{background:var(--deep);color:var(--snow);max-width:none!important;margin:-20px -20px 0;padding:18px 0 0}
-.rhero>*{margin-left:20px;margin-right:20px}
-.rhero .rlabel{color:#f6b93b;margin-bottom:2px}
-.rhero .rname{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;margin-bottom:12px}
-.rbest{margin-top:8px;margin-bottom:0;font-size:16px;color:#cfe0dc}
-#prof{margin:14px 0 0;touch-action:pan-y;cursor:crosshair}
-#prof svg{display:block;width:100%;height:150px}
+.rlabel{margin:0;color:var(--amb)}
+.rtime{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.rtime .btn{margin-bottom:6px}
+.rhero .rname{margin-top:10px;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.rbest{margin:2px 0 0;font-size:16px;color:var(--ink2)}
+.tf2{display:flex;gap:8px}
+#prof{touch-action:pan-y;cursor:crosshair}.sheetpage #prof{margin:8px -20px 0;max-width:none}#prof:empty{display:none}
+#prof svg{display:block;width:100%;height:110px}
 #prof text{font:700 13px var(--f);fill:var(--snow);text-anchor:middle}
-.rread{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;padding:8px 0;font-size:15px;color:#cfe0dc;font-variant-numeric:tabular-nums}
-.rread .btn{min-height:44px;border-color:var(--snow);background:none;color:var(--snow);flex:none}
+.rread{min-height:32px;padding:7px 0 0;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}.cstrip .rread{padding:0 18px 10px}
+.sheetpage .rread:has(span:empty){min-height:4px;padding:0}
 .stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tbl.legs th small{font-weight:400}
 .tbl.legs td{white-space:nowrap}.tbl.legs td.l{white-space:normal;width:40%}
 .tbl.legs tr[data-a]{cursor:pointer}
 .tbl.legs tr.on td{background:var(--wash)}
-.legb{background:none;border:0;padding:0;text-align:left;font-weight:700;cursor:pointer;line-height:1.25;overflow-wrap:anywhere}
-.tag{display:inline-block;margin:4px 6px 0 0;padding:1px 7px;border-radius:4px;background:var(--forest);font-size:13px;font-weight:700}
+.legb{color:inherit;background:none;border:0;padding:0;text-align:left;font-weight:700;cursor:pointer;line-height:1.25;overflow-wrap:anywhere}
+.tag{display:inline-block;margin:4px 6px 0 0;padding:1px 7px;border-radius:10px;background:var(--wash);color:var(--amb);font-size:13px;font-weight:700}
 .bigtime{font-size:clamp(56px,19vw,76px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .bigtime small{font-size:.36em;letter-spacing:-.01em}
 .runs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
@@ -168,17 +218,14 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .runs span{color:var(--ink2);font-size:14px}
 .runs .rr{text-align:right}
 .runs li:has(.runb){padding:0}
-.runb{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer}
-/* Finish page: switch to the one-screen view, and wrong checks */
-.seg{display:flex;gap:4px;padding:4px;margin-bottom:16px;border-radius:10px;background:rgba(255,244,220,.13)}
-.seg button{flex:1;min-height:44px;border:0;border-radius:7px;background:none;color:var(--snow);font-weight:700;font-size:16px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--snow);color:var(--deep)}
-.rhero .rwhen{margin:-8px 20px 12px;font-size:15px;color:#cfe0dc}
-.wx{width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);font:800 13px/22px var(--f);text-align:center}
+.runb{color:inherit;display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer}
+/* Finish page: when it was, and wrong checks */
+.rhero .rwhen{margin:3px 0 0;font-size:15px;color:var(--ink2)}
+.wx{width:26px;height:26px;border-radius:50%;background:var(--stop);color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);font:800 13px/22px var(--f);text-align:center}
 .wx.on{outline:4px solid rgba(200,16,46,.4)}
 .wlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
-.wlist button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--rule);text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
-.wlist button[aria-pressed=true]{background:#fbe9ec}
+.wlist button{color:inherit;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--rule);text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.wlist button[aria-pressed=true]{background:var(--wash)}
 .wlist .wx{flex:none;box-shadow:none;border-color:transparent}
 .wlist span:nth-child(2){flex:1;line-height:1.3}
 .wlist small{display:block;font-size:14px;color:var(--ink2)}
@@ -189,20 +236,20 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .pc .hd{padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:12px}
 .pc .hd>div{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.02em}
 .pc .hd svg{border-radius:6px}
-.pc .hd span{margin-left:auto;font-size:14px;font-weight:600;letter-spacing:0;color:#cfe0dc}
+.pc .hd span{margin-left:auto;font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink2)}
 .pc h1{margin-top:8px;font-size:25px;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.pc .offn{margin-top:4px;font-size:14px;font-weight:600;color:#cfe0dc}
+.pc .offn{margin-top:4px;font-size:14px;font-weight:600;color:var(--ink2)}
 #cmap{flex:1;min-height:0}
 .pc .ft{padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
 .pc .tt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-top:20px}
 .pc .tt b{font-size:58px;font-weight:900;line-height:.86;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .pc .tt small{font-size:.42em;letter-spacing:-.01em}
-.pc .tt span{text-align:right;font-size:16px;font-weight:700;line-height:1.2;color:#f6b93b}
+.pc .tt span{text-align:right;font-size:16px;font-weight:700;line-height:1.2;color:var(--amb)}
 .pc #prof{margin:12px -18px 0;pointer-events:none}
 .pc #prof:empty{display:none}
 .pc #prof svg{height:96px}
 .pc dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin:12px 0 0}
-.pc dt{font-size:13px;line-height:1.2;color:#cfe0dc}
+.pc dt{font-size:13px;line-height:1.2;color:var(--ink2)}
 .pc dd{margin:0;font-size:clamp(16px,5vw,20px);font-weight:800;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pc .lg{display:flex;align-items:flex-end;gap:3px;margin-top:12px}
 .pc .lg div{flex:1;text-align:center;font-size:12px;line-height:1.3;font-weight:700;font-variant-numeric:tabular-nums}
@@ -211,73 +258,91 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .pc.s1 .more,.pc.s2 .lg,.pc.s3 #prof{display:none}
 .pc.s3 .tt b{font-size:46px}
 .pcb{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;transition:opacity .2s}
-.pcb .ibtn{color:var(--ink)}
 .pcb p{margin:0;padding:10px 14px;border-radius:8px;background:rgba(11,52,66,.9);color:var(--snow);font-size:14px;line-height:1.35;max-width:230px}
 .pc.clean .pcb{opacity:0;pointer-events:none}
 body[data-view=card] #map{left:var(--cl,0)!important;top:var(--ct,0)!important;width:var(--cw,100%);height:var(--ch,50%)!important;right:auto;bottom:auto}
 body[data-view=card] .leaflet-control-zoom,body[data-view=card] .leaflet-control-scale{display:none}
 /* Past activities */
-.acts-top{margin-bottom:18px}
-.acts-top+.htitle{margin-bottom:0}
-.month{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:26px 0 8px;font-size:20px}
+.month{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:20px 0 0;font-size:18px;letter-spacing:-.01em;font-weight:800}
 .month small{font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink2);text-align:right}
 .act{gap:12px;padding:10px 0;font-variant-numeric:tabular-nums}
 div.act{cursor:default}div.act:hover{background:none}
-.act .glyph{width:60px;height:60px}
+.act .glyph{width:54px;height:54px}
 .act .cinfo{flex:1;gap:2px}
 .act .cinfo b{font-size:18px;overflow-wrap:anywhere}
 .act .cmeta{gap:0 12px;font-size:14px}
 .act .at{flex:none;text-align:right;display:grid;gap:2px;font-size:14px;color:var(--ink2);white-space:nowrap}
 .act .at b{font-size:18px;font-weight:800;line-height:1.15;color:var(--ink)}
-.act .tag{margin:0;color:var(--ink)}
+.act .tag{margin:0;padding:0;background:none}
 .credit{margin-top:28px;font-size:12px;color:var(--ink2)}
 </style>
 
 <style>
 /* Run + edit */
-.hud{position:absolute;top:0;left:0;right:0;background:#fff;border-bottom:1px solid var(--rule);padding:calc(env(safe-area-inset-top) + 8px) 16px 10px}
+.hud{position:absolute;top:0;left:0;right:0;background:var(--paper);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
 .hudrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.timer{font-size:68px;font-weight:900;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.timer{font-size:72px;font-weight:900;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .prog{text-align:right;line-height:1}
 .prog b{display:block;margin-bottom:6px;color:var(--ink);font-weight:800;white-space:nowrap}
-.timer.late{color:var(--bad)}
+.dots{display:flex;gap:5px;justify-content:flex-end;margin-bottom:8px}.dots i{width:15px;height:15px;border-radius:8px;border:2.5px solid var(--ink2)}.dots i.on{border-color:var(--ok);background:var(--ok)}
+.hudrow.lab{font-size:15px;font-weight:700;color:var(--ink2)}.hudrow.rg .timer{font-size:clamp(50px,16.5vw,68px)}.timer.pts{color:var(--amb)}
+.prog.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:0;text-align:left;font-size:17px}.prog.row .dots{margin:0}
+.timer.late{color:#ef7f35}
 .next .bad{color:var(--bad);font-weight:700}
-.prog{font-size:18px;font-weight:600;color:var(--ink2);padding-bottom:7px}
+.prog{font-size:17px;font-weight:700;color:var(--ink);padding-bottom:7px}
 .next{margin-top:12px;font-size:21px;font-weight:800;line-height:1.2;display:flex;gap:12px;align-items:center}
-.next .cn{width:48px;height:48px;flex:none;border:4px solid var(--course);border-radius:50%;color:var(--course);display:grid;place-items:center;font-size:23px;line-height:1;padding-top:3px}
+.next .cn{width:48px;height:48px;flex:none;border:4px solid var(--amb);border-radius:50%;color:var(--amb);display:grid;place-items:center;font-size:23px;line-height:1;padding-top:3px}
 .next .cn.l{font-size:18px}
 .next small{display:block;font-size:15px;font-weight:400;color:var(--ink2)}
-.hud.run{padding-top:calc(env(safe-area-inset-top) + 16px)}
+.hud.run{padding-top:calc(env(safe-area-inset-top) + 22px)}
 .hud.run .gps{margin-top:8px}
+/* Start */
+.stat{display:flex;gap:14px;align-items:center;padding:13px 16px 11px;border-radius:18px;background:var(--wash)}.stat>span{display:flex;color:var(--amb)}
+.stat p{margin:0;flex:1}.stat b{display:block;font-size:17px;line-height:1.25}.stat small{font-size:14px;line-height:1.35;color:var(--ink2);display:block}
+.stat.yes{background:var(--good)}.stat.yes>span{color:#a9e58b}.stat.yes small{color:#d5ead0}
+.opt.big{position:relative;flex-direction:column;gap:5px;color:var(--ink)}.opt.big input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opt.big svg{color:var(--ink2)}.opt.big:has(input:checked) svg{color:var(--amb)}
+.tight{gap:0}.tight legend{margin:0}legend small{font-size:14px;font-weight:400;color:var(--ink2)}
+.btn.go.wide.big{min-height:72px;border-radius:36px;font-size:27px}.btn.go.wide.big:disabled{font-size:19px}
 /* Viewing a course without running it */
 .looktip{margin:8px 0 0;font-size:14px;color:var(--ink2)}.looktip .link{padding:0}.looktip:empty{display:none}
 .me.old{background:#8a938d;box-shadow:0 0 0 2px rgba(90,100,94,.35)}
 /* On a phone the run panel sits below the map */
-@media (max-width:899px){.hud.run{top:auto;border-top:4px solid var(--ink);border-bottom:0;padding:16px 16px 0}.hud.run+.layerfab+.bar{border-top:0}}
+@media (max-width:899px){.hud.run{top:auto;padding:7px 20px 0}.hud.run::before{top:-27px}.hud.run~.bar{padding-left:20px;padding-right:20px}}
+@media (min-width:900px){.hud.run::before{display:none}}
 .gps{margin-top:2px;font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-height:20px}
 .dot{width:10px;height:10px;border-radius:50%;background:#aaa;flex:none}
-.dot.ok{background:var(--ok)}.dot.mid{background:#e0a100}.dot.bad{background:var(--bad)}
+.dot.ok{background:var(--ok)}.dot.mid{background:var(--amb)}.dot.bad{background:#ff6b57}
 .simnote{font-size:13px;background:#fbf0e4;padding:4px 8px;border-radius:4px;margin-bottom:6px}
-.bar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--rule);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
+.bar{position:absolute;left:0;right:0;bottom:0;background:var(--paper);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:grid;gap:10px}
 .barrow{display:flex;gap:8px}
 .barrow .btn{flex:1}
-.hud.edit{display:flex;gap:8px;align-items:center}
-.namein{flex:1;font-size:19px;font-weight:800;border:0;border-bottom:2px solid var(--rule);padding:8px 2px;border-radius:0;background:transparent}
-.namein:focus{outline:none;border-color:var(--ink)}
-.tip{margin:0;font-size:16px}
+.hud.edit{display:flex;gap:10px;align-items:center}
+.namein{flex:1;font-size:19px;font-weight:800;border:0;border-bottom:2px solid var(--rule);padding:8px 2px;border-radius:0;background:transparent;color:inherit}
+.namein:focus{outline:none;border-color:var(--amb)}
+.tip{margin:0;font-size:16px;line-height:1.4}
+.chips{display:flex;gap:8px;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chip{display:grid;place-items:center;width:46px;height:46px;flex:none;padding:3px 0 0;border:3px solid var(--rule);border-radius:23px;background:none;color:var(--snow);font-size:19px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-x}
+.chip.l{font-size:15px}.chip svg{margin-top:-6px;pointer-events:none}.chip.on{border-color:var(--amb);background:var(--amb);color:var(--deep)}
+.chip.drag{opacity:.35}.chip.before{box-shadow:-6px 0 0 -1px var(--amb)}.chip.after{box-shadow:6px 0 0 -1px var(--amb)}
+.chip.ghost{position:fixed;z-index:3000;pointer-events:none;box-shadow:var(--sh)}
+.selrow{display:flex;align-items:center;gap:8px;min-height:46px}.selrow span{flex:1;font-size:15px;line-height:1.35;color:var(--ink2)}.btn.del{color:var(--bad)}
+.sum{margin:0;padding-top:10px;border-top:1px solid var(--rule)}
+.tools{flex-direction:column;gap:0!important;border-radius:18px;background:var(--deep);box-shadow:var(--sh);overflow:hidden}
+.tools button{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:58px;height:56px;padding:0;border:0;background:none;color:var(--snow);font-size:12px;font-weight:700;cursor:pointer}.tools button[aria-pressed=true]{background:var(--amb);color:var(--deep)}
 .meta{font-size:14px;color:var(--ink2)}
 .selhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .ptsrow{display:flex;align-items:center;gap:8px;font-weight:700}.ptsrow span{flex:1}.ptsrow .field{width:84px;text-align:center;font-weight:800}
-.selhead b{font-size:22px;color:var(--course)}
+.selhead b{font-size:22px;color:var(--amb)}
 .ctl{width:34px;height:34px;border:3px solid var(--course);border-radius:50%;position:relative}
 .ctl.fin::before{content:'';position:absolute;inset:3px;border:2.5px solid var(--course);border-radius:50%}
 .ctl i{position:absolute;left:29px;top:-19px;font:800 19px/1 var(--f);font-style:normal;color:var(--course);text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
 .ctl i small{display:block;margin:1px 0 0 5px;font-size:13px;line-height:1}
-.ctl.done{border-color:var(--ok);background:rgba(20,128,58,.28)}.ctl.done i{color:var(--ok)}.ctl.done::before{border-color:var(--ok)}
+.ctl.done{border-color:#14803a;background:rgba(20,128,58,.28)}.ctl.done i{color:#14803a}.ctl.done::before{border-color:#14803a}
 .mid{width:40px;height:40px;display:grid;place-items:center;cursor:pointer}
 .mid b{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--course);color:var(--course);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .mid:hover b{background:var(--course);color:#fff}
-.ctl.sel{border-color:var(--flag);border-width:5px;box-shadow:0 0 0 4px rgba(255,106,0,.3)}.ctl.sel i{color:#000}
+.ctl.sel{border-color:var(--flag);border-width:5px;box-shadow:0 0 0 4px rgba(255,106,0,.3)}.ctl.sel i{color:#c24e00}
 #gpxErr:empty{display:none}
 .wpt{position:relative;width:12px;height:12px;border-radius:50%;background:#1565d8;border:2px solid #fff;box-shadow:0 0 2px rgba(0,0,0,.5)}
 .wpt i{position:absolute;left:14px;top:-4px;font:700 13px/1 var(--f);color:#0d47a1;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;white-space:nowrap}
@@ -288,37 +353,43 @@ div.act{cursor:default}div.act:hover{background:none}
 <style>
 /* Sheets, flash, toast */
 .tour{gap:12px}
-.tour .pic{display:block;width:100%;height:auto;border-radius:8px;background:var(--wash)}
+.tour .pic{display:block;width:100%;height:auto;border-radius:16px;background:#edf4e2;color:#14201a}
 .tour p{margin:0;font-size:17px;line-height:1.45}
 .tour .top{display:flex;justify-content:space-between;align-items:center;min-height:32px}
 .tour .words{min-height:172px;display:grid;gap:10px;align-content:start}
 .tour h2:focus{outline:none}
-#sheet{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
+#sheet{position:fixed;inset:0;z-index:1500;background:rgba(11,52,66,.6);display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
-.card{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:14px 14px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:14px}
-.card h2{font-size:25px}
+.card{background:var(--paper);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:26px 26px 0 0;padding:22px 20px calc(env(safe-area-inset-bottom) + 18px);display:grid;align-content:start;gap:14px;box-shadow:0 0 0 1px var(--rule)}
+#sheet.tall .card{max-height:min(94vh,820px)}
+.card h2{font-size:28px}
+#sheet.menu .card{max-width:none;height:100%;max-height:none;border-radius:0;box-shadow:none;padding-top:calc(env(safe-area-inset-top) + 16px)}
+#sheet.menu .card.top0{padding-top:22px;gap:0}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
 legend{font-weight:700;padding:0;margin-bottom:8px}
-.opt{display:flex;gap:12px;align-items:flex-start;padding:12px;border:2px solid var(--rule);border-radius:8px;cursor:pointer}
-.opt:has(input:checked){border-color:var(--ink)}
-.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--ink);flex:none}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:14px;border:2.5px solid var(--rule);border-radius:18px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--amb);background:var(--wash)}
+.opt:has(input:focus-visible){outline:3px solid var(--flag);outline-offset:2px}
+.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--amb);flex:none}
 .opt b{display:block;font-size:17px}
 .opt small{display:block;color:var(--ink2);font-size:14px;line-height:1.35}
-.tog{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.tog[hidden]{display:none}
-.tog input{width:24px;height:24px;accent-color:var(--ink);flex:none}
+.tog{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:14px;align-items:center;min-height:54px;border-bottom:1px solid var(--rule);font-size:17px;font-weight:600;line-height:1.25;cursor:pointer}.tog[hidden]{display:none}.tog .note{font-weight:400}
+.tog input{appearance:none;-webkit-appearance:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:var(--rule);flex:none;cursor:pointer;transition:background .15s}
+.tog input::before{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:12px;background:var(--snow);transition:transform .15s}
+.tog input:checked{background:var(--amb)}.tog input:checked::before{transform:translateX(20px)}
 .prog-bar{height:10px;border-radius:5px;background:var(--wash);overflow:hidden}
-.prog-bar i{display:block;height:100%;width:0;background:var(--course);transition:width .2s}
+.prog-bar i{display:block;height:100%;width:0;background:var(--amb);transition:width .2s}
 .list{display:grid;gap:0;border-top:1px solid var(--rule)}
 .list div{padding:10px 0;border-bottom:1px solid var(--rule)}
-#flash{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s;text-align:center}
+#flash{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;background:var(--deep);opacity:0;pointer-events:none;transition:opacity .18s;text-align:center}
 #flash.show{opacity:1}
 #flash svg{width:44vmin;height:44vmin;max-width:260px;max-height:260px;margin-bottom:12px}
 #flash b{font-size:46px;font-weight:900;letter-spacing:-.03em;line-height:1}
 #flash span{font-size:21px;color:var(--ink2)}
-#flash.bad{background:var(--bad);color:#fff}
+#flash.bad{background:var(--stop);color:#fff}
 #flash.bad span{color:#fff}
-#flash.unsure{background:#ffd23f}
-#flash.unsure span{color:#000}
+#flash.unsure{background:var(--amb);color:var(--deep)}
+#flash.unsure span{color:var(--deep)}
 /* You're there: contour rings in height colours */
 #there{position:fixed;inset:0;z-index:2100;display:flex;flex-direction:column;background:#0f4a5c;color:var(--deep);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;cursor:pointer;overflow:hidden}
 #there.show{opacity:1;visibility:visible}
@@ -336,9 +407,9 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 #there .low>*{max-width:560px;margin:0 auto}
 #there .lr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-size:18px;font-weight:600}
 #there .tt{font-size:62px;line-height:.9;font-weight:900;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
-#there .lt{margin-top:6px;font-size:17px;font-weight:400;color:#cfe0dc}
+#there .lt{margin-top:6px;font-size:17px;font-weight:400;color:var(--ink2)}
 #there .on{display:flex;width:100%;min-height:62px;margin-top:20px;border:0;border-radius:31px;background:#f6b93b;color:var(--deep);font-size:21px;font-weight:800;align-items:center;justify-content:center;text-wrap:balance;line-height:1.12;padding:9px 22px 5px;cursor:pointer}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:16px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1800;background:var(--snow);color:var(--deep);padding:11px 18px 9px;border-radius:22px;box-shadow:var(--sh);font-weight:600;font-size:16px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 </style>
 
@@ -346,65 +417,68 @@ legend{font-weight:700;padding:0;margin-bottom:8px}
 <style>
 /* PC and other wide windows: panel on the left, map fills the rest */
 .leaflet-control-zoom,.leaflet-control-scale{display:none}
-.dock .two{display:flex;gap:8px;max-width:600px;margin:0 auto}
-.dock .two .btn{flex:1;margin:0;padding:0 8px}
-.qr{display:block;width:min(100%,340px);height:auto;margin:0 auto}
+.leaflet-touch .leaflet-bar,.leaflet-bar{border:0;border-radius:23px;overflow:hidden;box-shadow:var(--sh)}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:46px;height:46px;line-height:48px;background:var(--deep);color:var(--snow);border-color:var(--rule);font-family:var(--f)}
+.leaflet-bar a:hover,.leaflet-bar a:focus{background:var(--wash);color:var(--snow)}.leaflet-bar a.leaflet-disabled{background:var(--deep);color:var(--rule)}
+.leaflet-tooltip{font:700 14px/1.3 var(--f);color:#14201a}
+.qr{display:block;padding:12px;border-radius:16px;background:#fff;width:min(100%,340px);height:auto;margin:0 auto}
+.pnm{position:absolute;left:34px;top:6px;font:800 15px/1.2 var(--f);color:#14201a;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff,0 0 6px #fff}
 .pin{display:block;width:30px;height:30px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 @media (min-width:900px){
-:root{--panel:400px}
-#map,body[data-view=course] #map,body[data-view=result] #map,body[data-view=find] #map,body[data-view=found] #map{left:var(--panel);top:0;bottom:0;height:auto}
-body[data-view=home] #map,body[data-view=acts] #map{visibility:visible}
+:root{--panel:420px}
+#map,body:is([data-view=home],[data-view=acts],[data-view=course],[data-view=result],[data-view=find],[data-view=found]) #map{left:var(--panel);top:0;bottom:0;height:auto}
+.wave{display:none}
 .leaflet-control-zoom,.leaflet-control-scale{display:block}
 #map3{left:var(--panel)}
 .page,.sheetpage,.hud,.bar,.dock{left:0;right:auto;width:var(--panel);margin:0}
-.page{padding-top:24px}
-.sheetpage,body[data-view=find] .sheetpage{top:64px;border-top:0;padding-top:12px}
-.rhero{margin-top:-12px}
+.page,.sheetpage{padding:4px 24px 28px}
+.page{top:80px}.page.home{bottom:90px}
+.sheetpage{top:78px}
+.brand.onmap{left:0;right:auto;width:var(--panel);top:0;padding:20px 24px 16px;gap:12px}.brand.onmap>svg{box-shadow:none;border-radius:11px}
+.brand.onmap .ibtn{background:var(--wash);box-shadow:none}
+body:not([data-view=card]) #screen::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--panel);background:var(--paper);pointer-events:auto}
+.find1{height:44px}
+.cprof{display:none}
 .tbl.legs tr[data-a]:hover td{background:var(--wash)}
-.hud.edit,.bar{border-right:0}
-.layerfab{top:12px}
-.topfloat .ibtn:first-child{border-color:var(--rule);margin-left:8px}
+.hud{padding:20px 24px 12px}.bar{padding:16px 24px 24px}
+.layerfab{top:20px;right:20px}
+.topfloat{top:20px;left:24px;right:20px}
+.topfloat .ibtn:first-child{background:var(--wash);box-shadow:none}
 .btn:not(:disabled):hover,.ibtn:hover{filter:brightness(.95)}
 .crow:hover,.runb:hover,.mrow:hover,.mib:hover{background:var(--wash)}
 /* Courses list: short rows, with a bigger map beside the one being pointed at */
-.home .brand{margin-bottom:14px}
-.home .htitle{font-size:28px;margin-bottom:6px}
-.home .htitle+.mrow{min-height:54px;padding:6px 0;margin-bottom:10px}
-.home .crow{gap:12px;padding:5px 0}
-.home .crow .glyph{width:44px;height:44px;border-radius:5px}
-.home .cinfo{flex:1;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;align-items:baseline}
-.home .cinfo b{font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.home .cmeta{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;gap:0 12px;font-size:14px;line-height:1.3;white-space:nowrap}
-.home .cbest{grid-column:2;grid-row:1;font-size:14px;white-space:nowrap}
-#peek:not([hidden]){position:fixed;z-index:600;left:calc(var(--panel) + 12px);width:min(340px,calc(100vh - 80px));background:#fff;border:2px solid var(--ink);border-radius:10px;padding:8px;pointer-events:none;box-shadow:0 6px 24px rgba(20,32,26,.28)}
+.home .crow{padding:8px 0}
+.home .crow .glyph{width:52px;height:52px}
+#peek:not([hidden]){position:fixed;z-index:600;left:calc(var(--panel) + 12px);width:min(340px,calc(100vh - 80px));background:var(--deep);border-radius:18px;padding:10px;pointer-events:none;box-shadow:0 6px 24px rgba(11,52,66,.45)}
 #peek .glyph{display:block;width:100%;height:auto;aspect-ratio:1}
 #peek b{display:block;padding:8px 4px 2px;font-size:17px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 #sheet{align-items:center}
-.card{max-width:480px;border-radius:14px;padding:24px}
+.card{max-width:480px;border-radius:26px;padding:26px}
 #sheet.menu{align-items:flex-start;justify-content:flex-start}
-#sheet.menu .card{width:calc(var(--panel) - 40px);max-height:calc(100vh - 96px);margin:76px 0 0 20px;padding:16px 18px 20px}
+#sheet.menu .card{width:var(--panel);padding:20px 24px 24px}
+#sheet.menu .mtop{margin:-22px -24px 0}
 .elist{position:absolute;left:0;width:var(--panel);overflow-y:auto}
 .elist ol{list-style:none;margin:0;padding:0}
-.elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 10px 6px 8px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
+.elist li{display:grid;grid-template-columns:24px 28px minmax(0,1fr) auto 32px;gap:6px;align-items:center;padding:6px 14px 6px 16px;border-bottom:1px solid var(--rule);border-top:2px solid transparent}
 .elist .rg li{grid-template-columns:24px 44px minmax(0,1fr) auto 32px}
-.elist li.sel{background:var(--forest)}
+.elist li.sel{background:var(--wash)}
 .elist li.drag{opacity:.4}
-.elist li.before{border-top-color:var(--course)}
-.elist li.after{border-bottom:2px solid var(--course)}
+.elist li.before{border-top-color:var(--amb)}
+.elist li.after{border-bottom:2px solid var(--amb)}
 .grip{height:36px;border:0;background:none;padding:0;cursor:grab;color:var(--ink2);touch-action:none}
-.numb{height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--course);font-weight:800;font-size:19px}
-.lnote{width:100%;height:38px;border:2px solid transparent;border-radius:6px;padding:0 8px;background:transparent}
-#screen .lpts{width:58px;text-align:right;border-color:var(--rule);font-weight:700;padding:0 4px}
-.lnote:hover{border-color:var(--rule)}.lnote:focus{border-color:var(--ink);background:#fff;outline:none}
+.numb{height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--amb);font-weight:800;font-size:19px}
+.lnote{width:100%;height:38px;border:2px solid transparent;border-radius:6px;padding:2px 8px 0;background:transparent;color:inherit}
+#screen .lpts{width:62px;text-align:right;border-color:var(--rule);font-weight:700;padding:0 4px}
+.lnote:hover{border-color:var(--rule)}.lnote:focus{border-color:var(--amb);background:var(--deep);outline:none}
 .leg{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.xb{height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--ink2);font-size:20px;border-radius:6px}
+.xb{display:grid;place-items:center;height:36px;border:0;background:none;padding:0;cursor:pointer;color:var(--ink2);font-size:20px;border-radius:6px}
 .xb:hover{color:var(--bad);background:var(--wash)}
-.bar .btn{padding:0 8px}
+.bar .btn{padding:2px 8px 0}
 .stats dd{font-size:18px}
 .namein{font-size:17px}
 .qr{width:300px}
 #toast{top:auto;bottom:28px;left:calc(50% + var(--panel)/2)}
-.pc{inset:0 auto auto 50%;width:min(470px,64vh);transform:translateX(-50%);box-shadow:0 0 0 100vmax var(--forest)}
+.pc{inset:0 auto auto 50%;width:min(470px,64vh);transform:translateX(-50%);box-shadow:0 0 0 100vmax #0f4a5c}
 body[data-view=edit] .leaflet-grab{cursor:crosshair}
 body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 }
@@ -433,7 +507,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='47';
+const VERSION='48';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -582,7 +656,7 @@ const LAYERS=[
   {name:'OpenTopoMap',desc:'Worldwide topo from OpenStreetMap data',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',sub:'abc',nat:17,attr:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'},
   {name:'Satellite',desc:'Aerial imagery from Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',nat:18,attr:'Imagery © Esri'}];
 let curLayer=LAYERS.find(l=>l.name===cfg.layer)||LAYERS[0];
-if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine&&(view!=='home'||wide())){told=true;toast(l.name+' isn’t loading. Try another map with the Map button.')}})});curLayer.tl.addTo(map)}
+if(!SIM){LAYERS.forEach(l=>l.tl=L.tileLayer(l.url,{maxZoom:19,maxNativeZoom:l.nat,subdomains:l.sub||'abc',attribution:l.attr}));LAYERS.forEach(l=>{let bad=0,told=false;l.tl.on('tileload',()=>{bad=0});l.tl.on('tileerror',()=>{if(++bad>=6&&!told&&navigator.onLine){told=true;toast(l.name+' isn’t loading. Try another with Map type.')}})});curLayer.tl.addTo(map)}
 else{document.getElementById('map').style.backgroundImage='linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px)';document.getElementById('map').style.backgroundSize='40px 40px';document.getElementById('map').style.backgroundColor='#f1f3ec'}
 function setLayer(l){if(SIM||l===curLayer)return;curLayer.tl.remove();curLayer=l;l.tl.addTo(map);cfg.layer=l.name;saveCfg();base3()}
 // ---- baitlines: lines cut through the bush for pest control, which LINZ doesn't map ----
@@ -624,7 +698,7 @@ const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,int
 function drawPins(){
   lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
     if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
-    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
+    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>${wide()&&lib.length<=20?`<span class="pnm">${esc(c.name)}</span>`:''}`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
 }
 const ptsTag=(p,no)=>C.rog&&no!==ptsOf(p)?`<small>${ptsOf(p)} pts</small>`:'';
 function drawCourse(){
@@ -633,8 +707,8 @@ function drawCourse(){
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(view==='area'){drawPins();drawAreas();showMe();return}
   if(view==='find'){drawFound();showMe();return}
-  if(view==='acts'){if(wide())drawActs();return}
-  if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
+  if(view==='acts'){drawActs();return}
+  if(!C||view==='home'){if(view==='home')drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   drawGuide();
   const ed=view==='edit',lk=view==='look',hot=ed?sel:lk?lookSel:-1,hotS=ed?selStart:lk&&lookSel===-1,RR=ran?V:view==='run'?R:null,n=C.cps.length;
@@ -737,7 +811,7 @@ const loadML=()=>ml||(ml=new Promise((ok,no)=>{
   const c=document.createElement('link');c.rel='stylesheet';c.href=ML+'.css';document.head.appendChild(c);
   const t=document.createElement('script');t.src=ML+'.js';t.onload=()=>ok(window.maplibregl);t.onerror=()=>{ml=null;no(new Error('load'))};document.head.appendChild(t)}));
 const can3=()=>view==='edit'||view==='home'&&wide();
-const btn3=(on,txt)=>{const b=$('#btn3');if(b){b.setAttribute('aria-pressed',on);b.textContent=txt||(on?'2D':'3D')}};
+const btn3=(on,txt)=>{const b=$('#btn3');if(b){b.setAttribute('aria-pressed',on);(b.querySelector('span')||b).textContent=txt||(on?'2D':'3D')}};
 async function toggle3(){
   if(m3){close3();drawCourse();return}
   if(busy3)return;
@@ -812,12 +886,14 @@ function look(p){
   if(m3){if(!m3.getBounds().contains([p.lng,p.lat]))m3.easeTo({center:[p.lng,p.lat]})}
   else if(!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);
 }
+// room for what floats on the map: round buttons at the top, and the hillside or the height strip at the bottom
+const padFor=()=>wide()?{paddingTopLeft:[60,76],paddingBottomRight:[70,$('.cstrip')?225:60]}:view==='edit'?{paddingTopLeft:[40,40],paddingBottomRight:[84,40]}:{paddingTopLeft:[40,view==='home'||view==='acts'?76:58],paddingBottomRight:[44,54]};
 function fitCourse(){
   if(view==='find'){drawCourse();return}
-  if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
+  if(view==='home'){const q=lib.flatMap(allPts);if(q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{...padFor(),maxZoom:wide()?15:14,animate:false});else if(last)map.setView([last.lat,last.lng],12,{animate:false});drawCourse();return}
   if(view==='acts'){fitActs();return}
   if((view==='result'||view==='card')&&C){fitRun();drawCourse();return}
-  if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
+  if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{...padFor(),maxZoom:16,animate:false})}
   else if(C&&C.guide)fitGuide();
   else if(last)map.setView([last.lat,last.lng],15);
   drawCourse();
@@ -847,7 +923,9 @@ function pushUndo(){undoStack.push(JSON.stringify({cps:C.cps,start:C.start||null
 
 // ================= small UI helpers =================
 const screen=$('#screen');
-const sheet=h=>{$('#sheet').className='';$('#sheet').innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;$('#sheet').hidden=false};
+const sheet=h=>{$('#sheet').className='';$('#sheet').innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;$('#sheet').hidden=false;
+  // every sheet can be closed: those without a button for it get a cross beside the heading
+  const c=$('#sheet').firstChild,t=c.firstElementChild;if(t&&t.tagName==='H2'&&!c.querySelector('[data-a=close]')){const d=document.createElement('div');d.className='mhead';t.before(d);d.innerHTML=`<button class="mib" data-a="close" aria-label="Close">${icon('x')}</button>`;d.prepend(t)}};
 const closeSheet=()=>{held=0;$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 function toast(t){const el=$('#toast');el.textContent=t;el.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>el.className='',2600)}
@@ -915,7 +993,7 @@ function render(){
   if(view==='look')lookInfo();
   if(view==='area')areaInfo();
   sizeMap();drawCourse();
-  if(view==='course'||view==='found')loadBoard('#lbmini',5);
+  if(view==='course'||view==='found'){showProf();loadBoard('#lbmini',5)}
   if(view==='find')findList();
   if(view==='card'){placeCard();runHeights()}
   if(view==='result'){drawProf();runHeights();loadBoard('#lbres',20)}
@@ -934,21 +1012,38 @@ function size2(){
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{if(m3&&!can3())close3();render();fitCourse()});
-addEventListener('resize',()=>{if(view==='card'){placeCard();fitCourse();return}if(view==='result')drawProf();if(view!=='home'||wide()){sizeMap();drawCourse()}});
+addEventListener('resize',()=>{if(view==='card'){placeCard();fitCourse();return}if(view==='result')drawProf();if(view==='course'||view==='found')showProf();sizeMap();drawCourse()});
 
 // ---------- Courses ----------
+const WAVE='<div class="wave"></div>';
+// Courses and Activities are two sides of one page, under the same map
+const homeTop=(on,more='')=>`<header class="brand onmap">${LOGO(wide()?42:46)}${wide()?'<b>Kontour</b>':''}<button class="ibtn" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>${WAVE}
+  <div class="page ${on?'activities':'home'}"><div class="htop"><div class="hrow"><div class="switch" role="group" aria-label="Show"><button data-a="home" aria-pressed="${!on}">Courses</button><button data-a="acts" aria-pressed="${!!on}">Activities</button></div>${wide()?'':`<button class="plus" data-a="addSheet" aria-haspopup="dialog" aria-label="New course">${icon('plus',26,2.6)}</button>`}</div>${more}</div>`;
+let homeQ='';
+const searchBox=(id,v,t)=>`<label class="find1">${icon('find',20)}<input id="${id}" type="search" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></label>`;
 function homeHTML(){
   const rc=R&&!R.done?lib.find(c=>c.id===R.cid):null;
-  return `<div class="page home">
-  <header class="brand">${LOGO(42)}<b>Kontour</b><button class="acct" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>
+  return `${homeTop(0,searchBox('hQ',homeQ,'Search yours and public courses'))}
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
-  <h1 class="htitle">Courses</h1>
-  ${mrow('find','Find public courses','Search courses other people have set','find')}
-  ${lib.length?`<ul class="courses">${lib.map(c=>{const b=bestOf(c);return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta"><span>${c.cps.length} controls</span><span>${c.rog?points(allOf(c)):lenLabel(c)}</span><span>${c.rog?'Rogaine, '+limitText(c.rog.mins):orderWord(c)}</span></span>${b?`<span class="cbest">Your best ${b}</span>`:''}</span></button></li>`}).join('')}</ul>`
-  :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p><button class="btn quiet" data-a="sample">Add a sample course</button><button class="btn quiet" data-a="tour">How it works</button></div>`}
-  </div>
-  <div class="dock"><div class="two"><button class="btn quiet" data-a="pasteSheet">Paste course link</button><button class="btn go" data-a="newCourse">New course</button></div></div>
-  ${wide()?`<div class="layerfab"><button class="ibtn" id="btn3" data-a="three" aria-pressed="${!!m3}">${m3?'2D':busy3?'Loading':'3D'}</button><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>`:''}`;
+  <div id="hlist">${homeList()}</div></div>
+  ${wide()?`<div class="dock"><button class="btn go wide" data-a="addSheet" aria-haspopup="dialog">${icon('plus',22,2.6)}New course</button></div><div class="layerfab">${but3()}${mapType()}</div>`:''}`;
+}
+function courseRow(c){
+  const b=bestOf(c),n=c.cps.length;
+  return `<li><button class="crow" data-a="openCourse" data-id="${esc(c.id)}">${glyph(c)}<span class="cinfo"><b>${esc(c.name)}</b><span class="cmeta">${courseLine(c)}</span></span>${b?`<span class="cbest"><b>${b.replace(/ points?$/,' pts')}</b>your best</span>`:''}</button></li>`;
+}
+function homeList(){
+  const w=homeQ.toLowerCase().split(/\s+/).filter(Boolean),hit=t=>w.every(x=>t.toLowerCase().includes(x));
+  if(!w.length)return lib.length?`<ul class="courses">${lib.map(courseRow).join('')}</ul>`
+  :`<div class="empty"><p>${wide()?'Set a course by clicking controls onto the topo map, then run it on your phone. Sign in on both to see the same courses.':'Set a course by tapping controls onto a topo map, then run it with your phone checking each control. Someone else’s course link opens straight into this list.'}</p>${wide()?'':'<button class="btn go wide" data-a="newCourse">Set your first course</button>'}<button class="btn wide" data-a="sample">Add a sample course</button><button class="btn wide" data-a="tour">How it works</button></div>`;
+  const q=lib.filter(c=>hit(c.name+' '+c.cps.map(p=>p.note).join(' '))),keys=new Set(lib.map(keyOf)),pub=pubRows.filter(x=>!keys.has(x.course_key)&&hit(x.name+' '+x.place+' '+x.setter));
+  return `${q.length?`<ul class="courses">${q.map(courseRow).join('')}</ul>`:'<p class="note" style="margin-top:8px;font-size:16px">None of your courses match.</p>'}
+  <h2 class="sub">Public courses</h2>${pub.length?`<ul class="courses">${pub.slice(0,12).map(x=>pubRow(x,keys)).join('')}</ul>`:`<p class="note" style="font-size:16px">${pubState==='busy'?'Looking…':pubState==='off'?'Can’t search public courses without signal.':'No public courses match.'}</p>`}
+  <button class="link" data-a="find">See public courses on the map</button>`;
+}
+const showList=()=>{const e=$('#hlist');if(e&&view==='home')e.innerHTML=homeList()};
+function addSheet(){
+  sheet(`<div class="mhead"><h2>Add a course</h2><button class="mib" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="mrows">${mrow('pen','Draw on the map',`${wide()?'Click':'Tap'} to place the start and controls`,'newCourse')}${mrow('route','Trace a GPX route','Use a track you’ve already walked','newGpx')}${mrow('link','Paste a link','A course someone sent you','pasteSheet')}${mrow('find','Find a public course','See what others have set nearby','find')}</div>`);
 }
 
 // ---------- Course ----------
@@ -964,49 +1059,116 @@ function areasFor(c){
   }
   const k=keyOf(c);return all.filter(a=>a.key===k&&!a.b);
 }
-const statsRow=(k,v)=>`<dl class="stats">${[['Controls',C.cps.length],...(C.rog?[['Points',nice(allOf(C))],['Time limit',limitText(C.rog.mins)]]:[[k,v],['Order',C.ordered?'In order':'Any']]),['Radius',C.radius+' m']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${C.rog?`<p class="note" style="font-size:16px;margin-bottom:14px">Rogaine. Find controls in any order and be back at the start triangle within ${limitText(C.rog.mins)}. ${lateRule(C)}</p>`:''}`;
+// "6 controls in order, 3.97 km" and the same for the other kinds of course
+const courseLine=c=>`${c.cps.length} control${c.cps.length===1?'':'s'}${c.rog?`, ${points(allOf(c))}, ${limitText(c.rog.mins)} rogaine`:`${c.ordered?' in order':''}${c.cps.length>1||c.start&&c.cps.length?', '+lenLabel(c):''}${c.ordered?'':', any order'}`}`;
+const rogRule=()=>C.rog?`<p class="note" style="font-size:16px;margin-bottom:14px">Find controls in any order and be back at the start triangle within ${limitText(C.rog.mins)}. ${lateRule(C)}</p>`:'';
+// Ground heights along the straight line of a course in order: {h:[...], up, hi, lo, at:[[fraction, number]]}. Kept so it shows with no signal.
+const PROFN=160,profKey=c=>allPts(c).map(p=>p.lat.toFixed(5)+p.lng.toFixed(5)).join();
+let profs=LS.get('nt.prof',[]);
+const profOf=c=>{const k=cyrb(profKey(c),7);return(profs.find(x=>x[0]===k)||[])[1]||null};
+async function loadProf(c){
+  const q=allPts(c);if(!c.ordered||q.length<2)return null;const had=profOf(c);if(had)return had;
+  const D=cum(q.map(p=>[p.lat,p.lng])),tot=D[D.length-1];if(tot<20)return null;
+  let h=await heightsAt(Array.from({length:PROFN},(_,i)=>{const d=tot*i/(PROFN-1);return[lerp(D,q.map(p=>p.lat),d),lerp(D,q.map(p=>p.lng),d)]}));
+  const ok=h.map((v,i)=>v==null?-1:i).filter(i=>i>=0);if(ok.length<h.length*.8)return null;
+  h=h.map((v,i)=>Math.round(v??h[ok.reduce((a,b)=>Math.abs(b-i)<Math.abs(a-i)?b:a)]));
+  const o=climbs(h,5),p={h,up:Math.round(o.reduce((t,v,i)=>t+(i?Math.max(0,v-o[i-1]):0),0)/10)*10,at:c.cps.map((_,i)=>+(D[i+(c.start?1:0)]/tot).toFixed(4))};
+  if(view!=='edit')LS.set('nt.prof',[[cyrb(profKey(c),7),p],...profs].slice(0,60));profs=[[cyrb(profKey(c),7),p],...profs].slice(0,60);return p;
+}
+const BANDS=['#ef7f35','#f6b93b','#c3c93f','#5ea54a','#1c7a6c'];
+function profSVG(p,w,H,id){
+  const lo=Math.min(...p.h),hi=Math.max(...p.h),top=32,base=12,span=Math.max(30,hi-lo),x=f=>f*w,y=v=>H-base-(v-lo)/span*(H-base-top),n=p.h.length-1;let lx=-99;
+  return `<svg height="${H}" viewBox="0 0 ${w} ${H}" role="img" aria-label="Height along the course, from ${ht(lo)} to ${ht(hi)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${H-base}">${BANDS.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/><stop offset="${(i+1)/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs><path fill="url(#${id})" d="M0 ${H}L${p.h.map((v,i)=>x(i/n).toFixed(1)+' '+y(v).toFixed(1)).join('L')}L${w} ${H}Z"/>${p.at.map((f,i)=>{const X=Math.min(w-10,Math.max(10,x(f))),v=p.h[Math.round(f*n)],show=X-lx>=17||i===p.at.length-1&&X-lx>=10;if(show)lx=X;return `<path d="M${X.toFixed(1)} ${show?19:28}V${y(v).toFixed(1)}" stroke="#fff4dc" stroke-opacity=".55"/><circle cx="${X.toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="#fff4dc"/>${show?`<text x="${X.toFixed(1)}" y="14">${i+1}</text>`:''}`}).join('')}</svg>`;
+}
+// Draws the height profile as the edge between map and panel on a phone, and as a strip on the map on a PC
+async function showProf(){
+  const c=C,put=p=>{
+    if(C!==c)return;const a=$('#cprof'),b=$('#cstrip'),u=$('#cup'),key=p&&profKey(c);if(!p){if(b)b.hidden=true;return}
+    if(u)u.textContent=p.up?`, about ${ht(p.up)} climb`:'';
+    if(a&&!wide()){a.innerHTML=profSVG(p,a.parentElement.clientWidth,96,'hb1');const w=$('.wave');if(w)w.hidden=true;a.parentElement.style.paddingTop='12px'}
+    if(b&&wide()){b.hidden=false;b.innerHTML=`<p><b>Height along the course</b><span>${ht(Math.min(...p.h))} to ${ht(Math.max(...p.h))}</span></p>${profSVG(p,b.clientWidth,112,'hb2')}`}};
+  const had=c.ordered&&profOf(c);if(had){put(had);return}
+  try{put(await loadProf(c))}catch(e){put(null)}
+}
+addEventListener('online',()=>{if(view==='course'||view==='found')showProf()});
 const lateRule=c=>c.rog.pen?`Each minute late, or part of one, costs ${points(c.rog.pen)}.`:'There’s no penalty for being late.';
+const roundBtn=(ic,t,act,o={})=>`<button data-a="${act}" ${o.off?'disabled':''}><i>${icon(ic,23)}${o.on?`<u>${icon('check',14,3.4)}</u>`:''}</i>${t}</button>`;
+const TRI='<svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+const legTo=(c,i)=>{const p=c.ordered?i?c.cps[i-1]:c.start:null;return p?km(dist(p.lat,p.lng,c.cps[i].lat,c.cps[i].lng)):''};
+const ctlList=()=>`<div class="hsec"><h2>Controls</h2><small>${C.radius} m radius</small></div>
+  <ol class="clist${C.rog?' rg':''}">${C.start?`<li><span class="n" aria-label="Start">${TRI}</span><span class="d">Start</span><span class="g"><small>${gridRef(C.start)}</small></span></li>`:''}${byNo(C).map(i=>{const p=C.cps[i];return `<li><span class="n">${ctlNo(i)}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}</span><span class="g">${C.rog?points(ptsOf(p)):legTo(C,i)}<small>${gridRef(p)}</small></span></li>`}).join('')}</ol>`;
+const boardBox=()=>`<div class="hsec"><h2>Leaderboard</h2><button class="link" data-a="board" id="lbAll">See all</button></div><div id="lbmini" class="note">Loading…</div>`;
 function courseHTML(){
-  const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C),need=needsStart(C),ok=n&&!need;
-  const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
-  const look=allPts(C).length?`<button class="btn wide quiet" style="margin-top:8px;gap:8px" data-a="look">${icon('map',20)}View without running</button>`:'';
-  const toWatch=`<button class="btn wide quiet" style="margin-top:8px;gap:8px" data-a="toWatch" ${ok?'':'disabled'}>${icon('watch',20)}${onWatch(C)&&!C.rog&&watchLinked()?'On your watch':'Send to watch'}</button>`;
-  return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
-  <div class="sheetpage">
+  const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C).length>0,need=needsStart(C),ok=n&&!need,no=ok?'':'disabled',onW=onWatch(C)&&!C.rog&&watchLinked().length>0;
+  const runs=hist.filter(h=>h.cid===C.id).slice(0,15),resume=`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`;
+  return `<div class="topfloat">${mapBtn('back',wide()?'Courses':'Back to courses','home')}${mapType()}</div>${WAVE}
+  <div class="sheetpage"><div id="cprof" class="cprof"></div>
   <h1 class="ctitle">${esc(C.name)}</h1>
-  ${off.length?`<span class="badge ok">Offline map saved</span>`:''}${C.pub?' <span class="badge">Public</span>':''}
-  ${statsRow(C.ordered?'Length':'Spread',C.ordered?km(courseLen(C)):km(spread(C)))}
+  <p class="cline">${n?courseLine(C):'No controls yet'}<span id="cup"></span>${C.pub?' <span class="badge">Public</span>':''}</p>${rogRule()}
   ${need?`<p class="warn" style="margin-bottom:10px">Place a start triangle to finish this course. Then you can run, share and print it.</p>`:''}
-  ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
-  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>${look}${toWatch}
-  ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${ok?'':'disabled'}>Run on this device</button></div>`}`:`
-  ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:need?'<button class="btn go wide" data-a="edit">Place start</button>':`<button class="btn go wide" data-a="startSheet" ${ok?'':'disabled'}>Start run</button>`}
+  ${wide()?`${running?resume:need||!n?'<button class="btn go wide" data-a="edit">Edit course</button>':`<button class="btn go wide" data-a="sendSheet">${icon('watch',22)}Send to phone or watch</button>`}
+  <div class="grid2"><button class="btn" data-a="edit" ${running?'disabled':''}>${icon('pen',20)}Edit</button><button class="btn" data-a="print" ${no}>${icon('print',20)}Print</button><button class="btn" data-a="share" ${no}>${icon('share',20)}Share</button><button class="btn" data-a="moreSheet" aria-haspopup="dialog">${icon('more',20)}More</button></div>`
+  :`${running?resume:need||!n?`<button class="btn go wide" data-a="edit">${n?'Place start':'Edit course'}</button>`:'<button class="btn go wide" data-a="startSheet">Start run</button>'}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
-  ${look}
-  <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>${toWatch}`}
-  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
-  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}${h.off?', started elsewhere':''}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
-  <h2 class="sec">Controls</h2>
-  <ol class="clist${C.rog?' rg':''}">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${byNo(C).map(i=>[C.cps[i],ctlNo(i)]).map(([p,no])=>`<li><span class="n">${no}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}${C.rog?`<br><b>${points(ptsOf(p))}</b>`:''}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
+  <div class="five">${roundBtn('eye','View','look',{off:!allPts(C).length})}${roundBtn('share','Share','share',{off:!ok})}${roundBtn('map',off?'Saved':'Save map','offline',{on:off})}${roundBtn('watch',onW?'On watch':'Watch','toWatch',{on:onW,off:!ok})}${roundBtn('more','More','moreSheet')}</div>`}
+  ${boardBox()}${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}
+  ${runs.length?`<div class="hsec"><h2>Your runs</h2></div><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}${h.off?', started elsewhere':''}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
+  ${ctlList()}
   <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.<br>Kontour version ${VERSION}</p>
-  </div>`;
+  </div>${wide()&&C.ordered&&n?'<div class="cstrip" id="cstrip" hidden></div>':''}`;
+}
+function moreSheet(){
+  const ok=C.cps.length&&!needsStart(C),run=R&&!R.done&&R.cid===C.id,row=(i,t,s,a,o={})=>mrow(i,t,s,a,o),no=!ok;
+  sheet(`<div class="mhead"><h2>${esc(C.name)}</h2><button class="mib" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="mrows">${wide()?row('eye','View without running','The course and where you are, with no clock','look',{off:!allPts(C).length})+row('map','Offline map',areasFor(C).length?'Saved on this device':'Save it for places with no signal','offline')+row('play','Run on this device','Best on a phone','startSheet',{off:no||run})
+  :row('pen','Edit','Move controls or change the rules','edit',{off:run})+row('print','Print','A PDF map with the course drawn on','print',{off:no})}${row('find',C.pub?'This course is public':'Make this course public',C.pub?'Change its details or take it off the list':'Let anyone find it','pubSheet',{off:no})}${row('bin','Delete course','You can bring it back from the menu','delCourseAsk',{danger:true})}</div>`);
+}
+// On a PC: how to get this course onto what you'll carry
+function sendSheet(){
+  sheet(`<div class="mhead"><h2>Take it with you</h2><button class="mib" data-a="close" aria-label="Close">${icon('x')}</button></div><div class="mrows">${mrow('share','To a phone',AU&&!AU.expired?'It’s already on phones signed in to your account. For any other, scan a code':'Scan a code with the phone’s camera','share')}${mrow('watch',onWatch(C)&&!C.rog&&watchLinked().length?'On your watch':'To a watch',C.rog?'Rogaines run on your phone for now':'Amazfit or Garmin','toWatch')}</div>`);
 }
 
 // ---------- Edit ----------
+const editTool=(ic,t,act,at='')=>`<button data-a="${act}" ${at}>${icon(ic,22)}<span>${t}</span></button>`;
 function editHTML(){
-  return `<div id="hud" class="hud edit"><button class="btn sm" data-a="editDone">Done</button><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn sm quiet" data-a="undo" id="undoB">Undo</button></div>
-  <div class="layerfab"><button class="ibtn" data-a="guide" aria-haspopup="dialog">GPX</button><button class="ibtn" id="btn3" data-a="three" aria-pressed="false">3D</button><button class="ibtn" data-a="layers">Map</button></div>${wide()?'<div id="elist" class="elist"></div>':''}<div id="bar" class="bar"></div>`;
+  const w=wide();
+  return `<div id="hud" class="hud edit"><input id="eName" class="namein" value="${esc(C.name)}" aria-label="Course name" maxlength="60" autocomplete="off"><button class="btn rd" data-a="undo" id="undoB" aria-label="Undo" title="Undo">${icon('undo')}</button><button class="btn go sm" data-a="editDone">Done</button></div>
+  ${w?`<div class="layerfab">${mapBtn('route','GPX','guide',{at:'aria-haspopup="dialog"'})}${but3()}${mapType()}</div><div id="elist" class="elist"></div><div class="cstrip" id="cstrip" hidden></div>`
+  :`<div class="layerfab tools">${editTool('layers','Map','layers','aria-haspopup="dialog"')}${editTool('cube','3D','three','id="btn3" aria-pressed="false"')}${editTool('route','GPX','guide','aria-haspopup="dialog"')}${editTool('gear','Rules','courseSettings','aria-haspopup="dialog"')}</div>`}<div id="bar" class="bar"></div>`;
 }
+// The height strip follows the course as it changes, once things settle
+let profT=0;
+const profSoon=()=>{if(!wide())return;clearTimeout(profT);profT=setTimeout(()=>{if(view==='edit')showProf()},700)};
+// Phone editor: every control as a numbered button. Hold one and drag to change the order.
+function chipsHTML(){
+  const N=nums(C);return `<div class="chips" id="chips">${C.start?`<button class="chip${selStart?' on':''}" data-a="${selStart?'desel':'rowStart'}" aria-label="Start">${TRI}</button>`:''}${(C.ordered?C.cps.map((_,i)=>i):byNo(C)).map(i=>`<button class="chip${i===sel?' on':''}${String(N[i]).length>2?' l':''}" data-a="${i===sel?'desel':'rowSel'}" data-i="${i}" aria-label="Control ${N[i]}" aria-pressed="${i===sel}">${N[i]}</button>`).join('')}</div>`;
+}
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest&&e.target.closest('.chip[data-i]');if(!g||e.button||!C.ordered)return;
+  const box=$('#chips'),x0=e.clientX,y0=e.clientY,from=+g.dataset.i,all=[...box.querySelectorAll('.chip[data-i]')];let on=false,to=from,ghost=null;
+  const begin=()=>{on=true;g.classList.add('drag');ghost=g.cloneNode(true);ghost.className='chip on ghost';document.body.append(ghost);at(x0,y0);try{navigator.vibrate?.(15)}catch(e){}};
+  const at=(x,y)=>{ghost.style.left=x-23+'px';ghost.style.top=y-62+'px'};
+  const T=e.pointerType==='mouse'?0:setTimeout(begin,280);
+  const mv=ev=>{
+    if(!on){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8)return;if(e.pointerType!=='mouse'){clearTimeout(T);end();return}begin()}
+    at(ev.clientX,ev.clientY);const b=box.getBoundingClientRect();if(ev.clientX<b.left+30)box.scrollLeft-=8;else if(ev.clientX>b.right-30)box.scrollLeft+=8;
+    let k=all.findIndex(q=>{const r=q.getBoundingClientRect();return ev.clientX<r.left+r.width/2});if(k<0)k=all.length;to=k>from?k-1:k;
+    all.forEach(q=>q.classList.remove('before','after'));if(to!==from)(k<all.length?all[k].classList.add('before'):all[all.length-1].classList.add('after'));
+  };
+  const stop=ev=>{if(on)ev.preventDefault()};
+  const end=()=>{clearTimeout(T);removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);removeEventListener('touchmove',stop);if(ghost)ghost.remove();all.forEach(q=>q.classList.remove('before','after','drag'))};
+  const up=ev=>{const d=on;end();if(!d)return;const eat=c=>{c.stopPropagation();c.preventDefault()};addEventListener('click',eat,true);setTimeout(()=>removeEventListener('click',eat,true),50);if(ev.type==='pointerup')moveCtl(from,to)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('touchmove',stop,{passive:false});
+});
 // PC editor: the control list is always there, beside the map
 function editWide(b,n){
   const el=$('#elist'),top=el.scrollTop,first=firstStart();
   const leg=i=>{if(!C.ordered)return '';const p=i?C.cps[i-1]:C.start;return p?km(dist(p.lat,p.lng,C.cps[i].lat,C.cps[i].lng)):''};
-  const N=nums(C);el.innerHTML=`<ol${C.rog?' class="rg"':''}>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${N[i]}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${N[i]}">${N[i]}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${N[i]}">${C.rog?`<input class="lnote lpts" type="number" inputmode="numeric" min="1" max="999" step="1" data-i="${i}" value="${ptsOf(p)}" title="Points" aria-label="Points for control ${N[i]}">`:`<span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span>`}<button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${N[i]}" aria-label="Delete control ${N[i]}">×</button></li>`).join('')}</ol>`;
-  b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'+gpxTip()}</p><div class="barrow">${first?'<button class="btn quiet" data-a="courseSettings">Course settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
+  const N=nums(C);el.innerHTML=`<ol${C.rog?' class="rg"':''}>${C.start?`<li class="${selStart?'sel':''}"><span></span><button class="numb" data-a="rowStart" aria-label="Select start"><svg width="20" height="18" viewBox="0 0 20 18"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button><span style="padding-left:10px">Start</span><span></span><span></span></li>`:''}${C.cps.map((p,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><button class="grip" data-i="${i}" title="Drag to reorder, or use the up and down arrow keys" aria-label="Reorder control ${N[i]}"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg></button><button class="numb" data-a="rowSel" data-i="${i}" aria-label="Select control ${N[i]}">${N[i]}</button><input class="lnote" data-i="${i}" value="${esc(p.note)}" placeholder="Description" maxlength="60" autocomplete="off" aria-label="Description of control ${N[i]}">${C.rog?`<input class="lnote lpts" type="number" inputmode="numeric" min="1" max="999" step="1" data-i="${i}" value="${ptsOf(p)}" title="Points" aria-label="Points for control ${N[i]}">`:`<span class="leg" title="Straight-line distance from the previous point">${leg(i)}</span>`}<button class="xb" data-a="rowDel" data-i="${i}" title="Delete control ${N[i]}" aria-label="Delete control ${N[i]}">${icon('bin',18)}</button></li>`).join('')}</ol>`;
+  b.innerHTML=placingStart?`<p class="tip">${C.start?'Click the map where the start should go.':'Click the map where the start is. Every course needs one.'+gpxTip()}</p><div class="barrow">${first?'<button class="btn" data-a="courseSettings">Course rules</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`:
   `<p class="tip">${n?`Click the map to add control <span id="nextNo">${nextNo()}</span>, or a + to add one in between. Drag a control to move it.`:`Click the map where you want ${C.rog?'the first control':'control 1'}.`}${C.start?'':' This course still needs a start: click Place start.'}</p>
-  <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="courseSettings">Course settings</button></div>
+  <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn" data-a="courseSettings">Course rules</button></div>
   <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${orderWord(C)}${C.rog?`, <span id="allPts">${points(allOf(C))}</span> in ${limitText(C.rog.mins)}`:''}, ${C.radius} m radius.<br>Ctrl+Z or ⌘Z to undo. Delete removes the selected control.</div>`;
-  $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;
+  $('#undoB').disabled=!undoStack.length;sizeMap();el.scrollTop=top;profSoon();
   const cur=el.querySelector('li.sel');if(cur)cur.scrollIntoView({block:'nearest'});
 }
 function markRow(){document.querySelectorAll('#elist li').forEach(li=>li.classList.toggle('sel',li.dataset.i===undefined?selStart:+li.dataset.i===sel))}
@@ -1035,20 +1197,20 @@ const gpxTip=()=>firstStart()&&!C.guide?' Got a route to follow? Add it with <b>
 function editBar(){
   const b=$('#bar');if(!b||view!=='edit')return;const n=C.cps.length;if(firstStart())placingStart=true;
   if(wide()){editWide(b,n);return}
+  const old=$('#chips'),sx=old?old.scrollLeft:0,chips=n||C.start?chipsHTML():'',sum=`<p class="meta sum">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C):''}, ${orderWord(C).toLowerCase()}${C.rog?`, <span id="allPts">${points(allOf(C))}</span> in ${limitText(C.rog.mins)}`:''}, ${C.radius} m radius</p>`;
   if(placingStart){
-    b.innerHTML=`<p class="tip">Tap the map where the start is. Everyone has to be here to begin their run.${gpxTip()}</p><div class="barrow"><button class="btn quiet" data-a="startHere">Use my position</button>${firstStart()?'<button class="btn quiet" data-a="courseSettings">Settings</button>':'<button class="btn quiet" data-a="cancelStart">Cancel</button>'}</div>`;
+    b.innerHTML=`<p class="tip">Tap the map where the start is. Everyone has to be here to begin their run.${gpxTip()}</p><div class="barrow"><button class="btn" data-a="startHere">Use my position</button>${firstStart()?'':'<button class="btn" data-a="cancelStart">Cancel</button>'}</div>`;
   }else if(selStart&&C.start){
-    b.innerHTML=`<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><p class="note">Drag the triangle to move it.</p><div class="barrow"><button class="btn quiet" data-a="placeStart">Move start</button><button class="btn" data-a="desel">Done</button></div>`;
-  }else if(sel>=0&&sel<n){const p=C.cps[sel];
-    b.innerHTML=`<div class="selhead"><b id="selNo">Control ${ctlNo(sel)}</b><span class="meta">${gridRef(p)}</span></div>
-    <input id="cNote" class="field" placeholder="Description, e.g. stream junction" value="${esc(p.note)}" maxlength="60" autocomplete="off">${C.rog?`
-    <div class="ptsrow"><span>Points</span><button class="btn sm quiet" data-a="ptsDown" aria-label="10 fewer points">−10</button><input id="cPts" class="field" aria-label="Points for this control" type="number" inputmode="numeric" min="1" max="999" step="1" value="${ptsOf(p)}"><button class="btn sm quiet" data-a="ptsUp" aria-label="10 more points">+10</button></div>`:''}
-    <div class="barrow"><button class="btn quiet" data-a="earlier" ${sel?'':'disabled'}>Earlier</button><button class="btn quiet" data-a="later" ${sel<n-1?'':'disabled'}>Later</button><button class="btn danger" data-a="delCtl">Delete</button><button class="btn" data-a="desel">Done</button></div>`;
+    b.innerHTML=`${chips}<div class="selhead"><b>Start</b><span class="meta">${gridRef(C.start)}</span></div><div class="selrow"><span>Drag the triangle to move it, or</span><button class="btn sm" data-a="placeStart">Tap a new place</button></div>${sum}`;
+  }else if(sel>=0&&sel<n){const p=C.cps[sel],leg=legTo(C,sel);
+    b.innerHTML=`${chips}<div class="selhead"><b id="selNo">Control ${ctlNo(sel)}</b><span class="meta">${gridRef(p)}</span></div>
+    <input id="cNote" class="field" placeholder="What’s here, e.g. stream junction" aria-label="Description" value="${esc(p.note)}" maxlength="60" autocomplete="off">${C.rog?`
+    <div class="ptsrow"><span>Points</span><button class="btn sm" data-a="ptsDown" aria-label="10 fewer points">−10</button><input id="cPts" class="field" aria-label="Points for this control" type="number" inputmode="numeric" min="1" max="999" step="1" value="${ptsOf(p)}"><button class="btn sm" data-a="ptsUp" aria-label="10 more points">+10</button><button class="btn rd del" data-a="delCtl" aria-label="Delete control ${ctlNo(sel)}">${icon('bin')}</button></div>`:`<div class="selrow"><span>${leg?`${leg} from ${sel?'control '+ctlNo(sel-1):'the start'}`:''}${C.ordered&&n>1?`${leg?'<br>':''}Hold a number to reorder`:''}</span>${C.ordered&&n>1?`<button class="btn rd" data-a="earlier" aria-label="Move earlier" ${sel?'':'disabled'}>${icon('back',20)}</button><button class="btn rd" data-a="later" aria-label="Move later" ${sel<n-1?'':'disabled'}>${icon('next',20)}</button>`:''}<button class="btn rd del" data-a="delCtl" aria-label="Delete control ${ctlNo(sel)}">${icon('bin')}</button></div>`}${sum}`;
   }else{
-    b.innerHTML=`<p class="tip">${n?`Tap the map to add control <span id="nextNo">${nextNo()}</span>, or a + to add one in between. Drag a control to move it, or tap it to edit.`:`Tap the map where you want ${C.rog?'the first control':'control 1'}.`}${C.start?'':' This course still needs a start: tap Place start.'}</p>
-    <div class="barrow"><button class="btn quiet" data-a="placeStart">${C.start?'Move start':'Place start'}</button><button class="btn quiet" data-a="addHere">Add here</button><button class="btn quiet" data-a="courseSettings">Settings</button></div>
-    <div class="meta">${n} control${n===1?'':'s'}${n>1?', '+lenLabel(C)+(C.ordered?' straight line':''):''}. ${orderWord(C)}${C.rog?`, <span id="allPts">${points(allOf(C))}</span> in ${limitText(C.rog.mins)}`:''}, ${C.radius} m punch radius.</div>`;
+    b.innerHTML=`${chips}<p class="tip">${n?`Tap the map to add control <span id="nextNo">${nextNo()}</span>, or a + to add one in between. Drag a control to move it.`:`Tap the map where you want ${C.rog?'the first control':'control 1'}.`}${C.start?'':' This course still needs a start: tap Place start.'}</p>
+    <div class="barrow"><button class="btn" data-a="addHere">Add where I am</button>${C.start?'':'<button class="btn" data-a="placeStart">Place start</button>'}</div>${sum}`;
   }
+  const row=$('#chips');if(row){row.scrollLeft=sx;const on=row.querySelector('.on');if(on){const a=on.offsetLeft-row.offsetLeft;if(a<row.scrollLeft+20||a+46>row.scrollLeft+row.clientWidth-20)row.scrollLeft=a-row.clientWidth/2+23}}
   const u=$('#undoB');if(u)u.disabled=!undoStack.length;
   sizeMap();
 }
@@ -1063,13 +1225,14 @@ function setPts(i,v,typing){
 // Changing points changes the numbers. Only the text is touched, so the box being typed in keeps its place.
 function showNos(){
   const N=nums(C),h=$('#selNo'),x=$('#nextNo');if(h)h.textContent='Control '+N[sel];if(x)x.textContent=nextNo();
+  document.querySelectorAll('.chip[data-i]').forEach(b=>{b.textContent=N[+b.dataset.i];b.setAttribute('aria-label','Control '+b.textContent)});
   document.querySelectorAll('.numb[data-i]').forEach(b=>{
     const no=N[+b.dataset.i],li=b.closest('li'),say=(q,t)=>{const e=li.querySelector(q);if(e)e.setAttribute('aria-label',t+no)};b.textContent=no;
     say('.grip','Reorder control ');say('.numb','Select control ');say('.lnote:not(.lpts)','Description of control ');say('.lpts','Points for control ');say('.xb','Delete control ');li.querySelector('.xb').title='Delete control '+no;
   });
 }
 function courseSettings(){
-  sheet(`<h2>Course settings</h2>
+  sheet(`<h2>Course rules</h2>
   <fieldset><legend>Order</legend>
   <label class="opt"><input type="radio" name="ord" value="1" ${C.ordered?'checked':''}><span><b>In order</b><small>Visit control 1, then 2, then 3, like a classic orienteering course.</small></span></label>
   <label class="opt"><input type="radio" name="ord" value="0" ${C.ordered||C.rog?'':'checked'}><span><b>Any order</b><small>Find every control, in whatever order you like. Fastest time wins.</small></span></label>
@@ -1092,21 +1255,37 @@ const remaining=()=>{const d=punched(),s=R.skips||[];return C.cps.map((_,i)=>i).
 function startSheet(){
   const lc=lib.find(c=>c.id===C.id)||C;if(needsStart(lc)){toast('Place a start triangle on this course first');return}
   const off=areasFor(C).length,other=R&&!R.done&&R.cid!==C.id;
-  sheet(`<h2>Start run</h2>
+  const home=`${off?'Map saved for no signal.':'No offline map saved yet.'}`;
+  sheet(`<div class="mhead"><h2>Ready to run</h2><button class="mib" data-a="close" aria-label="Close">${icon('x')}</button></div>
+  <div class="stat" id="stStat" data-map="${home}" role="status"><span>${icon(lc.start?'map':'check',24,2.4)}</span><p><b>${lc.start?'Finding you…':'Start anywhere'}</b><small>${lc.start?home:'This older course has no start triangle. To add one, use Edit'+(wide()?'':', under More')+'. That starts a fresh leaderboard. '+home}</small></p></div>
+  ${off?'':`<button class="btn wide" data-a="offline">${icon('map',20)}Save the map first</button>`}
   ${lc.rog?`<p class="note" style="font-size:15px;color:var(--ink)"><b>Rogaine.</b> You have ${limitText(lc.rog.mins)}. Get back to the start triangle and tap <b>Finish</b> to stop the clock. ${lateRule(lc)} Kontour can only warn you about the time while its screen is on, so wear a watch too.</p>`:''}
-  <fieldset><legend>How controls are checked</legend>
-  <label class="opt"><input type="radio" name="pm" value="auto" ${cfg.punch!=='check'?'checked':''}><span><b>Automatic</b><small>Your phone beeps as you reach each control. The screen must stay on.</small></span></label>
-  <label class="opt"><input type="radio" name="pm" value="check" ${cfg.punch==='check'?'checked':''}><span><b>Check button</b><small>Lock your phone and put it away. Tap Check here when you think you’re at a control.</small></span></label></fieldset>
-  <fieldset><legend>Help</legend>
+  <fieldset><legend>How controls are checked</legend><div class="pair">
+  <label class="opt big"><input type="radio" name="pm" value="check" ${cfg.punch==='check'?'checked':''}>${icon('check',26)}<b>Check button</b><small>Phone in your pocket. Tap when you think you’re there.</small></label>
+  <label class="opt big"><input type="radio" name="pm" value="auto" ${cfg.punch!=='check'?'checked':''}>${icon('play',26)}<b>Automatic</b><small>Beeps as you arrive. The screen has to stay on.</small></label></div></fieldset>
+  <fieldset class="tight"><legend>Help <small>marks your result as assisted</small></legend>
   <label class="tog"><input type="checkbox" id="stHint" ${cfg.hint?'checked':''}><span>Show distance to the control</span></label>
-  <label class="tog"><input type="checkbox" id="stPos" ${cfg.showPos?'checked':''}><span>Show my position on the map</span></label>
-  <p class="note">Runs with help turned on are marked “assisted” on the leaderboard.</p></fieldset>
-  <p class="note" style="font-size:15px;color:var(--ink)">${lc.start?'Stand at the start triangle, then tap Go. Your GPS has to show you’re there. In Automatic, your clock starts when you leave it.':'This older course has no start triangle, so you can start anywhere. To add one, use Edit. That starts a fresh leaderboard.'}</p>
-  ${off?'':`<p class="warn">No offline map saved for this course. If you might lose signal, save one first. <button class="link" data-a="offline" style="padding:0">Save offline map</button></p>`}
+  <label class="tog"><input type="checkbox" id="stPos" ${cfg.showPos?'checked':''}><span>Show my position</span></label></fieldset>
   ${other?`<p class="warn">This discards your unfinished run on another course.</p>`:''}
   <p class="warn" id="stMsg" role="alert" hidden></p>
-  <button class="btn go wide" data-a="go">Go</button>
-  <div id="stAny" hidden><button class="btn wide" data-a="goAny" style="margin-top:10px">Start here anyway</button><p class="note" style="margin-top:8px">Your clock starts straight away and the run is marked “started elsewhere”, on the leaderboard too.${lc.rog?' You still have to finish at the start triangle.':''}</p></div>`);
+  <button class="btn go wide big" data-a="go">Go</button>
+  <div id="stAny" hidden><button class="btn wide" data-a="goAny">Start here anyway</button><p class="note" style="margin-top:8px">Your clock starts straight away and the run is marked “started elsewhere”, on the leaderboard too.${lc.rog?' You still have to finish at the start triangle.':''}</p></div>`);
+  if(!wide())$('#sheet').classList.add('tall');
+  if(lc.start)startLook(lc);
+}
+// While the start page is open, say whether you're at the triangle yet. Go checks again for itself.
+let startOff=()=>{};
+function startLook(c){
+  startOff();if(SIM||!navigator.geolocation)return;const el=$('#stStat');let id=null;
+  const say=(cl,ic,t,sub)=>{el.className='stat '+cl;el.innerHTML=`<span>${icon(ic,24,2.6)}</span><p><b>${t}</b><small>${sub} ${el.dataset.map}</small></p>`};
+  id=navigator.geolocation.watchPosition(p=>{
+    if(!el.isConnected){startOff();return}
+    const a=p.coords.accuracy,d=dist(p.coords.latitude,p.coords.longitude,c.start.lat,c.start.lng),zone=startZone(c),good=a<=Math.max(40,c.radius*2);
+    if(good&&d<=zone)say('yes','check','You’re at the start triangle',`GPS good to ${Math.round(a)} m.`);
+    else if(d>zone+(a<=zone?0:a))say('','map',`The start is ${km(d)} away`,`Get within ${zone} m, then tap Go.`);
+    else say('','map','Close to the start',`GPS is only good to ${Math.round(a)} m so far.`);
+  },e=>{if(!el.isConnected){startOff();return}if(e.code===1)say('','map','Location is off for Kontour','Allow it to check you’re at the start.')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  const gone=setInterval(()=>{if(!el.isConnected)startOff()},1000);startOff=()=>{navigator.geolocation.clearWatch(id);clearInterval(gone);startOff=()=>{}};
 }
 // Is this fix inside the start area? Returns '' if so, or what to tell the runner.
 function startCheck(c,lat,lng,acc){
@@ -1123,14 +1302,14 @@ async function startRun(b,off){
   unlock();let fix=null;
   if(c.start&&off){if(last&&Date.now()-last.t<30000&&last.acc<=Math.max(40,c.radius*2))fix=last}
   else if(c.start){
-    const m=$('#stMsg'),any=$('#stAny'),no=(t,hard)=>{m.textContent=t;m.hidden=false;any.hidden=!!hard;b.disabled=false;b.textContent='Go';b.scrollIntoView({block:'nearest'})};
-    m.hidden=any.hidden=true;b.disabled=true;b.textContent='Checking you’re at the start…';
+    const m=$('#stMsg'),any=$('#stAny'),no=(t,hard)=>{m.textContent=t;m.hidden=false;any.hidden=!!hard;b.disabled=false;b.textContent='Go';b.scrollIntoView({block:'nearest'});startLook(c)};
+    startOff();m.hidden=any.hidden=true;b.disabled=true;b.textContent='Checking you’re at the start…';
     if(!SIM&&!navigator.geolocation){no('This device has no GPS access, so it can’t check you’re at the start.',true);return}
     try{const p=await getFix();fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){if(b.isConnected)no(e.message,/permission/.test(e.message));return}
     if(!b.isConnected)return; // closed while waiting
     last=fix;const t=startCheck(c,fix.lat,fix.lng,fix.acc);if(t){no(t);return}
   }
-  C=c;stopWatch();const now=Date.now();
+  startOff();C=c;stopWatch();const now=Date.now();
   R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start&&!off,atStart:!!fix&&!off,...(off?{off:true}:{}),punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,wrong:[],mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
   saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'At the start. Your clock starts when you leave.':'Waiting for GPS…';
   if(pm==='auto'){startWatch();wake()}
@@ -1142,7 +1321,7 @@ const clock=()=>!C.rog?R.waiting?'0:00':fmt(Date.now()-R.start):R.waiting?fmt(C.
 const backBy=()=>new Date(R.start+C.rog.mins*60000).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
 const scoreNow=()=>rogScore(C,R.punches,R.start,R.waiting?R.start:Date.now());
 function tick(){
-  const t=$('#tm');if(t){t.textContent=clock();t.classList.toggle('late',overBy()>0)}
+  const t=$('#tm');if(t){t.textContent=clock();const l=overBy()>0,k=$('#tmL');t.classList.toggle('late',l);if(k)k.textContent=l?'Late by':'Time left'}
   if(!C.rog||R.waiting||R.end)return;
   const left=-overBy(),m=Math.ceil(Math.max(0,-left)/60000);if(m!==tick.m){tick.m=m;runUpdate()} // the penalty grows by the minute
   const due=[10,5,0].filter(x=>x<C.rog.mins&&left<=x*60000);if(!due.length)return;const x=Math.min(...due);
@@ -1152,15 +1331,16 @@ function tick(){
 }
 function runHTML(){
   return `<div id="hud" class="hud run">${SIM?'<div class="simnote">Simulator: tap the map or a control to walk there</div>':''}
-  <div class="hudrow"><div class="timer" id="tm">${clock()}</div><div class="prog" id="prog"></div></div>
-  <div class="next" id="next"></div><div class="gps" id="gps"></div></div>
-  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div><div id="bar" class="bar"></div>`;
+  ${C.rog?'<div class="hudrow lab"><span id="tmL">Time left</span><span>Points</span></div>':''}<div class="hudrow${C.rog?' rg':''}"><div class="timer" id="tm">${clock()}</div>${C.rog?'<div class="timer pts" id="pts"></div>':'<div class="prog" id="prog"></div>'}</div>
+  ${C.rog?'<div class="prog row" id="prog"></div>':''}<div class="next" id="next"></div><div class="gps" id="gps"></div></div>
+  <div class="layerfab">${mapType()}</div><div id="bar" class="bar"></div>`;
 }
 function runUpdate(force){
   if(view!=='run'||!R)return;
   const n=C.cps.length,tot=n-(R.skips||[]).length,found=R.punches.length,ni=C.ordered?nextIdx():-1,rem=remaining();
   const sc=C.rog?scoreNow():null;
-  if(sc)$('#prog').innerHTML=`<b>${points(sc.net)}</b>${found} of ${tot} found`;else $('#prog').textContent=`${found} of ${tot} found`;
+  const dots=tot<=14?`<span class="dots" aria-hidden="true">${C.cps.map((_,i)=>i).filter(i=>!(R.skips||[]).includes(i)).map(i=>`<i class="${(C.ordered?punched().has(i):i<found)?'on':''}"></i>`).join('')}</span>`:'';
+  if(sc){$('#pts').textContent=nice(sc.net);$('#prog').innerHTML=`${dots||`<span>${found} of ${tot} found</span>`}<span>${rem.length?points(rem.reduce((t,i)=>t+ptsOf(C.cps[i]),0))+' still out there':'All found'}</span>`}else $('#prog').innerHTML=dots+`<span>${found} of ${tot} found</span>`;
   $('#next').innerHTML=R.waiting?'Leave the start to begin':C.ordered?(ni>=0?`<span class="cn${ni>98?' l':''}">${ni+1}</span><span>${C.cps[ni].note?esc(C.cps[ni].note):'Control '+(ni+1)}</span>`:'All done'):sc?`<span>${rem.length?sc.late?'Get back to the start':'Back at the start by '+backBy():'All found. Get back to the start and tap Finish'}${sc.late?`<small class="bad">${sc.pen?'Late, '+points(sc.pen)+' lost so far':'Late'}</small>`:rem.length?`<small>${rem.length} control${rem.length===1?'':'s'} left, any order</small>`:`<small>By ${backBy()}</small>`}</span>`:`${rem.length} control${rem.length===1?'':'s'} left, any order`;
   let hint='';
   if(R.hint&&last&&(!isCheck()||R.lastMiss)){const ds=(C.ordered?[ni]:rem).filter(i=>i>=0).map(i=>dist(last.lat,last.lng,C.cps[i].lat,C.cps[i].lng));if(ds.length)hint=`, about ${km(Math.min(...ds))} to ${C.ordered?'control '+(ni+1):'the nearest'}`}
@@ -1172,7 +1352,7 @@ function runUpdate(force){
   if(force||sig!==barSig){barSig=sig;
     $('#bar').innerHTML=(fin&&!rem.length?'':isCheck()?`<button class="btn go huge" data-a="check" ${checking?'disabled':''}>${checking?'Getting a GPS fix…':'Check here'}</button>`:watchId===null?`<button class="btn go huge" data-a="resumeGps">Resume tracking</button>`:'')+
     (fin&&!rem.length?`<button class="btn go huge" data-a="finishHere" ${finding?'disabled':''}>${finding?'Checking GPS…':'Finish'}</button>`:'')+
-    `<div class="barrow">${fin&&rem.length?`<button class="btn" data-a="finishHere" ${finding?'disabled':''}>${finding?'Checking…':'Finish'}</button>`:''}<button class="btn quiet" data-a="peek">${R.peeks?'Peek ('+R.peeks+')':'Peek'}</button><button class="btn quiet" data-a="runMenu">More</button></div>`;
+    `<div class="barrow">${fin&&rem.length?`<button class="btn" style="flex:1.6" data-a="finishHere" ${finding?'disabled':''}>${finding?'Checking…':'Finish at the start'}</button>`:''}<button class="btn quiet" data-a="peek">${R.peeks?'Peek ('+R.peeks+')':'Peek'}</button><button class="btn quiet" data-a="runMenu">More</button></div>`;
     sizeMap();
   }
 }
@@ -1321,7 +1501,7 @@ const WAYS=['north','north-east','east','south-east','south','south-west','west'
 function wayTo(a,b){const r=Math.PI/180,d=(b.lng-a.lng)*r,y=Math.sin(d)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos(d);return WAYS[Math.round((Math.atan2(y,x)/r+360)%360/45)%8]}
 function lookHTML(){
   return `<div id="hud" class="hud run"><div class="next" id="lkNext" role="status"></div><div class="gps" id="lkGps"></div><p class="looktip" id="lkTip"></p></div>
-  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div>
+  <div class="layerfab">${mapType()}</div>
   <div id="bar" class="bar"><div class="barrow">${runOn()?`<button class="btn quiet" data-a="resumeRun" data-id="${esc(R.cid)}">Back to run</button>`:'<button class="btn quiet" data-a="lookBack">Back</button>'}<button class="btn quiet" data-a="lookAll">Show all</button><button class="btn" id="lkMe" data-a="lookMe">Find me</button></div></div>`;
 }
 function lookInfo(){
@@ -1370,16 +1550,14 @@ function actsHTML(){
   let left=actsN,list='';
   for(const [k,q] of by){if(left<=0)break;const s=actTotals(q);list+=`<h2 class="month">${k}<small>${count(s.n,'run')}${s.m?', '+km(s.m):''}</small></h2><ul class="courses">${q.slice(0,left).map(h=>actRow(h,best.has(h))).join('')}</ul>`;left-=q.length}
   const gaps=hist.filter(h=>actUp(h)==null).length;
-  return `<div class="page">
-  <div class="acts-top"><button class="ibtn" data-a="home">Courses</button></div>
-  <h1 class="htitle">Activities</h1>
+  return `${homeTop(1)}
   ${t.n?`<dl class="stats"><div><dt>Runs</dt><dd>${nice(t.n)}</dd></div><div><dt>Time</dt><dd>${longTime(t.ms)}</dd></div><div><dt>Distance</dt><dd>${t.m?km(t.m):'–'}</dd></div><div><dt>Climb</dt><dd>${gaps<t.n?ht(t.up):'–'}</dd></div></dl>
   ${gaps?`<p class="note">${gaps===t.n?'Climb isn’t known for these runs yet.':`The climb total leaves out ${count(gaps,'run')} where it isn’t known.`}</p>`:''}${list}
   ${t.n>actsN?'<button class="btn wide quiet" style="margin-top:16px" data-a="actsMore">Show more</button>':''}
   ${t.n>=300?'<p class="note" style="margin-top:16px">Kontour keeps your latest 300 runs.</p>':''}`
   :'<div class="empty" style="margin-top:14px"><p>No runs yet. Each course you run is kept here, with its time, route and climb.</p></div>'}
   ${AU&&!AU.expired||SIM?'':`<p class="note" style="margin-top:20px">These are the runs on this device. Sign in to see the ones from your other devices too.</p><button class="link" data-a="account">${AU?'Sign in again':'Sign in'}</button>`}
-  </div>${wide()?'<div class="layerfab"><button class="ibtn" data-a="layers" aria-haspopup="dialog">Map</button></div>':''}`;
+  </div>${wide()?`<div class="layerfab">${mapType()}</div>`:''}`;
 }
 // Redraw the list where it is, keeping the scroll position and the row that has keyboard focus
 function refreshActs(){
@@ -1393,8 +1571,8 @@ function drawActs(){
     L.polyline(q,{color:'#1565d8',weight:3.5,opacity:.9}).bindTooltip(`${esc(h.course.name)}, ${fmt(h.end-h.start)}`,{sticky:true}).on('click',()=>{if(view==='acts')A.openRun({dataset:{id:h.id}})}).addTo(trackLayer)}
 }
 function fitActs(){
-  if(!wide())return;let q=actRoutes().flatMap(h=>h.track.map(t=>[t[0],t[1]]));if(!q.length)q=hist.map(actCourse).filter(Boolean).flatMap(allPts).map(p=>[p.lat,p.lng]);
-  if(q.length)map.fitBounds(L.latLngBounds(q),{padding:[60,60],maxZoom:15,animate:false});drawCourse();
+  let q=actRoutes().flatMap(h=>h.track.map(t=>[t[0],t[1]]));if(!q.length)q=hist.map(actCourse).filter(Boolean).flatMap(allPts).map(p=>[p.lat,p.lng]);
+  if(q.length)map.fitBounds(L.latLngBounds(q),{...padFor(),maxZoom:15,animate:false});drawCourse();
 }
 // Work out the climb of runs that don't have it yet. Older runs keep their route only in the account, so it is fetched for
 // the sum and not stored. Stops at the first sign of no signal and tries again next time the page opens.
@@ -1449,7 +1627,7 @@ function wrongHTML(){
 const runWhen=v=>{const t=x=>new Date(x).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});return `${new Date(v.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}, ${t(v.start)} to ${t(v.end)}`};
 const ELSEWHERE='Started elsewhere'; // runs begun away from the start triangle, by choice
 const runBy=v=>(VIA[v.via]?VIA[v.via]:v.mode==='check'?'Check button':'Automatic check-in')+(v.off?'. '+ELSEWHERE:'');
-const segHTML=card=>`<div class="seg" role="group" aria-label="View"><button data-a="details" aria-pressed="${!card}">Details</button><button data-a="card" aria-pressed="${card}">One screen</button></div>`;
+
 // ---- one screen ----
 // Everything about a run that fits on one screen, to take a screenshot of. Smaller screens leave out more.
 let cardT=0;
@@ -1468,7 +1646,7 @@ function cardHTML(){
   <div class="ft"><div class="tt"><b>${z?nice(z.net)+`<small> point${z.net===1?'':'s'}</small>`:fmt(V.end-V.start)}</b><span>${z?fmt(V.end-V.start)+' of '+limitText(C.rog.mins)+'<br>':''}${all?'All '+C.cps.length+' controls':V.punches.length+' of '+C.cps.length+' controls'}</span></div>
   <div id="prof" data-h="96"></div>${dl(o.slice(0,6),'')}${dl(o.slice(6,9),'more')}
   ${L_.length>1&&L_.length<=30?`<div class="lg" role="img" aria-label="Time for each leg">${L_.map(l=>{const t=l.t1-l.t0;return `<div class="${t===mx?'slow':''}">${lab?fmt(t):''}<i style="height:${Math.max(3,Math.round(t/mx*30))}px"></i>${L_.length<=18?ctlNo(l.i):''}</div>`}).join('')}</div>`:''}</div>
-  <div class="pcb"><button class="ibtn" data-a="details">Details</button><p>Take a screenshot. Tap the screen to show or hide this.</p></div></div>`;
+  <div class="pcb"><button class="ibtn" data-a="details">${icon('back',20)}<span>Back</span></button><p>Take a screenshot. Tap the screen to show or hide this.</p></div></div>`;
 }
 function placeCard(){
   const c=$('.pc'),m=$('#cmap');if(!c)return;c.classList.remove('s1','s2','s3');drawProf();
@@ -1590,17 +1768,18 @@ function legsHTML(){
     return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':ctlNo(l.i)}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${C.rog&&l.i>=0?`<small>${points(ptsOf(C.cps[l.i]))}</small>`:''}${p?`<small>${p} per km</small>`:''}${wrongIn(l)?`<small class="bad">${wrongIn(l)} wrong check${wrongIn(l)===1?'':'s'}</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
   byNo(C).forEach(i=>{const c=C.cps[i];if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${ctlNo(i)}</td><td class="l">${legName({i})}${C.rog?`<small>${points(ptsOf(c))}</small>`:''}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
   const map_=V.track.length>1;
-  return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':V.via&&!V.route?'The watch has no route for this run. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
+  return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':V.via&&!V.route?'The watch has no route for this run. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is orange.':''}</p>`;
 }
 function resultHTML(){
   if(!V.st)V.st=runStats(V);heightMsg=V.st.prof||!V.track.length?'':'Working out the climb…';
   const all=V.punches.length===C.cps.length,best=bestLine(),z=isRog(V)?scoreOf(V):null;
-  return `<div class="topfloat">${fromActs?'<button class="ibtn" data-a="actsBack">Activities</button>':'<button class="ibtn" data-a="toCourse">Course</button>'}<button class="ibtn" data-a="layers">Map</button></div>
-  <div class="sheetpage">
-  <section class="rhero">${segHTML(false)}<p class="rlabel">${z?V.back?z.late?`Back ${fmt(z.late)} late`:'Back in time':'Stopped away from the finish':all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1><p class="rwhen">${runWhen(V)}<br>${runBy(V)}</p>
-  <div class="bigtime">${z?`${nice(z.net)}<small> point${z.net===1?'':'s'}</small>`:fmt(V.end-V.start)}</div>${z?`<p class="rbest">${fmt(V.end-V.start)} of ${limitText(C.rog.mins)}, ${V.punches.length} of ${C.cps.length} controls</p>`:''}${best?`<p class="rbest">${best}</p>`:''}
-  <div id="prof"></div>
-  <div class="rread"><span id="rread"></span>${V.track.length>2&&!noRoute(V)?'<button class="btn" data-a="replay" id="rplay">Replay</button>':''}</div></section>
+  const profBox='<div id="prof" data-h="110"></div><div class="rread"><span id="rread"></span></div>';
+  return `<div class="topfloat">${mapBtn('back',wide()?fromActs?'Activities':'Course':'Close',fromActs?'actsBack':'toCourse')}<span class="tf2">${mapBtn('share','Picture','card',{text:true})}${mapType()}</span></div>${WAVE}
+  <div class="sheetpage">${wide()?'':profBox}
+  <section class="rhero"><p class="rlabel">${best||(z?V.back?z.late?`Back ${fmt(z.late)} late`:'Back in time':'Stopped away from the finish':all?'Course complete':'Run ended')}</p>
+  <div class="rtime"><div class="bigtime">${z?`${nice(z.net)}<small> point${z.net===1?'':'s'}</small>`:fmt(V.end-V.start)}</div>${V.track.length>2&&!noRoute(V)?`<button class="btn sm" data-a="replay" id="rplay">${icon('play',18)}<span>Replay</span></button>`:''}</div>
+  ${z?`<p class="rbest">${best?(V.back?z.late?`Back ${fmt(z.late)} late. `:'Back in time. ':''):''}${fmt(V.end-V.start)} of ${limitText(C.rog.mins)}, ${V.punches.length} of ${C.cps.length} controls</p>`:all?'':`<p class="rbest">${V.punches.length} of ${C.cps.length} controls</p>`}
+  <h1 class="rname">${esc(C.name)}</h1><p class="rwhen">${runWhen(V)}<br>${runBy(V)}</p></section>
   <div id="rstats">${statsHTML()}</div>
   <div id="post" style="margin-top:18px">${postHTML()}</div>
   <h2 class="sec">Leg by leg</h2><div id="rlegs">${legsHTML()}</div>
@@ -1608,13 +1787,13 @@ function resultHTML(){
   <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
   <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
   ${fromActs?'<button class="btn wide quiet" style="margin-top:10px" data-a="toCourse">Open course</button>':''}<button class="btn wide" style="margin-top:10px" data-a="${fromActs?'actsBack':'toCourse'}">Done</button>
-  </div>`;
+  </div>${wide()?`<div class="cstrip" id="rstrip">${profBox}</div>`:''}`;
 }
 const readout=t=>{const e=$('#rread');if(e)e.textContent=t||heightMsg||(V.st.prof?`${ht(Math.min(...V.st.prof.map(p=>p[1])))} to ${ht(V.st.hi)} above sea level`:'')};
 // Height along the route, coloured in height bands, with the controls marked where they were found
 function drawProf(){
-  const el=$('#prof');if(!el)return;readout();const s=V.st,P=s.prof;if(!P){el.innerHTML='';return}
-  const w=el.clientWidth||el.closest('.pc')?.clientWidth||innerWidth,H=+el.dataset.h||150,top=H<150?30:40,tot=P[P.length-1][0]||1,hs=P.map(p=>p[1]),lo0=Math.min(...hs),hi=Math.max(...hs),span=Math.max(40,(hi-lo0)*1.18),lo=hi-span;
+  const el=$('#prof');if(!el)return;readout();const s=V.st,P=s.prof,wv=$('.wave'),st=$('#rstrip');if(st)st.hidden=!P;if(wv&&!wide())wv.hidden=!!P;if(!P){el.innerHTML='';return}
+  const w=el.clientWidth||el.parentElement.clientWidth||innerWidth,H=+el.dataset.h||150,top=H<150?30:40,tot=P[P.length-1][0]||1,hs=P.map(p=>p[1]),lo0=Math.min(...hs),hi=Math.max(...hs),span=Math.max(40,(hi-lo0)*1.18),lo=hi-span;
   const x=d=>d/tot*w,y=h=>top+(hi-h)/span*(H-top),col=['#ef7f35','#f6b93b','#c3c93f','#5ea54a','#1c7a6c'];
   const line=P.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L');
   let d=0,lx=-99;const marks=s.legs.map(l=>{d+=l.dist||0;if(l.i<0)return '';const X=Math.min(w-10,Math.max(10,x(d))),yy=y(lerp(P.map(p=>p[0]),hs,d)),t=X-lx>=18||l===s.legs[s.legs.length-1]&&X-lx>=10;if(t)lx=X;
@@ -1624,7 +1803,7 @@ function drawProf(){
   el.innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Height along your route, from ${ht(lo0)} to ${ht(hi)}"><defs><linearGradient id="hband" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${H}">${col.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/><stop offset="${(i+1)/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs><path d="M0 ${H}L${line}L${w} ${H}Z" fill="url(#hband)"/>${dim}${marks}<g id="pcur" visibility="hidden"><path d="M0 ${top-10}V${H}" stroke="#fff" stroke-width="2"/></g></svg>`;
 }
 let dotMk=null;
-function dotOff(){if(replayT){cancelAnimationFrame(replayT);replayT=null;const b=$('#rplay');if(b)b.textContent='Replay'}if(dotMk){dotMk.remove();dotMk=null}const c=$('#pcur');if(c)c.setAttribute('visibility','hidden')}
+function dotOff(){if(replayT){cancelAnimationFrame(replayT);replayT=null;const b=$('#rplay span');if(b)b.textContent='Replay'}if(dotMk){dotMk.remove();dotMk=null}const c=$('#pcur');if(c)c.setAttribute('visibility','hidden')}
 // Show one moment of the run, d metres along it, on the map and the profile together
 function showAt(d,t){
   const T=V.track,s=V.st,tot=s.dist||1;
@@ -1636,7 +1815,7 @@ function showAt(d,t){
 // The whole run in 15 seconds, at true relative speed, so stops show as stops
 function replay(){
   if(replayT){dotOff();readout();return}
-  if(legSel>=0)pickLeg(legSel);const v=V,T=v.track,D=cum(T),ts=T.map(t=>t[2]),t0=performance.now();$('#rplay').textContent='Stop';
+  if(legSel>=0)pickLeg(legSel);const v=V,T=v.track,D=cum(T),ts=T.map(t=>t[2]),t0=performance.now();$('#rplay span').textContent='Stop';
   const f=n=>{if(view!=='result'||V!==v){dotOff();return}const k=Math.min(1,Math.max(0,(n-t0)/15000)),t=v.start+k*(v.end-v.start);showAt(lerp(ts,D,t),t);if(k<1)replayT=requestAnimationFrame(f);else{dotOff();readout()}};
   replayT=requestAnimationFrame(f);
 }
@@ -1654,7 +1833,7 @@ function fitRun(){
   const l=V.st&&V.st.legs[legSel],q=[];
   if(l&&V.track.length>1){q.push(...routePart(l.t0,l.t1));const k=V.st.legs.indexOf(l),a=k?C.cps[V.st.legs[k-1].i]:V.off?null:C.start,b=C.cps[l.i];for(const p of[a,b])if(p)q.push([p.lat,p.lng])}
   else q.push(...allPts(C).map(p=>[p.lat,p.lng]),...V.track.map(t=>[t[0],t[1]]));
-  if(q.length)map.fitBounds(L.latLngBounds(q),{paddingTopLeft:view==='card'?[26,34]:[36,64],paddingBottomRight:[36,36],maxZoom:17,animate:false});
+  if(q.length)map.fitBounds(L.latLngBounds(q),{...(view==='card'?{paddingTopLeft:[26,34],paddingBottomRight:[36,36]}:padFor()),maxZoom:17,animate:false});
 }
 function pickLeg(k){
   if(V.track.length<2)return;dotOff();if(wrongSel>=0){wrongSel=-1;document.querySelectorAll('.wlist button').forEach(b=>b.setAttribute('aria-pressed',false))}legSel=legSel===k?-1:k;
@@ -1732,7 +1911,7 @@ const verDate=v=>new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',mon
 const verMeta=v=>`${v.snap.cps.length} control${v.snap.cps.length===1?'':'s'}, ${lenLabel(v.snap)}, ${v.snap.rog?`rogaine, ${points(allOf(v.snap))} in ${limitText(v.snap.rog.mins)}`:v.snap.ordered?'in order':'any order'}`;
 async function versionsSheet(){
   const c=C;
-  sheet(`<h2>Earlier versions</h2><p class="note" style="font-size:16px">Each time “${esc(c.name)}” changes it starts a new leaderboard. The old ones with results are kept here.</p><div id="vlist" class="note">Loading…</div><button class="btn wide quiet" data-a="board">Back to the current leaderboard</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  sheet(`<h2>Earlier versions</h2><p class="note" style="font-size:16px">Each time “${esc(c.name)}” changes it starts a new leaderboard. The old ones with results are kept here.</p><div id="vlist" class="note">Loading…</div><button class="btn wide quiet" data-a="board">Back to the current leaderboard</button>`);
   await tidyVers();const vs=versionsOf(c);let rows=null,err='';
   if(!vs.length){const el=$('#vlist');if(el)el.textContent='No earlier version has any results.';return}
   try{const r=await fetch(`${SB}/rest/v1/results?course_key=in.(${vs.map(v=>encodeURIComponent(v.key)).join(',')})&select=course_key,runner,time_ms,found,total,points&order=points.desc.nullslast,found.desc,time_ms.asc&limit=1000`,{headers:sbH});if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);rows=await r.json()}catch(e){err=netMsg(e)}
@@ -1743,7 +1922,7 @@ async function versionsSheet(){
 function versionSheet(key){
   const v=versionsOf(C).find(x=>x.key===key);if(!v)return;
   sheet(`<h2>${esc(v.snap.name)}</h2><p class="note" style="font-size:16px">As it was until ${verDate(v)}: ${esc(verMeta(v))}, ${esc(v.snap.radius)} m radius.</p><div id="lbold" class="note">Loading…</div>
-  <button class="btn wide" data-a="copyVersion" data-id="${esc(key)}">Add this version to my courses</button><p class="note">To run it again on this same leaderboard.</p><button class="btn wide quiet" data-a="versions">Back</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  <button class="btn wide" data-a="copyVersion" data-id="${esc(key)}">Add this version to my courses</button><p class="note">To run it again on this same leaderboard.</p><button class="btn wide quiet" data-a="versions">Back</button>`);
   loadBoard('#lbold',500,key);
 }
 async function fetchBoard(key){
@@ -1754,6 +1933,10 @@ async function fetchBoard(key){
 }
 const netMsg=e=>/fetch|network|load failed/i.test(e.message)?'Can’t reach the leaderboard. Check your signal and try again.':e.message;
 const runMeta=x=>`${x.points!=null?`${esc(x.found)} of ${esc(x.total)} found${+x.penalty?', '+points(+x.penalty)+' lost for being late':''}. `:''}${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}${x.off_start?', started elsewhere':''}`;
+function boardMini(rows,limit){
+  const mine=(cfg.runner||'').trim().toLowerCase();
+  return `<table class="tbl mini"><tbody>${rows.slice(0,limit).map((x,i)=>{const sm=[x.points==null&&+x.found<+x.total?`${esc(x.found)} of ${esc(x.total)} found`:'',x.assisted?'assisted':'',x.off_start?'started elsewhere':''].filter(Boolean).join(', ');return `<tr class="${mine&&String(x.runner).trim().toLowerCase()===mine?'mine':''}"><td class="l rk">${i+1}</td><td class="l"><b>${esc(x.runner)}</b>${sm?`<small>${sm}</small>`:''}</td><td><b>${x.points!=null?points(x.points):fmt(+x.time_ms)}</b>${x.points!=null?`<small>${fmt(+x.time_ms)}</small>`:''}</td></tr>`}).join('')}</tbody></table>`;
+}
 function boardHTML(rows,limit){
   const mine=(cfg.runner||'').trim().toLowerCase(),rog=rows.some(x=>x.points!=null);
   return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>${rog?'Points':'Found'}</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${runMeta(x)}</small></td><td>${!rog?esc(x.found)+'/'+esc(x.total):x.points!=null?`<b>${nice(x.points)}</b>`:'–'}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
@@ -1761,7 +1944,7 @@ function boardHTML(rows,limit){
 async function loadBoard(sel_,limit,key=keyOf(C)){
   const el=()=>$(sel_);if(!el())return;
   const c=C,cur=key===keyOf(c);
-  try{const rows=await fetchBoard(key);boardN[key]=rows.length;if(el())el().innerHTML=rows.length?boardHTML(rows,limit):cur?'No results yet. Run it and post the first time.':'No results were posted on this version.'}
+  try{const rows=await fetchBoard(key);boardN[key]=rows.length;const all=$('#lbAll');if(all&&cur)all.textContent=rows.length>1?'See all '+rows.length:'See all';if(el())el().innerHTML=rows.length?(sel_==='#lbmini'?boardMini:boardHTML)(rows,limit):cur?'No results yet. Run it and post the first time.':'No results were posted on this version.'}
   catch(e){if(el())el().textContent=netMsg(e);return}
   if(!cur)return;
   const t=el(),o=await otherVersions(c,key);
@@ -1793,7 +1976,7 @@ function othersHTML(vs,limit){
     return `<table class="tbl"><thead><tr><th class="l">${esc(what)}</th><th>${x.points!=null?'Points':'Found'}</th><th>Time</th></tr></thead><tbody>${rows.map(y=>`<tr class="${mine&&String(y.runner).trim().toLowerCase()===mine?'mine':''}"><td class="l"><b>${esc(y.runner)}</b><small>${runMeta(y)}</small></td><td>${y.points!=null?`<b>${nice(y.points)}</b>`:esc(y.found)+'/'+esc(y.total)}</td><td>${fmt(+y.time_ms)}</td></tr>`).join('')}</tbody></table>`}).join('');
   return `<div class="others" style="margin-top:22px"><b style="color:var(--ink)">Other versions of this course</b><p class="note" style="margin:4px 0 8px">These runs had different controls or settings, so they aren’t ranked with the ones above.</p>${body}${all>limit?`<p class="note">${all-limit} more in the full leaderboard.</p>`:''}</div>`;
 }
-function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by ${C.rog?'points':'controls found'}, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
+function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by ${C.rog?'points':'controls found'}, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}`);loadBoard('#lbfull',500)}
 // 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
 async function sendRun(h){
   const body={run_id:runId(h),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted,...(h.off?{off_start:true}:{})};
@@ -1830,7 +2013,7 @@ const saveAuth=()=>LS.set('nt.auth',AU);
 const tomb=(kind,id)=>{if(AU){dels[kind+':'+id]=Date.now();LS.set('nt.dels',dels)}};
 const acctDot=()=>!AU?'':`<span class="dot ${AU.expired?'bad':syncState==='busy'?'':syncState==='off'?'mid':'ok'}"></span>`;
 const acctWord=()=>!AU?'See your courses on every device':AU.expired?'Sign in again':syncState==='busy'?'Signed in. Syncing':syncState==='off'?'Signed in. Not synced':'Signed in. Courses synced';
-const acctLabel=()=>`${acctDot()}<span>Menu</span>${icon('menu',20)}`;
+const acctLabel=()=>`${acctDot()}${icon('menu',20)}<span>Menu</span>`;
 function setSync(st){syncState=st;const b=$('#acct');if(b){b.innerHTML=acctLabel();b.setAttribute('aria-label',menuName())}const t=$('#acState');if(t)t.textContent=acctText();const m=$('#mAcct');if(m)m.innerHTML=acctDot()+esc(acctWord())}
 const menuName=()=>AU?'Menu. '+acctWord():'Menu';
 function acctText(){
@@ -2116,11 +2299,11 @@ async function addBackup(f){
 }
 
 function accountSheet(msg,make,mail){
-  if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p>`);return}
   if(AU&&!AU.expired){
     sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses, runs and linked watch appear on every device you sign in on.</p>
     <p class="note" style="font-size:16px;overflow-wrap:anywhere">${cfg.runner?`Name on leaderboards: <b>${esc(cfg.runner)}</b>`:'No name for leaderboards yet.'}</p><button class="btn wide" data-a="nameAcct">${cfg.runner?'Change name':'Add your name'}</button><p class="note" id="acState">${esc(acctText())}</p>
-    <button class="btn wide" data-a="syncNow">Sync now</button><button class="btn wide quiet" data-a="signOut">Sign out</button><button class="btn wide quiet" data-a="close">Close</button>`);menuPage('menu');return}
+    <button class="btn wide" data-a="syncNow">Sync now</button><button class="btn wide quiet" data-a="signOut">Sign out</button>`);menuPage('menu');return}
   make=make&&!AU;
   sheet(`<h2>${AU?'Sign in again':make?'Create account':'Sign in'}</h2><p class="note" style="font-size:16px">${AU?'Your login has expired. Your courses are still on this device.':'See the same courses and runs on your phone and PC. Courses already on this device are added to your account.'}</p>
   <form id="acForm" style="display:grid;gap:14px">${make?`<label class="lbl">Name<input id="acName" class="field" name="name" maxlength="40" autocomplete="name" required value="${esc(cfg.runner)}"><span class="note" style="font-weight:400">Shown on leaderboards</span></label>`:''}<label class="lbl">Email<input id="acEmail" class="field" type="email" name="email" autocomplete="username" autocapitalize="off" required value="${esc(AU?AU.email:mail||'')}" ${AU?'readonly':''}></label>
@@ -2204,20 +2387,30 @@ function tourShow(){
 document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
 
 // ---------- menu ----------
-const ICONS={acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bin:'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500 7 20h10l1-13.500M10 10.500v5.500M14 10.500v5.500"/>',save:'<path d="M12 3.500v11M7.500 10.500 12 15l4.500-4.500M4 16.500V20h16v-3.500"/>'};
-const icon=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
-const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow" data-a="${act}"${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
+const ICONS={share:'<path d="M12 15V3.500M8 7l4-4 4 4M6 11H5v9.500h14V11h-1"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',plus:'<path d="M12 5v14M5 12h14"/>',pen:'<path d="m4 20 1-4.500L16.500 4l3.500 3.500L8.500 19z"/>',print:'<path d="M7 9V3.500h10V9M7 17H4V9h16v8h-3M7 14h10v6.500H7z"/>',link:'<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',undo:'<path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4"/>',layers:'<path d="m12 3.500 9 5-9 5-9-5zM3.500 13l8.500 4.700 8.500-4.700"/>',cube:'<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>',check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',route:'<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500" transform="translate(0 1)"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',play:'<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bin:'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500 7 20h10l1-13.500M10 10.500v5.500M14 10.500v5.500"/>',save:'<path d="M12 3.500v11M7.500 10.500 12 15l4.500-4.500M4 16.500V20h16v-3.500"/>'};
+const icon=(n,z=24,w=2)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
+const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow${o.danger?' danger':''}" data-a="${act}"${o.off?' disabled':''}${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
+// a button floating on the map: a round one on phones, with its name beside it on a PC
+const mapBtn=(ic,name,act,o={})=>{const t=o.text||wide();return `<button class="ibtn${t?'':' rd'}" data-a="${act}"${o.id?` id="${o.id}"`:''}${o.at?' '+o.at:''}${t?'':` aria-label="${name}" title="${name}"`}>${icon(ic,22)}${t?`<span>${name}</span>`:''}</button>`};
+const mapType=()=>mapBtn('layers','Map type','layers',{at:'aria-haspopup="dialog"'});
+const but3=()=>mapBtn('cube',m3?'2D':busy3?'Loading':'3D','three',{id:'btn3',at:`aria-pressed="${!!m3}"`});
 // back is the action the arrow goes to; without it there is only the cross
 function menuPage(back){
   const s=$('#sheet'),h=s.querySelector('.card h2');if(!h)return;s.className='menu';
-  const d=document.createElement('div');d.className='mhead';h.replaceWith(d);
+  const d=document.createElement('div');d.className='mhead';(h.closest('.mhead')||h).replaceWith(d);
   d.innerHTML=(back?`<button class="mib back" data-a="${back}" aria-label="Back">${icon('back')}</button>`:'')+`<button class="mib x" data-a="close" aria-label="Close">${icon('x')}</button>`;
   h.tabIndex=-1;h.style.outline='none';d.insertBefore(h,d.lastChild);h.focus({preventScroll:true});
 }
 function menuSheet(){
   wantSend=null;
-  const on=Object.values(WATCHES).filter(w=>w.link).map(w=>w.name);
-  sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('acts','Activities',actsSummary(),'acts')}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('bin','Recently deleted','Bring back a course and its runs','bin')}${mrow('save','Backup','Download everything, or add from a file','backup')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
+  const on=Object.values(WATCHES).filter(w=>w.link).map(w=>w.name),b=getBin().filter(x=>x.kind==='course').length,a=getAreas().length;
+  const row=(i,t,sub,act)=>`<button class="mrow slim" data-a="${act}"><span class="mi">${icon(i,25)}</span><span class="mt"><b>${t}</b></span><small>${sub}</small>${icon('next',18)}</button>`;
+  sheet(`<div class="mtop">${RINGS}${EDGE}${LOGO(56)}<button class="mib" data-a="close" aria-label="Close menu">${icon('x')}</button></div>
+  <button class="mwho" data-a="account"><span><h2 tabindex="-1">${esc(AU?cfg.runner||'Your account':'Sign in')}</h2><small id="mAcct">${acctDot()}${esc(acctWord())}</small></span>${icon('next',20)}</button>
+  <h3 class="sub">Before you go out</h3>${row('map','Offline maps',a?a+' saved':'','areas')}${row('watch','Watch',on.length?on.join(' and ')+' linked':'','watch')}
+  <h3 class="sub">Keeping things safe</h3>${row('bin','Recently deleted',b?plural(b,'course'):'','bin')}${row('save','Backup','','backup')}
+  <h3 class="sub">Help</h3>${row('help','How it works','','how')}<p class="note" style="margin-top:22px">Kontour version ${VERSION}</p>`);
+  const s=$('#sheet');s.className='menu';s.firstChild.classList.add('top0');s.querySelector('h2').focus({preventScroll:true});
 }
 function howSheet(){
   sheet(`<h2>How it works</h2><div class="mrows">${mrow('course','One-minute tour','Set a course, run it, compare times','tour')}${mrow('watch','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}${mrow('map','Running with no signal','Save the map before you go','noSignal')}</div>`);menuPage('menu');
@@ -2411,9 +2604,9 @@ function watchSheet(k){
     saved=!AU?'Only linked on this device. Sign in to keep the link in your account.':rec&&rec.c===W?.c?(rec.isNew?'It’s saved to your account when you have signal.':'Saved to your account, so your other phones and PCs link themselves.'):'';
   sheet(W?`<h2>${o.name}</h2>${mark}<p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. To collect courses, ${o.collect}.</p>
   ${X?`<h2 class="sec" style="margin-top:4px">Your account has a different watch</h2><p class="note" style="font-size:16px">This device uses <b>${esc(W.c.toUpperCase())}</b>. Your account has <b>${esc(X.c.toUpperCase())}</b>. Pick the code your watch belongs to. It’s in the watch app’s settings in the Zepp app.</p><button class="btn wide" data-a="watchHere" ${at}>Use ${esc(W.c.toUpperCase())} everywhere</button><button class="btn wide" data-a="watchAcct" ${at}>Use ${esc(X.c.toUpperCase())} here</button>`:saved?`<p class="note">${saved}</p>`:''}
-  <h2 class="sec" style="margin-top:4px">On your watch</h2>${cs.length?`<ul class="runs">${cs.map(c=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.name)}</b>${watchForm(c)?'':`<br><span>${c.rog?'Not sent. Rogaines only run on a phone so far':'Not sent until it has a start triangle'}</span>`}</span><button class="btn sm quiet" style="flex:none" data-a="watchDrop" ${at} data-id="${esc(c.id)}" aria-label="Remove ${esc(c.name)} from the watch">Remove</button></li>`).join('')}</ul>${cs.length>1?`<button class="link" data-a="watchDrop" ${at}>Remove all</button>`:''}`:'<p class="note" style="font-size:16px">No courses yet. Open a course and tap <b>Send to watch</b>.</p>'}
+  <h2 class="sec" style="margin-top:4px">On your watch</h2>${cs.length?`<ul class="runs">${cs.map(c=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.name)}</b>${watchForm(c)?'':`<br><span>${c.rog?'Not sent. Rogaines only run on a phone so far':'Not sent until it has a start triangle'}</span>`}</span><button class="btn sm quiet" style="flex:none" data-a="watchDrop" ${at} data-id="${esc(c.id)}" aria-label="Remove ${esc(c.name)} from the watch">Remove</button></li>`).join('')}</ul>${cs.length>1?`<button class="link" data-a="watchDrop" ${at}>Remove all</button>`:''}`:'<p class="note" style="font-size:16px">No courses yet. Open a course and tap <b>'+(wide()?'Send to phone or watch':'Watch')+'</b>.</p>'}
   ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Send again</button>${X?'':`<button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`}`
-  :`<h2>Link ${o.name}</h2>${mark}<p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. ${AU?'You only do this once. It’s saved to your account.':'Sign in first to save the link to your account. Otherwise it’s only on this device.'}${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
+  :`<h2>Link ${o.name}</h2>${mark}<p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. ${AU?'You only do this once. It’s saved to your account.':'Sign in first to save the link to your account. Otherwise it’s only on this device.'}${k==='amazfit'?' <a href="watch/" style="color:var(--amb);font-weight:700">Install the watch app</a>':''}</p>
   <label class="lbl">Watch code<input id="wCode" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase"></label>${name}${err}<button class="btn go wide" data-a="watchLink" ${at}>Link watch</button>`);
   menuPage('watch');
 }
@@ -2439,20 +2632,20 @@ async function watchDo(b,code){
 // ---------- Send to watch, on a course ----------
 function toWatchSheet(){
   const on=watchLinked();wantSend=null;
-  if(C.rog){sheet(`<h2>Rogaines run on your phone</h2><p class="note" style="font-size:16px">The watch app can’t count down or add up points yet, so “${esc(C.name)}” ${onWatch(C)&&on.length?'has been left off your watch':'can’t be sent to a watch'}. Use <b>Start run</b> on your phone instead.</p>${onWatch(C)?'<button class="btn wide" data-a="toWatchOff">Take it off the watch list</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);return}
-  if(SIM){sheet('<h2>Send to watch</h2><p class="note" style="font-size:16px">Sending to a watch works in the real app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>');return}
+  if(C.rog){sheet(`<h2>Rogaines run on your phone</h2><p class="note" style="font-size:16px">The watch app can’t count down or add up points yet, so “${esc(C.name)}” ${onWatch(C)&&on.length?'has been left off your watch':'can’t be sent to a watch'}. Use <b>Start run</b> on your phone instead.</p>${onWatch(C)?'<button class="btn wide" data-a="toWatchOff">Take it off the watch list</button>':''}`);return}
+  if(SIM){sheet('<h2>Send to watch</h2><p class="note" style="font-size:16px">Sending to a watch works in the real app, not in this simulator.</p>');return}
   if(!on.length){
     wantSend=C.id;
     sheet(`<h2>Send to watch</h2><p class="note" style="font-size:16px">Link your watch first. ${AU?'It’s saved to your account, so you only do this once.':'Already linked on another phone or PC? Sign in on both, and this one links itself.'}</p><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name,'Link it with its code','watchOne',{k})).join('')}</div>`);return;
   }
   if(!onWatch(C)){sendToWatch();return}
-  sheet(`<h2>On your watch</h2><p class="note" style="font-size:16px">To collect “${esc(C.name)}”, ${on.length>1?'refresh Kontour on the watch':on[0].collect}. If you change the course, the new one is sent for you.</p><button class="btn go wide" data-a="toWatchAgain">Send again</button><button class="btn wide danger" data-a="toWatchOff">Remove from watch</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  sheet(`<h2>On your watch</h2><p class="note" style="font-size:16px">To collect “${esc(C.name)}”, ${on.length>1?'refresh Kontour on the watch':on[0].collect}. If you change the course, the new one is sent for you.</p><button class="btn go wide" data-a="toWatchAgain">Send again</button><button class="btn wide danger" data-a="toWatchOff">Remove from watch</button>`);
 }
 async function sendToWatch(){
   const c=C,on=watchLinked();
   if(!watchForm(c)){toast('This course is too big for the watch');return}
   if(!onWatch(c)){
-    if(listed().length>=WMAX){sheet(`<h2>Your watch is full</h2><p class="note" style="font-size:16px">It holds ${WMAX} courses. Remove one, then send this one.</p><button class="btn go wide" data-a="watchOne" data-k="${Object.keys(WATCHES).find(k=>WATCHES[k].link)}">See what’s on it</button><button class="btn wide quiet" data-a="close">Close</button>`);return}
+    if(listed().length>=WMAX){sheet(`<h2>Your watch is full</h2><p class="note" style="font-size:16px">It holds ${WMAX} courses. Remove one, then send this one.</p><button class="btn go wide" data-a="watchOne" data-k="${Object.keys(WATCHES).find(k=>WATCHES[k].link)}">See what’s on it</button>`);return}
     c.watch=1;saveC();
   }
   closeSheet();render();toast('Sending to your watch…');
@@ -2465,11 +2658,11 @@ async function dropFromWatch(cs){
   const a=await pushAll();toast(a==='ok'?'Removed. It goes when you refresh the watch':a==='gone'?'Link your watch again. Its code has changed.':'No signal. It’s removed when you’re back online');
 }
 function shareSheet(){
-  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again. Someone coming along to help can open it and tap <b>View without running</b> to see the course and where they are.</p>
+  sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again. Someone coming along to help can open it and tap <b>View</b> to see the course and where they are.</p>
   <div id="qr" style="min-height:min(300px,80vw);display:grid;place-items:center"></div>
-  <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link and tap Paste course link there.</p>
+  <p class="note">On iPhone, links open in Safari. If they use the Home Screen app, they can copy the link, then tap + and Paste a link there.</p>
   <input id="shUrl" class="field" readonly value="Making a link…" aria-label="Course link"><p class="note" id="shNote" role="status" hidden></p>
-  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare" disabled>Share link</button>':''}<div class="barrow"><button class="btn" data-a="copyLink" disabled>Copy link</button><button class="btn quiet" data-a="close">Close</button></div>
+  ${navigator.share&&!SIM&&!wide()?'<button class="btn go wide" data-a="nshare" disabled>Share link</button>':''}<button class="btn wide" data-a="copyLink" disabled>Copy link</button>
   <div class="mrows">${mrow('find',C.pub?'This course is public':'Make this course public',C.pub?'Change its details or take it off the list':'Let anyone find it in Public courses','pubSheet')}</div>`);
   const box=$('#shUrl'),long=linkBase()+'#'+enc3(C);
   shortUrl(C).catch(()=>null).then(u=>{
@@ -2483,16 +2676,16 @@ function parseLink(t){
   const m=String(t).match(/#(c[23]?)=(\S+)/);if(!m)return null;
   try{const c=m[1]==='c3'?dec3(m[2]):m[1]==='c2'?dec(m[2]):(()=>{const [n,o,r,p]=decodeURIComponent(m[2]).split('|');return dec(encodeURIComponent([n,o,r,p,''].join('|')))})();return c.cps.length?c:null}catch(e){return null}
 }
-function addCourse(nc){const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);if(view==='run'||view==='edit'){if(!ex){nc.updated=Date.now();lib.unshift(nc);saveLib()}toast(ex?'You already have that course':'Course added to your list');return}C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
+function addCourse(nc){homeQ='';const k=keyOf(nc),ex=lib.find(c=>keyOf(c)===k);if(view==='run'||view==='edit'){if(!ex){nc.updated=Date.now();lib.unshift(nc);saveLib()}toast(ex?'You already have that course':'Course added to your list');return}C=ex||nc;if(!ex)saveC();go('course',{fit:true});toast(ex?'You already have this course':'Course added to your list')}
 function pasteSheet(){
-  sheet(`<h2>Paste course link</h2><p class="note" style="font-size:16px">Copy a Kontour course link, then paste it here.</p>
+  sheet(`<h2>Paste a link</h2><p class="note" style="font-size:16px">Copy a Kontour course link, then paste it here.</p>
   <input id="plink" class="field" placeholder="https://navtrainer.vercel.app/#…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Course link"><p class="note" id="plerr" role="alert" style="color:var(--bad)"></p>
   ${navigator.clipboard&&navigator.clipboard.readText&&!SIM?'<button class="btn wide" data-a="pasteClip">Paste from clipboard</button>':''}<button class="btn go wide" data-a="pasteAdd">Add course</button><button class="btn wide quiet" data-a="close">Cancel</button>`);
 }
 // Safari and the Home Screen app keep separate lists on iPhone, so offer the way across
 function iosHandoff(link){
   if(!/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone)return;
-  sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Kontour from your Home Screen, copy this link, open the app there and tap Paste course link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
+  sheet(`<h2>Course added in Safari</h2><p class="note" style="font-size:16px">If you use Kontour from your Home Screen, copy this link, open the app there, tap + and then Paste a link. The two keep separate course lists.</p><input id="shUrl" class="field" readonly value="${esc(link)}" aria-label="Course link"><button class="btn go wide" data-a="copyLink">Copy link</button><button class="btn wide quiet" data-a="close">Stay in Safari</button>`);
 }
 async function copyText(t,btn,done){try{await navigator.clipboard.writeText(t);if(btn)btn.textContent=done}catch(e){if(btn)btn.textContent='Copy failed. Select the text instead'}}
 
@@ -2525,10 +2718,10 @@ function firstLook(){
   if(last&&pubRows.some(r=>dist(last.lat,last.lng,r.lat,r.lng)<40000))map.setView([last.lat,last.lng],10,{animate:false});else fitFound(matches());
 }
 async function loadPublic(){
-  if(pubState==='busy')return;pubState='busy';if(view==='find')findList();
+  if(pubState==='busy')return;pubState='busy';if(view==='find')findList();else showList();
   const at=last&&!pubAt?L.latLng(last.lat,last.lng):map.getCenter().wrap(),r=await post('/rest/v1/rpc/find_courses',{la:at.lat,ln:at.lng});
   if(r.ok&&Array.isArray(r.j)){pubRows=r.j;pubTotal=r.j.length?r.j[0].total:0;pubAt=at;pubState='';LS.set('nt.pub',pubRows.slice(0,300))}else pubState='off';
-  if(view==='find'){if(!looked&&pubRows.length)firstLook();drawCourse();findList()}
+  showList();if(view==='find'){if(!looked&&pubRows.length)firstLook();drawCourse();findList()}
 }
 function findMoved(){
   findBox=[map.getCenter(),map.getZoom()];findList();
@@ -2542,21 +2735,21 @@ function drawFound(){
 }
 function findHTML(){
   const n=pfCount();
-  return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
-  <div class="sheetpage"><h1 class="ctitle" style="font-size:28px">Public courses</h1>
-  <div class="pfrow"><input id="pfQ" class="field" type="search" enterkeyhint="search" placeholder="Course, place or setter" value="${esc(pf.q)}" aria-label="Search public courses" autocomplete="off"><button class="btn" data-a="findFilters">Filters${n?` (${n})`:''}</button></div>
-  <div class="pfrow"><select id="pfR" class="field" aria-label="Move the map to a region"><option value="">Go to a region</option>${Object.keys(REGIONS).map(k=>`<option>${k}</option>`).join('')}</select><button class="btn" data-a="findNear">Near me</button></div>
+  return `<div class="topfloat">${mapBtn('back',wide()?'Courses':'Back to courses','home')}${mapType()}</div>${WAVE}
+  <div class="sheetpage"><h1 class="ctitle">Public courses</h1>
+  <div class="pfrow">${searchBox('pfQ',pf.q,'Course, place or setter')}<button class="btn sm" data-a="findFilters">Filters${n?` (${n})`:''}</button></div>
+  <div class="pfrow"><select id="pfR" class="field" aria-label="Move the map to a region"><option value="">Go to a region</option>${Object.keys(REGIONS).map(k=>`<option>${k}</option>`).join('')}</select><button class="btn sm" data-a="findNear">Near me</button></div>
   <div class="pfinfo" id="pfInfo" role="status"></div><ul class="courses" id="pfList"></ul></div>`;
 }
+const pubRow=(r,mine)=>`<li><button class="crow" data-a="findOpen" data-id="${+r.id}">${glyph({ordered:false,cps:[{lat:r.lat,lng:r.lng}]})}<span class="cinfo"><b>${esc(r.name)}</b>${r.place||r.setter?`<span class="cmeta">${r.place?`<span>${esc(r.place)}</span>`:''}${r.setter?`<span>Set by ${esc(r.setter)}</span>`:''}</span>`:''}<span class="cmeta"><span>${r.controls} control${r.controls===1?'':'s'}</span><span>${lenP(r)}</span><span>${r.ordered?'In order':'Any order'}</span>${last?`<span>${km(dist(last.lat,last.lng,r.lat,r.lng))} away</span>`:''}</span>${mine.has(r.course_key)||r.runners?`<span class="cmeta">${mine.has(r.course_key)?'<span class="badge ok">In your courses</span>':''}${r.runners?`<span>${r.runners} ${r.runners===1?'person has':'people have'} run it</span>`:''}</span>`:''}</span></button></li>`;
 function findList(){
   const el=$('#pfList'),info=$('#pfInfo');if(!el)return;
   drawFound();const all=matches(),[y,x]=awayFrom(),rows=all.filter(inMap),d=r=>dist(y,x,r.lat,r.lng);
   rows.sort({near:(a,b)=>d(a)-d(b),new:(a,b)=>b.created_at<a.created_at?-1:1,run:(a,b)=>b.runners-a.runners,short:(a,b)=>a.length_m-b.length_m,long:(a,b)=>b.length_m-a.length_m}[pf.sort]);
   const s=n=>`${n} course${n===1?'':'s'}`;
-  info.innerHTML=(pubState==='off'?`<span>${pubRows.length?'No connection. This is the list from last time.':'Couldn’t load public courses. Check your signal.'}</span><button class="link" data-a="findRetry">Try again</button>`:pubState==='busy'&&!pubRows.length?'Loading…':!pubRows.length?'No public courses yet. To add the first, open one of yours, tap Share, then Make this course public.':!all.length?`<span>No courses match.</span>${pfCount()?'<button class="link" data-a="findReset">Clear filters</button>':''}`:`<span>${rows.length?s(rows.length):'No courses'} in this map area</span>`)+(all.length>rows.length?`<button class="link" data-a="findAll">Show all ${all.length}</button>`:'');
+  info.innerHTML=(pubState==='off'?`<span>${pubRows.length?'No connection. This is the list from last time.':'Couldn’t load public courses. Check your signal.'}</span><button class="link" data-a="findRetry">Try again</button>`:pubState==='busy'&&!pubRows.length?'Loading…':!pubRows.length?'No public courses yet. To add the first, open one of yours, tap More, then Make this course public.':!all.length?`<span>No courses match.</span>${pfCount()?'<button class="link" data-a="findReset">Clear filters</button>':''}`:`<span>${rows.length?s(rows.length):'No courses'} in this map area</span>`)+(all.length>rows.length?`<button class="link" data-a="findAll">Show all ${all.length}</button>`:'');
   const mine=new Set(lib.map(keyOf));
-  el.innerHTML=rows.slice(0,60).map(r=>`<li><button class="crow" data-a="findOpen" data-id="${+r.id}">${glyph({ordered:false,cps:[{lat:r.lat,lng:r.lng}]})}<span class="cinfo"><b>${esc(r.name)}</b>${r.place||r.setter?`<span class="cmeta">${r.place?`<span>${esc(r.place)}</span>`:''}${r.setter?`<span>Set by ${esc(r.setter)}</span>`:''}</span>`:''}<span class="cmeta"><span>${r.controls} control${r.controls===1?'':'s'}</span><span>${lenP(r)}</span><span>${r.ordered?'In order':'Any order'}</span>${last?`<span>${km(d(r))} away</span>`:''}</span>${mine.has(r.course_key)||r.runners?`<span class="cmeta">${mine.has(r.course_key)?'<span class="badge ok">In your courses</span>':''}${r.runners?`<span>${r.runners} ${r.runners===1?'person has':'people have'} run it</span>`:''}</span>`:''}</span></button></li>`).join('')+(rows.length>60?'<li class="note" style="padding:12px 0">Showing the first 60. Zoom in to see the rest.</li>':'');
-  el.style.borderTopWidth=rows.length?'':'0';
+  el.innerHTML=rows.slice(0,60).map(r=>pubRow(r,mine)).join('')+(rows.length>60?'<li class="note" style="padding:12px 0">Showing the first 60. Zoom in to see the rest.</li>':'');
 }
 function filterSheet(){
   const o=(v,t,c)=>`<option value="${v}" ${String(c)===String(v)?'selected':''}>${t}</option>`,kms=[1,2,3,5,7,10,15,20,30];
@@ -2576,12 +2769,13 @@ function nearMe(b){
   b.disabled=true;b.textContent='Finding you…';
   navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};b.disabled=false;b.textContent='Near me';show()},()=>{b.disabled=false;b.textContent='Near me';toast('Couldn’t find your position. Check location is allowed, or pick a region.')},{maximumAge:60000,timeout:12000});
 }
+let foundFrom='find';
 async function openFound(id){
-  const r=pubRows.find(x=>x.id===id);if(!r||openFound.busy)return;openFound.busy=true;toast('Opening course…');
-  const a=await post('/rest/v1/rpc/open_public',{i:id});openFound.busy=false;if(view!=='find')return;
+  const r=pubRows.find(x=>x.id===id);if(!r||openFound.busy)return;openFound.busy=true;toast('Opening course…');const from=view;
+  const a=await post('/rest/v1/rpc/open_public',{i:id});openFound.busy=false;if(view!==from)return;
   if(!a.ok){toast('Couldn’t open that course. You need signal for this.');return}
-  const c=cleanCourse(a.j);if(!c){toast('That course is no longer public');pubRows=pubRows.filter(x=>x!==r);findList();return}
-  $('#toast').className='';F=r;C=c;go('found',{fit:true});
+  const c=cleanCourse(a.j);if(!c){toast('That course is no longer public');pubRows=pubRows.filter(x=>x!==r);findList();showList();return}
+  $('#toast').className='';F=r;foundFrom=from;C=c;go('found',{fit:true});
 }
 // what comes back was written by someone else, so take only what a course needs
 function cleanCourse(j){
@@ -2592,12 +2786,12 @@ function cleanCourse(j){
 }
 function foundHTML(){
   const k=keyOf(C),have=lib.find(c=>keyOf(c)===k),n=C.cps.length;
-  return `<div class="topfloat"><button class="ibtn" data-a="findBack">Back to list</button><button class="ibtn" data-a="layers">Map</button></div>
-  <div class="sheetpage"><h1 class="ctitle">${esc(C.name)}</h1>${F.place||F.setter?`<p class="note" style="font-size:16px">${[F.place&&esc(F.place),F.setter&&'Set by '+esc(F.setter)].filter(Boolean).join('. ')}</p>`:''}
-  ${statsRow(C.ordered?'Length':'To get all',C.ordered?km(F.length_m):'~'+rough(F.length_m))}
+  return `<div class="topfloat">${mapBtn('back',wide()?'Public courses':'Back to the list','findBack')}${mapType()}</div>${WAVE}
+  <div class="sheetpage"><div id="cprof" class="cprof"></div><h1 class="ctitle">${esc(C.name)}</h1>
+  <p class="cline">${courseLine(C)}<span id="cup"></span>${[F.place&&esc(F.place),F.setter&&'Set by '+esc(F.setter)].filter(Boolean).map(t=>'<br>'+t).join('')}</p>${rogRule()}
   ${have?`<button class="btn go wide" data-a="openCourse" data-id="${esc(have.id)}">Open in my courses</button>`:`<button class="btn go wide" data-a="findAdd">Add to my courses</button><p class="note" style="margin-top:8px">Then you can run it, print it and save its map for no signal.</p>`}
-  <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><button class="link" data-a="board">See full leaderboard</button>
-  <p class="credit">Set by another Kontour user. Check access, tracks and conditions yourself before you go.<br>Map ${esc(curLayer.attr)}.</p></div>`;
+  ${boardBox()}
+  <p class="credit">Set by another Kontour user. Check access, tracks and conditions yourself before you go.<br>Map ${esc(curLayer.attr)}.</p></div>${wide()&&C.ordered?'<div class="cstrip" id="cstrip" hidden></div>':''}`;
 }
 // ---------- making one of mine public ----------
 function pubSheet(){
@@ -2676,7 +2870,7 @@ async function dropTiles(a,others=getAreas().filter(x=>x.id!==a.id)){
   for(let i=0;i<ks.length;i+=60)await Promise.all(ks.slice(i,i+60).map(k=>c.delete(k,{ignoreVary:true})));
 }
 const dlResult=(r,what)=>!r?'':r.full?'Your phone is out of space for maps. Delete an old area and try again.':r.stop?'Stopped. Nothing was saved.':r.fail?`${nice(r.fail)} of ${nice(r.n+r.fail)} tiles didn’t download, so there are gaps. Save again to fill them.`:`Saved. ${what} now works offline.`;
-const needApp=()=>sheet(`<h2>Offline maps</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p><button class="btn wide quiet" data-a="close">Close</button>`);
+const needApp=()=>sheet(`<h2>Offline maps</h2><p class="note" style="font-size:16px">Offline maps work in the installed app at navtrainer.vercel.app, not in this preview.</p>`);
 const swNote=()=>navigator.serviceWorker.controller?'':'<p class="warn">Close and reopen the app once with signal to finish setting up offline mode.</p>';
 
 // ---------- list of saved maps ----------
@@ -2685,14 +2879,14 @@ function areasSheet(msg){
   sheet(`<h2>Offline maps</h2><p class="note" style="font-size:16px">Set and run courses anywhere inside a saved area with no signal. Maps are saved on this device only.</p>${swNote()}
   ${l.length?`<div class="list">${l.map(a=>`<div style="display:flex;gap:10px;align-items:center"><span style="flex:1"><b>${esc(a.name)}</b><br><span class="note">${esc(a.layer)}, ${abt(areaSize(a))}, ${new Date(a.t).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}${a.fail?`<br><span style="color:var(--bad)">${nice(a.fail)} tiles missing</span>`:''}</span></span>${a.b?`${a.fail?`<button class="btn sm" data-a="areaFix" data-id="${esc(a.id)}">Fill gaps</button>`:''}<button class="btn sm quiet" data-a="areaDel" data-id="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">Delete</button>`:''}</div>`).join('')}</div>`:''}
   <p class="note" id="dlinfo" role="status">${esc(msg||'')}</p><div class="prog-bar" ${dl?'':'hidden'}><i id="dlbar"></i></div>
-  <button class="btn go wide" data-a="areaNew">Save an area</button><button class="btn wide quiet" data-a="close">Close</button>
+  <button class="btn go wide" data-a="areaNew">Save an area</button>
   ${l.length?'<button class="link" data-a="dlclear">Delete all offline maps on this device</button>':''}`);
   if(view==='home')menuPage('menu');
 }
 // ---------- pick an area: whatever is on screen ----------
 function areaHTML(){
-  return `<div id="hud" class="hud edit"><button class="btn sm" data-a="areaCancel">Cancel</button><input id="aName" class="namein" value="${esc(nextAreaName())}" aria-label="Area name" maxlength="40" autocomplete="off"></div>
-  <div class="layerfab"><button class="ibtn" data-a="layers">Map</button></div>
+  return `<div id="hud" class="hud edit"><button class="btn rd" data-a="areaCancel" aria-label="Cancel">${icon('x')}</button><input id="aName" class="namein" value="${esc(nextAreaName())}" aria-label="Area name" maxlength="40" autocomplete="off"></div>
+  <div class="layerfab">${mapType()}</div>
   <div id="bar" class="bar"><p class="tip">Move and zoom the map until it shows the area you want. Everything you can see will be saved.</p>
   <p class="meta" id="dlinfo" role="status" style="margin:0;font-size:16px;color:var(--ink)"></p><div class="prog-bar"><i id="dlbar"></i></div>
   <button class="btn go wide" data-a="areaSave" id="aSave">Save this area</button></div>`;
@@ -2723,16 +2917,16 @@ addEventListener('online',()=>{if(view==='area')areaInfo()});addEventListener('o
 // ---------- one course ----------
 function offSheet(msg){
   if(!OFF){needApp();return}
-  if(!C.cps.length){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Add some controls first. The offline map covers the course plus 1.5 km around it.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
+  if(!C.cps.length){sheet(`<h2>Offline map</h2><p class="note" style="font-size:16px">Add some controls first. The offline map covers the course plus 1.5 km around it.</p>`);return}
   const saved=areasFor(C);
   sheet(`<h2>Offline map</h2>${swNote()}
-  ${saved.length?`<p class="warn" style="border-color:var(--ok);background:#e3f2e7">This course is covered by ${saved.map(a=>esc(a.name)+' ('+esc(a.layer)+')').join(' and ')}. You don’t need to save it again.</p>`:''}
+  ${saved.length?`<p class="warn fine">This course is covered by ${saved.map(a=>esc(a.name)+' ('+esc(a.layer)+')').join(' and ')}. You don’t need to save it again.</p>`:''}
   <p class="note" style="font-size:16px">Saves the ${esc(curLayer.name)} map for this course plus 1.5 km around it, so it works with no signal. GPS works without signal too.</p>
   <label class="lbl">Detail<select id="dz" class="field"><option value="15">Good (zoom 15)</option><option value="16" selected>${curLayer.nat>16?'Best for navigation':'Full detail'} (zoom 16)</option>${curLayer.nat>16?'<option value="17">Maximum (zoom 17)</option>':''}</select></label>
   <p class="note" id="dlinfo" role="status"></p><div class="prog-bar"><i id="dlbar"></i></div>
   <button class="btn ${saved.length?'':'go'} wide" data-a="dlgo" id="dlgo">Save offline map</button>
   <div class="barrow"><button class="btn quiet" data-a="dlstop">Stop</button><button class="btn quiet" data-a="close">Close</button></div>
-  <p class="note">To save a different map, change it with the Map button first. On iPhone, save maps from the Home Screen app, which keeps its own storage separate from Safari.</p>
+  <p class="note">To save a different map, change it with Map type first. On iPhone, save maps from the Home Screen app, which keeps its own storage separate from Safari.</p>
   <button class="link" data-a="areas">See all offline maps</button>`);
   dlInfo();if(msg)$('#dlinfo').textContent=msg;
 }
@@ -3167,11 +3361,11 @@ function printSheet(){
   <label class="tog" id="pCleanRow"><input type="checkbox" id="pClean" checked><span>Detailed map with 10 m contours</span></label>
   <label class="tog"><input type="checkbox" id="pGrid" ${cfg.noGrid?'':'checked'}><span>Grid lines</span></label>
   <p class="note" id="pInfo"></p><div class="prog-bar"><i id="pBar"></i></div>
-  <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><button class="btn wide quiet" data-a="close">Close</button><p class="credit">Kontour version ${VERSION}</p>`);
+  <button class="btn go wide" data-a="pgo" id="pGo">Make PDF</button><div class="barrow" id="pOut"></div><p class="credit">Kontour version ${VERSION}</p>`);
   pInfo();
 }
 const popts=()=>({grid:$('#pGrid').checked,clean:$('#pClean').checked,paper:$('#pPaper').value,orient:$('#pOri').value,scale:$('#pScale').value});
-function pInfo(){const el=$('#pInfo');if(!el)return;const o=popts(),P=printPlan(o),big=P.S<=CLEAN_MAX;$('#pCleanRow').hidden=!big;el.textContent=`1:${sc(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}${big&&o.clean?' Drawn from LINZ map and height data, in place of the map you have selected.':P.S<=5000&&curLayer.name==='NZ Topo50'?' Topo50 is drawn for 1:50 000, so it looks soft this close up. Satellite is sharper: change it with the Map button first.':''} True north is up. Magnetic north here is ${degEW(declination(P.clat,P.clng))} of true.`}
+function pInfo(){const el=$('#pInfo');if(!el)return;const o=popts(),P=printPlan(o),big=P.S<=CLEAN_MAX;$('#pCleanRow').hidden=!big;el.textContent=`1:${sc(P.S)}, ${P.land?'landscape':'portrait'}. The page covers ${(P.mw*P.S/1e6).toFixed(1)} × ${(P.mh*P.S/1e6).toFixed(1)} km.${P.fits?'':' The course won’t fit at this scale. Try A3 or a smaller scale.'}${big&&o.clean?' Drawn from LINZ map and height data, in place of the map you have selected.':P.S<=5000&&curLayer.name==='NZ Topo50'?' Topo50 is drawn for 1:50 000, so it looks soft this close up. Satellite is sharper: change it with Map type first.':''} True north is up. Magnetic north here is ${degEW(declination(P.clat,P.clng))} of true.`}
 async function pGo(){
   const b=$('#pGo');b.disabled=true;b.textContent='Making PDF…';
   try{const r=await renderPrint(popts(),(d,t)=>{const x=$('#pBar');if(x)x.style.width=(100*d/t)+'%'});
@@ -3210,6 +3404,8 @@ function here(b,put){
 }
 const A={
   home(){go('home',{fit:true})},
+  addSheet,moreSheet,sendSheet,
+  newGpx(){A.newCourse();guideSheet()},
   find:openFind,
   findNear(b){nearMe(b)},
   findAll(){fitFound(matches())},
@@ -3218,7 +3414,7 @@ const A={
   findDone(){closeSheet();render()},
   findOpen(b){openFound(+b.dataset.id)},
   findRetry(){loadPublic()},
-  findBack(){openFind()},
+  findBack(){foundFrom==='home'?A.home():openFind()},
   findAdd(){const c=C;addCourse({...snapOf(c),id:uid(),created:Date.now()})},
   pubSheet,pubSignIn(){accountSheet('Sign in first, then make your course public from Share.')},
   pubSave(b){pubSave(b)},
@@ -3226,7 +3422,7 @@ const A={
   versions(){versionsSheet()},
   openVersion(b){versionSheet(b.dataset.id)},
   copyVersion(b){const v=versionsOf(C).find(x=>x.key===b.dataset.id);if(!v)return;closeSheet();addCourse({...snapOf(v.snap),id:uid(),name:(v.snap.name+' ('+new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})+')').slice(0,60),created:Date.now()})},
-  newCourse(){C=newCourse();undoStack=[];placingStart=true;selStart=false;saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&firstStart()&&!C.guide)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
+  newCourse(){homeQ='';C=newCourse();undoStack=[];placingStart=true;selStart=false;saveC();startEdit();go('edit');if(last)map.setView([last.lat,last.lng],15);else if(!SIM&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};if(view==='edit'&&firstStart()&&!C.guide)map.setView([last.lat,last.lng],15);showMe()},()=>{},{enableHighAccuracy:true,timeout:15000})},
   sample(){C=SAMPLE();saveC();go('course',{fit:true})},
   openCourse(b){C=lib.find(c=>c.id===b.dataset.id);if(C)go('course',{fit:true})},
   resumeRun(b){C=lib.find(c=>c.id===(b.dataset.id||R.cid));if(!C)return;unlock();if(!isCheck()&&watchId===null){startWatch();wake()}go('run',{fit:true})},
@@ -3259,14 +3455,14 @@ const A={
   areaSave,
   async areaFix(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a||dl)return;if(!navigator.onLine){$('#dlinfo').textContent='You need signal to download maps.';return}document.querySelectorAll('.prog-bar').forEach(x=>x.hidden=false);b.disabled=true;const r=await saveArea({id:a.id,name:a.name,layer:a.layer,z:a.z,b:a.b,key:a.key});if($('#dlinfo'))areasSheet(dlResult(r,a.name))},
   areaDel(b){const a=getAreas().find(x=>x.id===b.dataset.id);if(!a)return;ask(`Delete “${a.name}”?`,'This removes the saved map from this device. Your courses stay.','Delete map',async()=>{putAreas(getAreas().filter(x=>x.id!==a.id));await dropTiles(a);if(view==='home'||view==='course')render();areasSheet()},true)},share:shareSheet,print:printSheet,board:boardSheet,startSheet,go:startRun,courseSettings,runMenu,
-  edit(){undoStack=[];placingStart=needsStart(C);selStart=false;startEdit();go('edit');if(C.guide&&!allPts(C).length){fitGuide();drawCourse()}},
+  edit(){undoStack=[];placingStart=needsStart(C);selStart=false;startEdit();go('edit',{fit:!wide()});if(C.guide&&!allPts(C).length){fitGuide();drawCourse()}},
   editDone(){
     if(C.cps.length&&needsStart(C)){A.placeStart();toast('Place the start triangle first');return}
     placingStart=false;selStart=false;if(!C.cps.length&&!C.guide){tomb('course',C.id);lib=lib.filter(c=>c.id!==C.id);saveLib();LS.set('nt.base',null);C=null;go('home',{fit:true});return}const old=fileVersion();go('course',{fit:true});if(old&&boardN[old])toast('Old leaderboard kept under Earlier versions');sync()},
   undo(){if(!undoStack.length)return;const u=JSON.parse(undoStack.pop());if(Array.isArray(u))C.cps=u;else{C.cps=u.cps;if(u.start)C.start=u.start;else delete C.start}sel=-1;selStart=false;placingStart=false;saveC();drawCourse();editBar()},
   desel(){sel=-1;selStart=false;drawCourse();editBar()},
-  rowSel(b){pickRow(+b.dataset.i)},
-  rowStart(){sel=-1;selStart=true;look(C.start);drawCourse();markRow()},
+  rowSel(b){pickRow(+b.dataset.i);if(!wide())editBar()},
+  rowStart(){sel=-1;selStart=true;placingStart=false;look(C.start);drawCourse();markRow();if(!wide())editBar()},
   rowDel(b){sel=+b.dataset.i;A.delCtl()},
   placeStart(){sel=-1;selStart=false;placingStart=true;drawCourse();editBar()},
   cancelStart(){placingStart=false;editBar()},
@@ -3359,7 +3555,8 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b)}});
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='pfQ'){pf.q=t.value;findList();clearTimeout(pfTm);pfTm=setTimeout(()=>{if(view==='find'&&pf.q.trim()){const m=matches();if(m.length)fitFound(m)}},500)}
+  if(t.id==='hQ'){homeQ=t.value;if(homeQ.trim()&&!pubAt&&pubState!=='off')loadPublic();showList()}
+  else if(t.id==='pfQ'){pf.q=t.value;findList();clearTimeout(pfTm);pfTm=setTimeout(()=>{if(view==='find'&&pf.q.trim()){const m=matches();if(m.length)fitFound(m)}},500)}
   else if(t.id==='eName'){C.name=t.value.trim()||'Untitled course';saveC()}
   else if(t.classList.contains('lnote')&&!t.classList.contains('lpts')){C.cps[+t.dataset.i].note=t.value.slice(0,60);saveC()}
   else if(t.classList.contains('lpts')||t.id==='cPts')setPts(t.id==='cPts'?sel:+t.dataset.i,t.value,true)
@@ -3381,7 +3578,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale|Grid|Clean)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&e.target.id==='pfQ')e.target.blur();if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.id==='cNote'){A.desel()}if(e.key==='Enter'&&/^(pfQ|hQ)$/.test(e.target.id))e.target.blur();if(e.key==='Enter'&&e.target.id==='plink')A.pasteAdd();if(e.key==='Enter'&&e.target.id==='wCode')document.querySelector('[data-a=watchLink]').click()});
 
 // ================= boot =================
 fileVersion(); // an edit that was cut short by the app closing
@@ -3402,7 +3599,7 @@ async function openCode(code){
   toast('Opening course…');const r=await openLink('#'+code);
   if(r.c){const v=view;addCourse(r.c);if(v!=='run'&&v!=='edit')iosHandoff(linkBase()+'#'+code)}
   else if(view==='run')toast(r.err);
-  else sheet(`<h2>Course not opened</h2><p class="note" style="font-size:16px">${esc(r.err)}</p>${r.retry?`<button class="btn go wide" data-a="openCode" data-id="${esc(code)}">Try again</button>`:''}<button class="btn wide quiet" data-a="close">Close</button>`);
+  else sheet(`<h2>Course not opened</h2><p class="note" style="font-size:16px">${esc(r.err)}</p>${r.retry?`<button class="btn go wide" data-a="openCode" data-id="${esc(code)}">Try again</button>`:''}`);
 }
 addEventListener('hashchange',()=>{if(view==='run'){if(isLink()){history.replaceState(null,'',location.pathname);toast('Finish your run before adding a course')}}else takeHash()});
 if(takeHash()){
