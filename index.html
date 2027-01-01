@@ -372,7 +372,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='37';
+const VERSION='38';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -1113,7 +1113,7 @@ function finishRun(){
 
 // ---------- Results ----------
 function trackLen(){let d=0;for(let i=1;i<V.track.length;i++)d+=dist(V.track[i-1][0],V.track[i-1][1],V.track[i][0],V.track[i][1]);return d}
-const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:`<label class="lbl">Your name on the leaderboard<input id="lbName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>`;
+const postHTML=()=>V.posted?`<p class="note" style="font-size:16px">Posted to the leaderboard as <b>${esc(V.runner||cfg.runner)}</b>.</p>`:V.queued?`<p class="warn" style="font-size:16px">Waiting for signal. This will post as <b>${esc(V.runner)}</b> next time the app is open with signal.</p><button class="btn wide" data-a="postNow" style="margin-top:10px">Try now</button>`:cfg.runner?`<button class="btn go wide" data-a="post" style="overflow-wrap:anywhere">Post as ${esc(cfg.runner)}</button><button class="link" data-a="nameEdit">Change name</button>`:`<label class="lbl">Your name on leaderboards<input id="lbName" class="field" maxlength="40" autocomplete="name"></label><button class="btn go wide" data-a="post" style="margin-top:10px">Post result</button>${AU||SIM?'':'<button class="link" data-a="account">Or sign in to use the name in your account</button>'}`;
 // ---------- past activities ----------
 // Every run in hist, newest first. Watch runs carry via:'amazfit' or 'garmin' and are otherwise the same as phone runs.
 const VIA={amazfit:'Amazfit watch',garmin:'Garmin watch'};
@@ -1495,9 +1495,9 @@ async function sendRun(h){
   catch(e){return 'retry'}finally{clearTimeout(tm)}
 }
 async function postResult(b){
-  const inp=$('#lbName'),name=inp.value.trim().slice(0,40);
+  const inp=$('#lbName'),name=inp?cleanName(inp.value):cfg.runner;
   if(!name){inp.focus();toast('Enter a name to post your result');return}
-  cfg.runner=name;saveCfg();V.runner=name;V.queued=true;V.updated=Date.now();saveHist();b.disabled=true;b.textContent='Posting…';
+  if(inp)setName(name);V.runner=name;V.queued=true;V.updated=Date.now();saveHist();b.disabled=true;b.textContent='Posting…';
   await flushQueue(V);
 }
 let flushing=false;
@@ -1535,13 +1535,52 @@ async function http(path,o={}){
   catch(e){return{ok:false,status:0,j:null}}finally{clearTimeout(tm)}
 }
 const post=(path,body,h)=>http(path,{method:'POST',body:JSON.stringify(body),headers:h||{}});
-function takeSession(j){const tm_=j.user.user_metadata||{};AU={uid:j.user.id,email:j.user.email,tour:!!tm_.tour||LS.get('nt.tour',[]).includes(j.user.id),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};saveAuth()}
+function takeSession(j){
+  const m=j.user.user_metadata||{},was=AU&&AU.uid===j.user.id?AU:{};
+  AU={uid:j.user.id,email:j.user.email,name:was.name,nameNew:was.nameNew,tour:!!m.tour||LS.get('nt.tour',[]).includes(j.user.id),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000};
+  takeName(j.user);
+}
+// The name on leaderboards lives in the account. cfg.runner is the copy this device uses, so it works with no signal,
+// and is all there is when signed out. AU.nameNew means the account hasn't been told yet.
+const cleanName=x=>String(x||'').replace(/\s+/g,' ').trim().slice(0,40);
+function takeName(user){
+  if(!AU.nameNew){const n=cleanName((user.user_metadata||{}).name);if(n)AU.name=n;else if(cfg.runner){AU.name=cfg.runner;AU.nameNew=true}} // accounts from before version 38 take the name last used here
+  saveAuth();useName();if(AU.nameNew)setTimeout(pushName);
+}
+function useName(){
+  const n=AU&&AU.name;if(!n||n===cfg.runner)return;cfg.runner=n;saveCfg();watchSoon();
+  const p=$('#post'),f=$('#lbName');if(view==='result'&&p&&V&&!V.posted&&!V.queued&&!(f&&f.value))p.innerHTML=postHTML();
+}
+function setName(n){cfg.runner=n;saveCfg();if(AU){AU.name=n;AU.nameNew=true;saveAuth();pushName()}watchSoon()}
+async function pushName(){
+  if(!AU||!AU.nameNew||SIM)return;const who=AU.uid,t=await token();if(!t||!AU||AU.uid!==who)return;const n=AU.name;
+  const r=await http('/auth/v1/user',{method:'PUT',body:JSON.stringify({data:{name:n}}),headers:{Authorization:'Bearer '+t}});
+  if(r.ok&&AU&&AU.uid===who&&AU.name===n){delete AU.nameNew;saveAuth()}
+}
+// pick up a name changed on another device
+async function checkName(){
+  if(!AU||AU.expired||SIM)return;if(AU.nameNew)return pushName();
+  const who=AU.uid,t=await token();if(!t||!AU)return;const n=AU.name,r=await http('/auth/v1/user',{headers:{Authorization:'Bearer '+t}});
+  if(r.ok&&r.j&&r.j.id===who&&AU&&AU.uid===who&&AU.name===n)takeName(r.j);
+}
+addEventListener('online',()=>checkName());
+let nameThen=null;
+function nameSheet(then){
+  nameThen=then||null;
+  sheet(`<h2>Your name</h2><p class="note" style="font-size:16px">Shown on leaderboards when you post a result. Results you’ve already posted keep the name they have.</p>
+  <form id="nmForm" style="display:grid;gap:14px"><label class="lbl">Name<input id="nmName" class="field" maxlength="40" autocomplete="name" required value="${esc(cfg.runner)}"></label><p class="note" id="nmMsg" role="alert" style="color:var(--bad)"></p><button class="btn go wide" type="submit">Save name</button></form><button class="btn wide quiet" data-a="close">${cfg.runner?'Cancel':'Not now'}</button>`);
+}
+function saveName(){
+  const n=cleanName($('#nmName').value);if(!n){$('#nmMsg').textContent='Enter a name.';return}
+  setName(n);const f=nameThen;nameThen=null;closeSheet();if(f)f();else toast('Name saved');
+  const p=$('#post');if(view==='result'&&p&&V&&!V.posted&&!V.queued)p.innerHTML=postHTML();
+}
 // a usable access token, or null (no signal, or signed out elsewhere)
 async function token(){
   if(!AU||AU.expired)return null;if(AU.exp-Date.now()>60000)return AU.at;
   if(!refreshing)refreshing=(async()=>{
     const go_=async()=>{
-      const st=LS.get('nt.auth',null);if(st&&AU&&st.uid===AU.uid&&st.exp-Date.now()>60000){AU=st;return} // another tab already did it
+      const st=LS.get('nt.auth',null);if(st&&AU&&st.uid===AU.uid&&st.exp-Date.now()>60000){AU=st;useName();return} // another tab already did it
       const who=AU,r=await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:AU.rt});if(AU!==who)return;
       if(r.ok&&r.j&&r.j.access_token)takeSession(r.j);else if(r.status>=400&&r.status<500&&r.status!==429&&r.status!==408){AU.expired=true;saveAuth();setSync('')}
     };
@@ -1614,30 +1653,35 @@ addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==='course'||view==='acts'))sync()},60000);
 
-function accountSheet(msg){
+function accountSheet(msg,make,mail){
   if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
   if(AU&&!AU.expired){
-    sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses and runs appear on every device you sign in on.</p><p class="note" id="acState">${esc(acctText())}</p>
+    sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses and runs appear on every device you sign in on.</p>
+    <p class="note" style="font-size:16px;overflow-wrap:anywhere">${cfg.runner?`Name on leaderboards: <b>${esc(cfg.runner)}</b>`:'No name for leaderboards yet.'}</p><button class="btn wide" data-a="nameAcct">${cfg.runner?'Change name':'Add your name'}</button><p class="note" id="acState">${esc(acctText())}</p>
     <button class="btn wide" data-a="syncNow">Sync now</button><button class="btn wide quiet" data-a="signOut">Sign out</button><button class="btn wide quiet" data-a="close">Close</button>`);menuPage('menu');return}
-  sheet(`<h2>${AU?'Sign in again':'Sign in'}</h2><p class="note" style="font-size:16px">${AU?'Your login has expired. Your courses are still on this device.':'See the same courses and runs on your phone and PC. Courses already on this device are added to your account.'}</p>
-  <form id="acForm" style="display:grid;gap:14px"><label class="lbl">Email<input id="acEmail" class="field" type="email" name="email" autocomplete="username" autocapitalize="off" required value="${esc(AU?AU.email:'')}" ${AU?'readonly':''}></label>
-  <label class="lbl">Password<input id="acPass" class="field" type="password" name="password" autocomplete="current-password" required minlength="8"></label>
+  make=make&&!AU;
+  sheet(`<h2>${AU?'Sign in again':make?'Create account':'Sign in'}</h2><p class="note" style="font-size:16px">${AU?'Your login has expired. Your courses are still on this device.':'See the same courses and runs on your phone and PC. Courses already on this device are added to your account.'}</p>
+  <form id="acForm" style="display:grid;gap:14px">${make?`<label class="lbl">Name<input id="acName" class="field" name="name" maxlength="40" autocomplete="name" required value="${esc(cfg.runner)}"><span class="note" style="font-weight:400">Shown on leaderboards</span></label>`:''}<label class="lbl">Email<input id="acEmail" class="field" type="email" name="email" autocomplete="username" autocapitalize="off" required value="${esc(AU?AU.email:mail||'')}" ${AU?'readonly':''}></label>
+  <label class="lbl">Password<input id="acPass" class="field" type="password" name="password" autocomplete="${make?'new-password':'current-password'}" required minlength="8"></label>
   <p class="note" id="acMsg" role="alert" style="color:var(--ink)">${esc(msg||'')}</p>
-  <button class="btn go wide" type="submit">Sign in</button></form>
-  ${AU?'<button class="btn wide quiet" data-a="signOut">Sign out and remove courses from this device</button>':'<button class="btn wide" data-a="signUp">Create account</button>'}<button class="link" data-a="forgot">Forgot your password?</button><button class="btn wide quiet" data-a="close">Not now</button>`);menuPage('menu');
+  <button class="btn go wide" type="submit">${make?'Create account':'Sign in'}</button></form>
+  ${AU?'<button class="btn wide quiet" data-a="signOut">Sign out and remove courses from this device</button>':make?'<button class="btn wide" data-a="toSignIn">I already have an account</button>':'<button class="btn wide" data-a="toSignUp">Create account</button>'}${make?'':'<button class="link" data-a="forgot">Forgot your password?</button>'}<button class="btn wide quiet" data-a="close">Not now</button>`);menuPage('menu');
 }
 const authMsg=r=>{const c=(r.j&&(r.j.error_code||r.j.code))||'',m=(r.j&&(r.j.msg||r.j.message||r.j.error_description))||'';
   return r.status===0?'Can’t reach the login service. Check your signal and try again.':c==='invalid_credentials'?'Wrong email or password. If you’re new, tap Create account.':c==='email_not_confirmed'?'Confirm your email first: open the link we sent you, then sign in.':c==='user_already_exists'||c==='email_exists'?'That email already has an account. Sign in instead.':c==='weak_password'?'Choose a stronger password, at least 8 characters.':c==='email_address_not_authorized'?'The app can’t send a confirmation email to that address yet. Ask the person who runs Kontour.':/rate_limit/.test(c)?'Too many tries. Wait a while and try again.':m||'That didn’t work (error '+r.status+').'};
 const say=t=>{const e=$('#acMsg');if(e)e.textContent=t};
 const creds=()=>{const f=$('#acForm');if(!f.reportValidity())return null;return{email:$('#acEmail').value.trim(),password:$('#acPass').value}};
-async function signedIn(){closeSheet();if(view==='home')render();refreshActs();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else if(ok)toast('Your courses are synced')}
+async function signedIn(){closeSheet();if(view==='home')render();refreshActs();toast('Signed in');const first=!AU.tour,ok=await sync();if(first&&AU&&$('#sheet').hidden&&(view==='home'||view==='course')){$('#toast').className='';tour()}else{if(ok)toast('Your courses are synced');if(ok&&AU&&!cfg.runner&&$('#sheet').hidden&&view!=='run'&&view!=='edit')nameSheet()}}
 async function signIn(){
   const c=creds();if(!c)return;say('Signing in…');const r=await post('/auth/v1/token?grant_type=password',c);
   if(!r.ok||!r.j||!r.j.access_token){say(authMsg(r));return}
   takeSession(r.j);await signedIn();
 }
+async function signUp(){
+  const c=creds();if(!c)return;const n=cleanName($('#acName').value);if(!n){say('Enter your name.');return}
+  cfg.runner=n;saveCfg();c.data={name:n};say('Creating your account…');const r=await post('/auth/v1/signup?redirect_to='+back(),c);if(!r.ok){say(authMsg(r));return}if(r.j&&r.j.access_token){takeSession(r.j);signedIn()}else say('Check your email for a confirmation link. Open it, then come back here and sign in. If you already have an account, just sign in.')}
 const back=()=>encodeURIComponent(location.origin+location.pathname);
-document.addEventListener('submit',e=>{if(e.target.id==='acForm'){e.preventDefault();signIn()}else if(e.target.id==='pwForm'){e.preventDefault();setPassword()}});
+document.addEventListener('submit',e=>{if(e.target.id==='acForm'){e.preventDefault();$('#acName')?signUp():signIn()}else if(e.target.id==='nmForm'){e.preventDefault();saveName()}else if(e.target.id==='pwForm'){e.preventDefault();setPassword()}});
 async function setPassword(){
   const m=$('#pwMsg');m.textContent='Saving…';const t=await token(),r=t?await http('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:$('#pwNew').value}),headers:{Authorization:'Bearer '+t}}):{status:0};
   if(r.ok){closeSheet();toast('Password changed')}else m.textContent=authMsg(r);
@@ -1853,16 +1897,16 @@ function watchesSheet(){
 function watchSheet(k){
   const o=WATCHES[k],W=o.link,at=`data-k="${k}"`;
   if(SIM){sheet(`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linking a watch works in the real app, not in this simulator.</p>`);menuPage('watch');return}
-  const cs=listed(),name=`<label class="lbl">Your name on the leaderboard<input id="wName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px"></p>`;
+  const cs=listed(),name=cfg.runner?`<p class="note" style="font-size:16px;overflow-wrap:anywhere">Results from the watch post as <b>${esc(cfg.runner)}</b>.${W?` <button class="link" style="padding:0" data-a="nameWatch" ${at}>Change name</button>`:''}</p>`:`<label class="lbl">Your name on leaderboards<input id="wName" class="field" maxlength="40" autocomplete="name"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px"></p>`;
   sheet(W?`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. To collect courses, ${o.collect}.</p>
   <h2 class="sec" style="margin-top:4px">On your watch</h2>${cs.length?`<ul class="runs">${cs.map(c=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.name)}</b>${watchForm(c)?'':'<br><span>Not sent until it has a start triangle</span>'}</span><button class="btn sm quiet" style="flex:none" data-a="watchDrop" ${at} data-id="${esc(c.id)}" aria-label="Remove ${esc(c.name)} from the watch">Remove</button></li>`).join('')}</ul>${cs.length>1?`<button class="link" data-a="watchDrop" ${at}>Remove all</button>`:''}`:'<p class="note" style="font-size:16px">No courses yet. Open a course and tap <b>Send to watch</b>.</p>'}
-  ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Save and send again</button><button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`
+  ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Send again</button><button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`
   :`<h2>Link ${o.name}</h2><p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. You only do this once on each phone or PC.${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
   <label class="lbl">Watch code<input id="wCode" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase"></label>${name}${err}<button class="btn go wide" data-a="watchLink" ${at}>Link watch</button>`);
   menuPage('watch');
 }
 async function watchDo(b,code){
-  const o=WATCHES[b.dataset.k],e=$('#wErr');cfg.runner=$('#wName').value.trim().slice(0,40);saveCfg();
+  const o=WATCHES[b.dataset.k],e=$('#wErr');if($('#wName')){const n=cleanName($('#wName').value);if(n)setName(n)}
   if(!cfg.runner){e.textContent='Add your name, so results from the watch can go on the leaderboard.';return}
   const old=o.link;if(code!=null){const c=code.toLowerCase().replace(/[^a-z0-9]/g,'');if(!/^[a-hjkmnp-z2-9]{6}$/.test(c)){e.textContent='The code is 6 letters and numbers. It never has I, L, O, 0 or 1.';return}o.link={c}}
   const t=b.textContent;b.disabled=true;b.textContent='Sending…';let r='retry',also=null;
@@ -2722,7 +2766,7 @@ const A={
   noSignal(){noSignalSheet()},
   watchLink(b){watchDo(b,$('#wCode').value)},
   watchSend(b){watchDo(b)},
-  watchDrop(b){const n=$('#wName').value.trim().slice(0,40);if(n){cfg.runner=n;saveCfg()}const cs=listed().filter(c=>!b.dataset.id||c.id===b.dataset.id);dropFromWatch(cs);watchSheet(b.dataset.k);if(view==='course')render()},
+  watchDrop(b){const n=$('#wName')&&cleanName($('#wName').value);if(n)setName(n);const cs=listed().filter(c=>!b.dataset.id||c.id===b.dataset.id);dropFromWatch(cs);watchSheet(b.dataset.k);if(view==='course')render()},
   toWatch(){toWatchSheet()},
   toWatchAgain(){sendToWatch()},
   toWatchOff(){const c=C;closeSheet();dropFromWatch([c]);render()},
@@ -2734,7 +2778,11 @@ const A={
   tourSample(){closeSheet();addCourse(SAMPLE())},
   async syncNow(b){b.disabled=true;await sync();b.disabled=false},
   signOut,
-  async signUp(){const c=creds();if(!c)return;say('Creating your account…');const r=await post('/auth/v1/signup?redirect_to='+back(),c);if(!r.ok){say(authMsg(r));return}if(r.j&&r.j.access_token){takeSession(r.j);signedIn()}else say('Check your email for a confirmation link. Open it, then come back here and sign in. If you already have an account, just sign in.')},
+  nameEdit(){nameSheet()},
+  nameAcct(){nameSheet(()=>accountSheet())},
+  nameWatch(b){const k=b.dataset.k;nameSheet(()=>watchSheet(k))},
+  toSignUp(){accountSheet('',true,$('#acEmail').value.trim())},
+  toSignIn(){accountSheet('',false,$('#acEmail').value.trim())},
   async forgot(){const e=$('#acEmail');if(!e.reportValidity())return;say('Sending…');const r=await post('/auth/v1/recover?redirect_to='+back(),{email:e.value.trim()});say(r.ok?'If that email has an account, a link to set a new password is on its way.':authMsg(r))},
   post:postResult,
   async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
@@ -2785,6 +2833,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 fileVersion(); // an edit that was cut short by the app closing
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
+checkName();
 if(SIM)simInit();
 map.on('moveend zoomend resize',drawBait);drawBait();
 const isLink=()=>/^#c[23]?=/.test(location.hash)||new RegExp('^#'+CODE+'$','i').test(location.hash);
