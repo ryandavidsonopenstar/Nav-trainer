@@ -482,6 +482,14 @@ body:not([data-view=card]) #screen::before{content:'';position:absolute;left:0;t
 body[data-view=edit] .leaflet-grab{cursor:crosshair}
 body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 }
+/* Full screen map on the two home pages: the list steps aside but keeps its place */
+body.full{--panel:0px}body.full #sheet{--panel:420px}
+body.full #map{bottom:0;height:auto}
+body.full .page,body.full .dock,body.full .wave{visibility:hidden}
+.brand.onmap .fullb{margin-left:auto;white-space:nowrap}
+@media (max-width:350px){body.full .brand.onmap>svg{display:none}}
+@media (max-width:899px){body.full .leaflet-bottom{bottom:env(safe-area-inset-bottom)}}
+@media (min-width:900px){body.full .brand.onmap{visibility:hidden}}
 </style>
 
 <div id="map"></div>
@@ -507,7 +515,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='49';
+const VERSION='50';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#fff4dc"/><path d="M104 0V104H0Z" fill="#ff6a00"/><path d="M35 23V81M70 23L37 55M49 45L72 81" fill="none" stroke="#0b3442" stroke-width="17" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -698,7 +706,7 @@ const meAcc=L.circle([0,0],{radius:1,color:'#1565d8',weight:1,fillOpacity:.1,int
 function drawPins(){
   lib.forEach(c=>{const q=allPts(c);if(!q.length)return;
     if(c.ordered&&q.length>1)L.polyline(q.map(p=>[p.lat,p.lng]),{color:'#a3238e',weight:2.5,opacity:.8,interactive:false}).addTo(courseLayer);
-    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>${wide()&&lib.length<=20?`<span class="pnm">${esc(c.name)}</span>`:''}`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
+    L.marker([q[0].lat,q[0].lng],{icon:L.divIcon({className:'',html:`<span class="pin">${PIN}</span>${(wide()||fullMap&&view==='home')&&lib.length<=20?`<span class="pnm">${esc(c.name)}</span>`:''}`,iconSize:[30,30]}),title:c.name}).bindTooltip(esc(c.name),{direction:'top',offset:[0,-14]}).on('click',()=>{if(view==='home'){C=c;go('course',{fit:true})}}).addTo(courseLayer)});
 }
 const ptsTag=(p,no)=>C.rog&&no!==ptsOf(p)?`<small>${ptsOf(p)} pts</small>`:'';
 function drawCourse(){
@@ -708,7 +716,7 @@ function drawCourse(){
   if(view==='area'){drawPins();drawAreas();showMe();return}
   if(view==='find'){drawFound();showMe();return}
   if(view==='acts'){drawActs();return}
-  if(!C||view==='home'){if(view==='home')drawPins();showMe();return}
+  if(!C||view==='home'){if(view==='home'){drawPins();tidyNames()}showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   drawGuide();
   const ed=view==='edit',lk=view==='look',hot=ed?sel:lk?lookSel:-1,hotS=ed?selStart:lk&&lookSel===-1,RR=ran?V:view==='run'?R:null,n=C.cps.length;
@@ -887,11 +895,11 @@ function look(p){
   else if(!map.getBounds().contains([p.lat,p.lng]))map.panTo([p.lat,p.lng]);
 }
 // room for what floats on the map: round buttons at the top, and the hillside or the height strip at the bottom
-const padFor=()=>wide()?{paddingTopLeft:[60,76],paddingBottomRight:[70,$('.cstrip')?225:60]}:view==='edit'?{paddingTopLeft:[40,40],paddingBottomRight:[84,40]}:{paddingTopLeft:[40,view==='home'||view==='acts'?76:58],paddingBottomRight:[44,54]};
+const padFor=()=>wide()?{paddingTopLeft:[60,76],paddingBottomRight:[70,$('.cstrip')?225:60]}:view==='edit'?{paddingTopLeft:[40,40],paddingBottomRight:[84,40]}:{paddingTopLeft:[40,view==='home'||view==='acts'?76:58],paddingBottomRight:[fullMap&&view==='home'?120:44,54]};
 function fitCourse(){
   if(view==='find'){drawCourse();return}
-  if(view==='home'){const q=lib.flatMap(allPts);if(q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{...padFor(),maxZoom:wide()?15:14,animate:false});else if(last)map.setView([last.lat,last.lng],12,{animate:false});drawCourse();return}
-  if(view==='acts'){fitActs();return}
+  if(view==='home'){const q=lib.flatMap(allPts);if(q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{...padFor(),maxZoom:wide()?15:14,animate:false});else if(last)map.setView([last.lat,last.lng],12,{animate:false});fitAt=mapAt();drawCourse();return}
+  if(view==='acts'){fitActs();fitAt=mapAt();return}
   if((view==='result'||view==='card')&&C){fitRun();drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{...padFor(),maxZoom:16,animate:false})}
   else if(C&&C.guide)fitGuide();
@@ -981,12 +989,12 @@ screen.addEventListener('pointerleave',peekOff);
 screen.addEventListener('focusin',e=>{const b=peekRow(e);if(b&&b.matches(':focus-visible'))peek(b)});
 screen.addEventListener('focusout',peekOff);
 screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document.activeElement});if(b&&b.matches(':focus-visible'))peek(b)},true);
-addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;peekOff();if(document.body.classList.contains('full')&&$('#sheet').hidden)toggleFull()},true);
 
 // ================= views =================
 function go(v,o={}){close3();if(v==='result'||v==='card'){legSel=-1;wrongSel=-1}else fromActs=false;if(v!=='look')lookOff();view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
-  peekOff();
+  peekOff();setFull();
   screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():view==='card'?cardHTML():view==='look'?lookHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
@@ -1016,8 +1024,25 @@ addEventListener('resize',()=>{if(view==='card'){placeCard();fitCourse();return}
 
 // ---------- Courses ----------
 const WAVE='<div class="wave"></div>';
+// Full screen map on Courses and Activities. It stays on until the list is asked for again or the app is reopened.
+let fullMap=false,fitAt='';
+const mapAt=()=>{const c=map.getCenter();return[c.lat.toFixed(5),c.lng.toFixed(5),map.getZoom()].join()};
+const fullBtn=()=>mapBtn(fullMap?'shrink':'grow',fullMap?'Show list':wide()?'Full screen':'Full screen map','full',{id:'fullB',text:fullMap,cls:'fullb'});
+const setFull=()=>document.body.classList.toggle('full',fullMap&&(view==='home'||view==='acts'));
+function toggleFull(){
+  const c=map.getCenter(),at=mapAt(),b=$('#fullB'),had=document.activeElement===b;fullMap=!fullMap;setFull();peekOff();
+  if(b){b.outerHTML=fullBtn();if(had)$('#fullB').focus({preventScroll:true})}
+  // a map that hasn't been moved is fitted again to its new size, otherwise it stays where it was left
+  const moved=fitAt!==at;sizeMap();if(moved||m3){map.setView(c,map.getZoom(),{animate:false});drawCourse()}else fitCourse();
+}
+// On a phone the names sit close together, so one that would cover another is left out until you zoom in
+function tidyNames(){
+  if(wide()||!fullMap||view!=='home')return;const shown=[];
+  document.querySelectorAll('.pnm').forEach(e=>{const a=e.getBoundingClientRect(),hit=shown.some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom);e.style.visibility=hit?'hidden':'';if(!hit)shown.push(a)});
+}
+map.on('zoomend',tidyNames);
 // Courses and Activities are two sides of one page, under the same map
-const homeTop=(on,more='')=>`<header class="brand onmap">${LOGO(wide()?42:46)}${wide()?'<b>Kontour</b>':''}<button class="ibtn" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>${WAVE}
+const homeTop=(on,more='')=>`<header class="brand onmap">${LOGO(wide()?42:46)}${wide()?'<b>Kontour</b>':fullBtn()}<button class="ibtn" id="acct" data-a="menu" aria-haspopup="dialog" aria-label="${esc(menuName())}">${acctLabel()}</button></header>${WAVE}
   <div class="page ${on?'activities':'home'}"><div class="htop"><div class="hrow"><div class="switch" role="group" aria-label="Show"><button data-a="home" aria-pressed="${!on}">Courses</button><button data-a="acts" aria-pressed="${!!on}">Activities</button></div>${wide()?'':`<button class="plus" data-a="addSheet" aria-haspopup="dialog" aria-label="New course">${icon('plus',26,2.6)}</button>`}</div>${more}</div>`;
 let homeQ='';
 const searchBox=(id,v,t)=>`<label class="find1">${icon('find',20)}<input id="${id}" type="search" enterkeyhint="search" autocomplete="off" placeholder="${t}" aria-label="${t}" value="${esc(v)}"></label>`;
@@ -1026,7 +1051,7 @@ function homeHTML(){
   return `${homeTop(0,searchBox('hQ',homeQ,'Search yours and public courses'))}
   ${rc?`<button class="resume" data-a="resumeRun" data-id="${esc(rc.id)}"><span>Run in progress on ${esc(rc.name)}</span><span>Resume</span></button>`:''}
   <div id="hlist">${homeList()}</div></div>
-  ${wide()?`<div class="dock"><button class="btn go wide" data-a="addSheet" aria-haspopup="dialog">${icon('plus',22,2.6)}New course</button></div><div class="layerfab">${but3()}${mapType()}</div>`:''}`;
+  ${wide()?`<div class="dock"><button class="btn go wide" data-a="addSheet" aria-haspopup="dialog">${icon('plus',22,2.6)}New course</button></div><div class="layerfab">${fullBtn()}${but3()}${mapType()}</div>`:''}`;
 }
 function courseRow(c){
   const b=bestOf(c),n=c.cps.length;
@@ -1557,7 +1582,7 @@ function actsHTML(){
   ${t.n>=300?'<p class="note" style="margin-top:16px">Kontour keeps your latest 300 runs.</p>':''}`
   :'<div class="empty" style="margin-top:14px"><p>No runs yet. Each course you run is kept here, with its time, route and climb.</p></div>'}
   ${AU&&!AU.expired||SIM?'':`<p class="note" style="margin-top:20px">These are the runs on this device. Sign in to see the ones from your other devices too.</p><button class="link" data-a="account">${AU?'Sign in again':'Sign in'}</button>`}
-  </div>${wide()?`<div class="layerfab">${mapType()}</div>`:''}`;
+  </div>${wide()?`<div class="layerfab">${fullBtn()}${mapType()}</div>`:''}`;
 }
 // Redraw the list where it is, keeping the scroll position and the row that has keyboard focus
 function refreshActs(){
@@ -2387,11 +2412,11 @@ function tourShow(){
 document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
 
 // ---------- menu ----------
-const ICONS={share:'<path d="M12 15V3.500M8 7l4-4 4 4M6 11H5v9.500h14V11h-1"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',plus:'<path d="M12 5v14M5 12h14"/>',pen:'<path d="m4 20 1-4.500L16.500 4l3.500 3.500L8.500 19z"/>',print:'<path d="M7 9V3.500h10V9M7 17H4V9h16v8h-3M7 14h10v6.500H7z"/>',link:'<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',undo:'<path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4"/>',layers:'<path d="m12 3.500 9 5-9 5-9-5zM3.500 13l8.500 4.700 8.500-4.700"/>',cube:'<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>',check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',route:'<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500" transform="translate(0 1)"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',play:'<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bin:'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500 7 20h10l1-13.500M10 10.500v5.500M14 10.500v5.500"/>',save:'<path d="M12 3.500v11M7.500 10.500 12 15l4.500-4.500M4 16.500V20h16v-3.500"/>'};
+const ICONS={grow:'<path d="M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500"/>',shrink:'<path d="M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500"/>',share:'<path d="M12 15V3.500M8 7l4-4 4 4M6 11H5v9.500h14V11h-1"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',plus:'<path d="M12 5v14M5 12h14"/>',pen:'<path d="m4 20 1-4.500L16.500 4l3.500 3.500L8.500 19z"/>',print:'<path d="M7 9V3.500h10V9M7 17H4V9h16v8h-3M7 14h10v6.500H7z"/>',link:'<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',undo:'<path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4"/>',layers:'<path d="m12 3.500 9 5-9 5-9-5zM3.500 13l8.500 4.700 8.500-4.700"/>',cube:'<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>',check:'<path d="m5 12.500 4.500 4.500L19 7.500"/>',route:'<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500" transform="translate(0 1)"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',play:'<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bin:'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500 7 20h10l1-13.500M10 10.500v5.500M14 10.500v5.500"/>',save:'<path d="M12 3.500v11M7.500 10.500 12 15l4.500-4.500M4 16.500V20h16v-3.500"/>'};
 const icon=(n,z=24,w=2)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
 const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow${o.danger?' danger':''}" data-a="${act}"${o.off?' disabled':''}${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
 // a button floating on the map: a round one on phones, with its name beside it on a PC
-const mapBtn=(ic,name,act,o={})=>{const t=o.text||wide();return `<button class="ibtn${t?'':' rd'}" data-a="${act}"${o.id?` id="${o.id}"`:''}${o.at?' '+o.at:''}${t?'':` aria-label="${name}" title="${name}"`}>${icon(ic,22)}${t?`<span>${name}</span>`:''}</button>`};
+const mapBtn=(ic,name,act,o={})=>{const t=o.text||wide();return `<button class="ibtn${t?'':' rd'}${o.cls?' '+o.cls:''}" data-a="${act}"${o.id?` id="${o.id}"`:''}${o.at?' '+o.at:''}${t?'':` aria-label="${name}" title="${name}"`}>${icon(ic,22)}${t?`<span>${name}</span>`:''}</button>`};
 const mapType=()=>mapBtn('layers','Map type','layers',{at:'aria-haspopup="dialog"'});
 const but3=()=>mapBtn('cube',m3?'2D':busy3?'Loading':'3D','three',{id:'btn3',at:`aria-pressed="${!!m3}"`});
 // back is the action the arrow goes to; without it there is only the cross
@@ -3404,6 +3429,7 @@ function here(b,put){
 }
 const A={
   home(){go('home',{fit:true})},
+  full:toggleFull,
   addSheet,moreSheet,sendSheet,
   newGpx(){A.newCourse();guideSheet()},
   find:openFind,
