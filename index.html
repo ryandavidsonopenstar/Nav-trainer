@@ -418,7 +418,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='40';
+const VERSION='41';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -1656,25 +1656,34 @@ function takeSession(j){
 const cleanName=x=>String(x||'').replace(/\s+/g,' ').trim().slice(0,40);
 function takeName(user){
   if(!AU.nameNew){const n=cleanName((user.user_metadata||{}).name);if(n)AU.name=n;else if(cfg.runner){AU.name=cfg.runner;AU.nameNew=true}} // accounts from before version 38 take the name last used here
-  saveAuth();useName();if(AU.nameNew)setTimeout(pushName);
+  saveAuth();useName();takeWatches(user.user_metadata||{});if(AU.nameNew||watchNews().length)setTimeout(pushAcct);
 }
 function useName(){
   const n=AU&&AU.name;if(!n||n===cfg.runner)return;cfg.runner=n;saveCfg();watchSoon();
   const p=$('#post'),f=$('#lbName');if(view==='result'&&p&&V&&!V.posted&&!V.queued&&!(f&&f.value))p.innerHTML=postHTML();
 }
-function setName(n){cfg.runner=n;saveCfg();if(AU){AU.name=n;AU.nameNew=true;saveAuth();pushName()}watchSoon()}
-async function pushName(){
-  if(!AU||!AU.nameNew||SIM)return;const who=AU.uid,t=await token();if(!t||!AU||AU.uid!==who)return;const n=AU.name;
-  const r=await http('/auth/v1/user',{method:'PUT',body:JSON.stringify({data:{name:n}}),headers:{Authorization:'Bearer '+t}});
-  if(r.ok&&AU&&AU.uid===who&&AU.name===n){delete AU.nameNew;saveAuth()}
-}
-// pick up a name changed on another device
-async function checkName(){
-  if(!AU||AU.expired||SIM)return;if(AU.nameNew)return pushName();
-  const who=AU.uid,t=await token();if(!t||!AU)return;const n=AU.name,r=await http('/auth/v1/user',{headers:{Authorization:'Bearer '+t}});
-  if(r.ok&&r.j&&r.j.id===who&&AU&&AU.uid===who&&AU.name===n)takeName(r.j);
-}
-addEventListener('online',()=>checkName());
+function setName(n){cfg.runner=n;saveCfg();if(AU){AU.name=n;AU.nameNew=true;saveAuth();pushAcct()}watchSoon()}
+// The name and the watch links are small, so they sit in the login's own private details. One request at a time,
+// because the login service can lose one of two changes sent together.
+let acctQ=Promise.resolve();
+const acctJob=f=>acctQ=acctQ.then(f).catch(()=>{});
+const pushAcct=()=>acctJob(async()=>{
+  const ws=AU?watchNews():[];if(!AU||SIM||!AU.nameNew&&!ws.length)return;const who=AU.uid,t=await token();if(!t||!AU||AU.uid!==who)return;
+  const n=AU.nameNew?AU.name:null,data={};if(n)data.name=n;for(const[k,m]of ws)data['watch_'+k]={c:m.c,t:m.t,...(m.was?{was:m.was}:{})};
+  const r=await http('/auth/v1/user',{method:'PUT',body:JSON.stringify({data}),headers:{Authorization:'Bearer '+t}});
+  if(!r.ok||!AU||AU.uid!==who)return;
+  if(n&&AU.name===n){delete AU.nameNew;saveAuth()}
+  const a=acctWatches();for(const[k,m]of ws)if(a[k]&&a[k].t===m.t)delete a[k].isNew;LS.set('nt.wacct',a);watchRedraw();
+});
+// pick up a name or watch changed on another device, then send anything changed here
+const checkAcct=()=>acctJob(async()=>{
+  if(!AU||AU.expired||SIM)return;
+  const who=AU.uid,t=await token();if(!t||!AU)return;const r=await http('/auth/v1/user',{headers:{Authorization:'Bearer '+t}});
+  if(r.ok&&r.j&&r.j.id===who&&AU&&AU.uid===who)takeName(r.j);
+});
+addEventListener('online',()=>checkAcct());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkAcct()});
+setInterval(()=>{if(document.visibilityState==='visible')checkAcct()},300000);
 let nameThen=null;
 function nameSheet(then){
   nameThen=then||null;
@@ -1710,7 +1719,7 @@ function sync(){
   if(!AU||AU.expired||SIM)return Promise.resolve(false);clearTimeout(syncTm);
   if(syncing){return syncing.then(()=>new Promise(r=>{syncSoon();r(false)}))}
   setSync('busy');const who=AU.uid;
-  syncing=doSync(who).then(ok=>{if(AU&&AU.uid===who){if(ok){lastSync=Date.now();LS.set('nt.synced',lastSync);tidyVers()}setSync(ok?'':'off')}return ok}).finally(()=>{syncing=null});
+  syncing=doSync(who).then(ok=>{if(AU&&AU.uid===who){if(ok){lastSync=Date.now();LS.set('nt.synced',lastSync);tidyVers();watchReady()}setSync(ok?'':'off')}return ok}).finally(()=>{syncing=null});
   return syncing;
 }
 async function doSync(who){
@@ -1767,7 +1776,7 @@ setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==
 function accountSheet(msg,make,mail){
   if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
   if(AU&&!AU.expired){
-    sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses and runs appear on every device you sign in on.</p>
+    sheet(`<h2>Your account</h2><p class="note" style="font-size:16px">Signed in as <b>${esc(AU.email)}</b>. Your courses, runs and linked watch appear on every device you sign in on.</p>
     <p class="note" style="font-size:16px;overflow-wrap:anywhere">${cfg.runner?`Name on leaderboards: <b>${esc(cfg.runner)}</b>`:'No name for leaderboards yet.'}</p><button class="btn wide" data-a="nameAcct">${cfg.runner?'Change name':'Add your name'}</button><p class="note" id="acState">${esc(acctText())}</p>
     <button class="btn wide" data-a="syncNow">Sync now</button><button class="btn wide quiet" data-a="signOut">Sign out</button><button class="btn wide quiet" data-a="close">Close</button>`);menuPage('menu');return}
   make=make&&!AU;
@@ -1877,12 +1886,12 @@ function noSignalSheet(){
 
 function wipeDevice(){
   AU=null;saveAuth();dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
-  for(const w of Object.values(WATCHES)){w.link=null;LS.set(w.key,null)}lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
+  for(const w of Object.values(WATCHES)){w.link=w.clash=null;LS.set(w.key,null)}LS.set('nt.wacct',{});lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
 }
 async function signOut(){
   if(R&&!R.done){toast('Finish or discard your run first');return}
   const ex=AU.expired;let ok=false;
-  if(!ex){setSync('busy');if(syncing)await syncing;ok=await sync()}
+  if(!ex){setSync('busy');if(syncing)await syncing;await checkAcct();await pushAcct();ok=await sync()&&!watchNews().length}
   if(!AU)return;
   ask('Sign out?',ok?'Your courses and runs are safe in your account. They’ll be removed from this device until you sign in again.':'Some changes on this device may not be in your account yet, and signing out will lose them. Sign in with signal first to keep them.',ok?'Sign out':'Sign out anyway',async()=>{const t=!ex&&await token();if(t)post('/auth/v1/logout?scope=local',{},{Authorization:'Bearer '+t});wipeDevice();toast('Signed out')},!ok);
 }
@@ -1937,6 +1946,7 @@ async function openLink(t){
 // The watch collects its list when you refresh. Both makes use the same codes and list.
 const WATCHES={amazfit:{name:'Amazfit',key:'nt.watch',collect:'open Kontour on the watch and tap Refresh',done:'Tap Refresh on the watch'},garmin:{name:'Garmin',key:'nt.garmin',collect:'open Kontour on the watch, press START and choose Refresh',done:'Press START on the watch'}};
 for(const w of Object.values(WATCHES))w.link=LS.get(w.key,null);
+const WCODE=/^[a-hjkmnp-z2-9]{6}$/;
 let wTm=null,wantSend=null;
 const WMAX=12,onWatch=c=>c.watch===1,watchLinked=()=>Object.values(WATCHES).filter(w=>w.link),listed=()=>lib.filter(onWatch);
 // a course in the form the watch reads, or null if it can't go on one
@@ -1952,13 +1962,54 @@ addEventListener('online',()=>watchSoon());
 // 'ok', 'gone' if the code isn't known, or 'retry'. One at a time, so an older list never lands last.
 function watchPush(o,force){return o.q=(o.q||Promise.resolve()).catch(()=>{}).then(()=>watchPut(o,force))}
 async function watchPut(o,force){
-  if(!o.link||SIM)return 'retry';
+  if(o.link&&o.link.wait)await sync();
+  if(!o.link||o.link.wait||SIM)return 'retry';
   const w=o.link,p=watchCourses(),r=(cfg.runner||'').trim().slice(0,40),sig=cyrb(JSON.stringify([w.c,r,p]),7).toString(36);
   if(!force&&w.sent===sig)return 'ok';
   const a=await post('/rest/v1/rpc/watch_put',{c:w.c,r,p});
   if(!a.ok)return 'retry';if(a.j!==true)return 'gone';
   if(o.link===w){w.sent=sig;LS.set(o.key,w)}return 'ok';
 }
+// ---------- the watch link in the account ----------
+// Signed in, the link is kept in the account too, so clearing the browser doesn't lose it and other devices link themselves.
+// nt.wacct is the newest record this device knows for each make: {c: code, or null once unlinked, was: the code unlinked,
+// t: when, isNew: the account hasn't been told yet}. The newest record wins. Signed out, the link stays on this device only.
+const acctWatches=()=>LS.get('nt.wacct',null)||{};
+const watchNews=()=>Object.entries(acctWatches()).filter(e=>WATCHES[e[0]]&&e[1].isNew);
+const watchRec=x=>x&&typeof x==='object'&&Number.isFinite(x.t)&&(x.c===null||WCODE.test(x.c))?{c:x.c,t:x.t,...(WCODE.test(x.was)?{was:x.was}:{})}:null;
+function keepWatch(k,c,was){
+  const o=WATCHES[k];if(!AU)return;const a=acctWatches(),t=Math.max(Date.now(),(a[k]?a[k].t:0)+1,o.clash?o.clash.t+1:0);
+  a[k]={c,t,...(was?{was}:{}),isNew:true};LS.set('nt.wacct',a);o.clash=null;
+}
+function useWatch(k,rec){
+  const o=WATCHES[k],had=o.link&&o.link.c,a=acctWatches();a[k]=rec;LS.set('nt.wacct',a);o.clash=null;
+  if((had||null)===rec.c)return;
+  // wait: don't touch the watch's list until this device has the account's courses, or it would empty the watch
+  o.link=rec.c?{c:rec.c,wait:true}:null;LS.set(o.key,o.link);
+  if(view!=='run')toast(rec.c?`${o.name} watch linked from your account`:`${o.name} watch was unlinked on another device`);
+  if(rec.c)syncSoon();if(view==='course'&&$('#sheet').hidden)render();
+}
+function takeWatches(meta){
+  for(const[k,o]of Object.entries(WATCHES)){
+    if(o.busy)continue;const a=acctWatches(),m=a[k],s=watchRec(meta['watch_'+k]),L=o.link;
+    if(m&&(!s||m.t>s.t)){if(!m.isNew){m.isNew=true;LS.set('nt.wacct',a)}continue}
+    if(!s){if(L)keepWatch(k,L.c);continue}
+    if(m&&m.t===s.t){if(m.isNew){delete m.isNew;LS.set('nt.wacct',a)}continue}
+    if(!L||m||s.c===L.c)useWatch(k,s);
+    else if(s.c)o.clash=s; // linked here while signed out, and the account has a different watch: ask
+    else if(s.was===L.c&&!(L.t>s.t))useWatch(k,s);
+    else keepWatch(k,L.c);
+  }
+  watchRedraw();
+}
+// this device now has the account's courses, so a link that came from the account can start working
+function watchReady(){let n=0;for(const o of Object.values(WATCHES))if(o.link&&o.link.wait){delete o.link.wait;LS.set(o.key,o.link);n++}if(n){watchSoon();collectRuns()}}
+// keep an open Watch page right, unless a code or name is being typed
+function watchRedraw(){
+  const b=$('#sheet [data-wk]');if($('#sheet').hidden||!b||WATCHES[b.dataset.wk].busy||['wCode','wName'].some(i=>$('#'+i)&&$('#'+i).value))return;
+  const v=watchState(b.dataset.wk);if(b.dataset.st!==v)watchSheet(b.dataset.wk);
+}
+const watchState=k=>{const o=WATCHES[k],m=acctWatches()[k];return [o.link?o.link.c:'',o.clash?o.clash.c:'',!!AU,!!(m&&m.isNew)].join()};
 // ---------- runs done on the watch ----------
 // The watch leaves each finished run under its code. They become ordinary runs here, marked via:'amazfit'.
 // The route comes as text: lat.lng.seconds steps in base 36, in 1/100000 degrees, with ! after a stretch with no GPS.
@@ -1985,7 +2036,7 @@ let collecting=false;
 async function collectRuns(){
   if(collecting||SIM||!navigator.onLine||document.visibilityState!=='visible')return;collecting=true;let n=0;
   try{
-    for(const[k,o]of Object.entries(WATCHES))for(let more=true;more&&o.link;){
+    for(const[k,o]of Object.entries(WATCHES))for(let more=true;more&&o.link&&!o.link.wait&&!o.busy;){
       const w=o.link,a=await post('/rest/v1/rpc/watch_runs_get',{c:w.c,since:w.runsAt||null});if(!a.ok||!Array.isArray(a.j)||o.link!==w)break;
       for(const x of a.j){const v=runFromWatch(x.run,k);if(v&&!hist.some(h=>h.id===v.id)&&!dels['run:'+v.id]){hist.push(v);n++}}
       more=a.j.length===20;if(a.j.length){hist.sort((p,q)=>q.start-p.start);saveHist();w.runsAt=a.j[a.j.length-1].at;LS.set(o.key,w)}
@@ -2005,31 +2056,35 @@ document.addEventListener('visibilitychange',()=>collectRuns());
 setInterval(()=>{if(watchLinked().length&&['home','course','acts'].includes(view))collectRuns()},60000);
 setTimeout(collectRuns,1500);
 function watchesSheet(){
-  sheet(`<h2>Watch</h2><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name+(w.link?' <span class="dot ok"></span>':''),w.link?'Linked. '+(listed().length?listed().length+(listed().length>1?' courses':' course')+' on it':'No courses on it yet'):'Link it with the code the watch shows','watchOne',{k})).join('')}</div><p class="note">The Garmin app is still being tested and isn’t in the Garmin store yet.</p><div class="mrows">${mrow('help','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}</div>`);menuPage('menu');
+  sheet(`<h2>Watch</h2><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name+(w.link?' <span class="dot ok"></span>':''),w.clash?'Two different codes. Choose one':w.link?'Linked. '+(listed().length?listed().length+(listed().length>1?' courses':' course')+' on it':'No courses on it yet'):'Link it with the code the watch shows','watchOne',{k})).join('')}</div><p class="note">The Garmin app is still being tested and isn’t in the Garmin store yet.</p><div class="mrows">${mrow('help','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}</div>`);menuPage('menu');
 }
 function watchSheet(k){
   const o=WATCHES[k],W=o.link,at=`data-k="${k}"`;
   if(SIM){sheet(`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linking a watch works in the real app, not in this simulator.</p>`);menuPage('watch');return}
   const cs=listed(),name=cfg.runner?`<p class="note" style="font-size:16px;overflow-wrap:anywhere">Results from the watch post as <b>${esc(cfg.runner)}</b>.${W?` <button class="link" style="padding:0" data-a="nameWatch" ${at}>Change name</button>`:''}</p>`:`<label class="lbl">Your name on leaderboards<input id="wName" class="field" maxlength="40" autocomplete="name"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px"></p>`;
-  sheet(W?`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. To collect courses, ${o.collect}.</p>
+  const rec=acctWatches()[k],X=W&&o.clash,mark=`<span hidden data-wk="${k}" data-st="${watchState(k)}"></span>`,
+    saved=!AU?'Only linked on this device. Sign in to keep the link in your account.':rec&&rec.c===W?.c?(rec.isNew?'It’s saved to your account when you have signal.':'Saved to your account, so your other phones and PCs link themselves.'):'';
+  sheet(W?`<h2>${o.name}</h2>${mark}<p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. To collect courses, ${o.collect}.</p>
+  ${X?`<h2 class="sec" style="margin-top:4px">Your account has a different watch</h2><p class="note" style="font-size:16px">This device uses <b>${esc(W.c.toUpperCase())}</b>. Your account has <b>${esc(X.c.toUpperCase())}</b>. Pick the code your watch belongs to. It’s in the watch app’s settings in the Zepp app.</p><button class="btn wide" data-a="watchHere" ${at}>Use ${esc(W.c.toUpperCase())} everywhere</button><button class="btn wide" data-a="watchAcct" ${at}>Use ${esc(X.c.toUpperCase())} here</button>`:saved?`<p class="note">${saved}</p>`:''}
   <h2 class="sec" style="margin-top:4px">On your watch</h2>${cs.length?`<ul class="runs">${cs.map(c=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.name)}</b>${watchForm(c)?'':'<br><span>Not sent until it has a start triangle</span>'}</span><button class="btn sm quiet" style="flex:none" data-a="watchDrop" ${at} data-id="${esc(c.id)}" aria-label="Remove ${esc(c.name)} from the watch">Remove</button></li>`).join('')}</ul>${cs.length>1?`<button class="link" data-a="watchDrop" ${at}>Remove all</button>`:''}`:'<p class="note" style="font-size:16px">No courses yet. Open a course and tap <b>Send to watch</b>.</p>'}
-  ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Send again</button><button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`
-  :`<h2>Link ${o.name}</h2><p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. You only do this once on each phone or PC.${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
+  ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Send again</button>${X?'':`<button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`}`
+  :`<h2>Link ${o.name}</h2>${mark}<p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. ${AU?'You only do this once. It’s saved to your account.':'Sign in first to save the link to your account. Otherwise it’s only on this device.'}${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
   <label class="lbl">Watch code<input id="wCode" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase"></label>${name}${err}<button class="btn go wide" data-a="watchLink" ${at}>Link watch</button>`);
   menuPage('watch');
 }
 async function watchDo(b,code){
   const o=WATCHES[b.dataset.k],e=$('#wErr');if($('#wName')){const n=cleanName($('#wName').value);if(n)setName(n)}
   if(!cfg.runner){e.textContent='Add your name, so results from the watch can go on the leaderboard.';return}
-  const old=o.link;if(code!=null){const c=code.toLowerCase().replace(/[^a-z0-9]/g,'');if(!/^[a-hjkmnp-z2-9]{6}$/.test(c)){e.textContent='The code is 6 letters and numbers. It never has I, L, O, 0 or 1.';return}o.link={c}}
+  const old=o.link;if(code!=null){const c=code.toLowerCase().replace(/[^a-z0-9]/g,'');if(!WCODE.test(c)){e.textContent='The code is 6 letters and numbers. It never has I, L, O, 0 or 1.';return}o.link={c,t:Date.now()};o.busy=true}
   const t=b.textContent;b.disabled=true;b.textContent='Sending…';let r='retry',also=null;
   try{
     // linking a watch that another device already uses: keep the courses that are on it
     if(code!=null){const g=await post('/rest/v1/rpc/watch_get',{c:o.link.c});if(!g.ok)throw 0;const has=new Set(g.j&&g.j.courses||[]);let n=0;lib.forEach(c=>{if(c.watch===undefined&&has.has(watchForm(c))){c.watch=1;n++}});if(n)LS.set('nt.courses',lib)}
     r=await watchPush(o,true);
   }catch(x){}
+  o.busy=false;
   if(r==='ok'){
-    LS.set(o.key,o.link);closeSheet();if(code!=null){collectRuns();also=wantSend&&C&&C.id===wantSend&&view==='course';wantSend=null}
+    LS.set(o.key,o.link);if(code!=null){keepWatch(b.dataset.k,o.link.c);checkAcct()}closeSheet();if(code!=null){collectRuns();also=wantSend&&C&&C.id===wantSend&&view==='course';wantSend=null}
     if(also){sendToWatch();return}
     if(view==='course')render();toast(code==null?'Sent. '+o.done:'Watch linked. Now send it a course');return
   }
@@ -2042,7 +2097,7 @@ function toWatchSheet(){
   if(SIM){sheet('<h2>Send to watch</h2><p class="note" style="font-size:16px">Sending to a watch works in the real app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>');return}
   if(!on.length){
     wantSend=C.id;
-    sheet(`<h2>Send to watch</h2><p class="note" style="font-size:16px">Link your watch first. Already linked on another phone or PC? Use the same code. There, it’s under Menu, Watch.${AU?'':' Sign in on both, so they share one list of courses.'}</p><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name,'Link it with its code','watchOne',{k})).join('')}</div>`);return;
+    sheet(`<h2>Send to watch</h2><p class="note" style="font-size:16px">Link your watch first. ${AU?'It’s saved to your account, so you only do this once.':'Already linked on another phone or PC? Sign in on both, and this one links itself.'}</p><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name,'Link it with its code','watchOne',{k})).join('')}</div>`);return;
   }
   if(!onWatch(C)){sendToWatch();return}
   sheet(`<h2>On your watch</h2><p class="note" style="font-size:16px">To collect “${esc(C.name)}”, ${on.length>1?'refresh Kontour on the watch':on[0].collect}. If you change the course, the new one is sent for you.</p><button class="btn go wide" data-a="toWatchAgain">Send again</button><button class="btn wide danger" data-a="toWatchOff">Remove from watch</button><button class="btn wide quiet" data-a="close">Close</button>`);
@@ -2883,7 +2938,12 @@ const A={
   toWatch(){toWatchSheet()},
   toWatchAgain(){sendToWatch()},
   toWatchOff(){const c=C;closeSheet();dropFromWatch([c]);render()},
-  watchOff(b){const o=WATCHES[b.dataset.k];o.link=null;LS.set(o.key,null);closeSheet();toast('Watch unlinked')},
+  watchOff(b){
+    const k=b.dataset.k,o=WATCHES[k],off=()=>{const c=o.link&&o.link.c;o.link=null;LS.set(o.key,null);if(c){keepWatch(k,null,c);checkAcct()}if(view==='course')render();toast('Watch unlinked')};
+    if(AU)ask(`Unlink ${o.name}?`,'It’s unlinked on every phone and PC signed in to your account. Courses already on the watch stay there. To link it again, enter the code it shows.','Unlink',off,true);else{closeSheet();off()}
+  },
+  watchHere(b){const k=b.dataset.k,o=WATCHES[k];if(!o.link)return;keepWatch(k,o.link.c);checkAcct();watchSheet(k)},
+  watchAcct(b){const k=b.dataset.k,o=WATCHES[k];if(!o.clash)return;useWatch(k,o.clash);watchSheet(k)},
   tour(){tour()},
   tourNext(){tourAt++;tourShow()},
   tourBack(){tourAt--;tourShow()},
@@ -2950,7 +3010,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 fileVersion(); // an edit that was cut short by the app closing
 // bring the last run from the previous version into the run history
 if(R&&R.done){const h=hist.find(x=>x.id===R.hid),c=lib.find(x=>x.id===R.cid);if(h&&!h.punches&&c&&keyOf(c)===R.key){Object.assign(h,{punches:R.punches,skips:R.skips||[],track:R.track||[],runner:cfg.runner,course:JSON.parse(JSON.stringify(c))});saveHist()}R=null;saveRun()}
-checkName();
+checkAcct();
 if(SIM)simInit();
 map.on('moveend zoomend resize',drawBait);drawBait();
 const isLink=()=>/^#c[23]?=/.test(location.hash)||new RegExp('^#'+CODE+'$','i').test(location.hash);
@@ -2973,7 +3033,7 @@ if(takeHash()){
 else{if(R&&!R.done&&!lib.find(c=>c.id===R.cid)){R=null;saveRun()}C=null;go('home',{fit:true})}
 if(!SIM&&navigator.geolocation&&navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')navigator.geolocation.getCurrentPosition(p=>{last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};showMe()},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:10000})}).catch(()=>{});
 takeAuthHash();
-addEventListener('storage',e=>{if(e.key==='nt.auth'){const n=LS.get('nt.auth',null);if(!n&&AU||n&&AU&&n.uid!==AU.uid||n&&!AU)location.reload();else AU=n}});
+addEventListener('storage',e=>{for(const o of Object.values(WATCHES))if(e.key===o.key&&!o.busy){o.link=LS.get(o.key,null);watchRedraw()}if(e.key==='nt.auth'){const n=LS.get('nt.auth',null);if(!n&&AU||n&&AU&&n.uid!==AU.uid||n&&!AU)location.reload();else AU=n}});
 setTimeout(sync,300);
 setTimeout(()=>flushQueue(),1500);
 watchSoon();
