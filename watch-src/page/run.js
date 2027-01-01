@@ -6,8 +6,8 @@ import { Geolocation, Vibrator, VIBRATOR_SCENE_DURATION_LONG, VIBRATOR_SCENE_DUR
 import { setWakeUpRelaunch, setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, pausePalmScreenOff, resetPalmScreenOff } from '@zos/display'
 import { onKey, offKey, onGesture, offGesture, KEY_SELECT, KEY_BACK, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS } from '@zos/interaction'
 import { K, text, button, rect, circle, show, setText, remove, later } from '../lib/look'
-import { store } from '../lib/store'
-import { fmt, nextIdx, remaining, target, fixFrom, judge } from '../lib/core'
+import { store, queueRun } from '../lib/store'
+import { fmt, nextIdx, remaining, target, fixFrom, judge, openRoute, addToRoute, packRoute } from '../lib/core'
 
 const REST_AFTER = 30000 // then only a dim clock and the next clue, to save the battery
 const GIVE_UP = 25000 // longest wait for GPS after pressing check
@@ -30,6 +30,8 @@ Page(BasePage({
     const S = this.state
     if (hmUI.setStatusBarVisible) hmUI.setStatusBarVisible(false)
     if (!S.R) { replace({ url: 'page/home' }); return }
+    const kept = store.route()
+    S.route = openRoute(kept && kept.id === S.R.id ? kept : null)
     this.vib = new Vibrator()
     this.geo = new Geolocation()
     this.gnss = (i) => { S.sats = i && typeof i.nb_used_satellite === 'number' ? i.nb_used_satellite : null }
@@ -45,6 +47,7 @@ Page(BasePage({
   onDestroy() {
     const S = this.state
     S.gone = true
+    if (S.R && !S.over_) this.keep()
     this.hush()
     if (S.timer) clearInterval(S.timer)
     if (this.geo) { if (this.geo.offGnssChange) this.geo.offGnssChange(this.gnss); this.geo.stop() }
@@ -104,6 +107,7 @@ Page(BasePage({
       }
     } catch (e) { S.err = String(e) }
     S.seen = S.seen.filter((x) => now - x.t < 10000)
+    if (ok && S.mode !== 'bye' && !S.R.end) { addToRoute(S.route, S.seen, now, S.R.start); if (now - (S.kept || 0) > 20000) this.keep() }
     const g = ok ? 'GPS ready' : this.geo.getEnabled && !this.geo.getEnabled() ? 'Location is turned off' : 'Finding GPS…'
     if (g !== S.g) { S.g = g; setText(S.gps, g) }
     if (S.busy) {
@@ -113,6 +117,15 @@ Page(BasePage({
       else if (now - S.busy > S.wait) this.verdict(null)
     } else if (S.mode === 'run' && now - S.touched > REST_AFTER) { S.mode = 'rest'; show(S.rest, true) }
     if (S.mode === 'result' && now > S.resultTo) this.closeResult()
+  },
+
+  // save the route so far
+  keep() {
+    const S = this.state
+    S.kept = Date.now()
+    if (!S.route || !S.route.fresh) return
+    S.route.fresh = false
+    store.setRoute(Object.assign({ id: S.R.id }, packRoute(S.route)))
   },
 
   // ---- buttons ----
@@ -159,6 +172,7 @@ Page(BasePage({
     if (j.verdict === 'yes') {
       const prev = R.punches.length ? R.punches[R.punches.length - 1].t : R.start
       R.punches.push({ i: j.i, t })
+      addToRoute(S.route, S.seen, Date.now(), R.start, true); this.keep()
       const fin = !remaining(R).length
       if (fin) R.end = t
       store.setRun(R)
@@ -211,7 +225,7 @@ Page(BasePage({
     add('Leave, keep running', () => this.leave())
     if (i >= 0 && remaining(S.R).length > 1) add('Skip control ' + (i + 1), () => { S.R.skips.push(i); store.setRun(S.R); this.info(); this.closeMenu() })
     add(sure === 'fin' ? 'Tap again to finish' : 'Finish now', () => { if (sure === 'fin') { S.R.end = Date.now(); store.setRun(S.R); this.finish() } else this.menu('fin') })
-    add(sure === 'bin' ? 'Tap again to discard' : 'Discard run', () => { if (sure === 'bin') { store.setRun(null); replace({ url: 'page/home' }) } else this.menu('bin') }, { color: 0xff8f9c })
+    add(sure === 'bin' ? 'Tap again to discard' : 'Discard run', () => { if (sure === 'bin') { S.over_ = true; store.setRun(null); store.setRoute(null); replace({ url: 'page/home' }) } else this.menu('bin') }, { color: 0xff8f9c })
   },
   // Go to the watch face with the run still going.
   leave() {
@@ -220,7 +234,7 @@ Page(BasePage({
     S.busy = null // leaving drops a check that is still waiting for GPS
     this.hush()
     remove(o); S.mode = 'bye'
-    store.setRun(S.R)
+    store.setRun(S.R); this.keep()
     setWakeUpRelaunch({ relaunch: false }) // or raising your wrist could pull you back in here
     o.push(rect({ x: 0, y: 0, w: 480, h: 480, color: 0x000000 }))
     o.push(text({ x: 50, y: 130, w: 380, h: 60, size: 40, color: K.lilac, text: 'Still running' }))
@@ -229,9 +243,11 @@ Page(BasePage({
   },
   closeMenu() { const S = this.state; remove(S.over); S.mode = 'run'; S.touched = Date.now() },
   finish() {
-    const R = this.state.R
+    const S = this.state, R = S.R
     R.post = 'no'
-    store.setLast(R); store.setRun(null)
+    queueRun(R, packRoute(S.route).s)
+    S.over_ = true
+    store.setLast(R); store.setRun(null); store.setRoute(null)
     replace({ url: 'page/done' })
   },
 }))

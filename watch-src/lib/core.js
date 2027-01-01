@@ -103,3 +103,54 @@ export function splits(R) {
     return s
   })
 }
+
+// ---- the route: points every 10 m or so, kept as short text because the watch has little room ----
+// Each point is lat.lng.seconds as steps from the one before, in base 36, with latitude and longitude in
+// 1/100000 degrees. A ! in front means the watch lost you before that point: Kontour was closed or had no GPS.
+const ROUTE_MAX = 1500, ROUTE_LOST = 30000
+const near = (v) => Math.round(v * 1e5)
+function routeText(p) {
+  let a = 0, b = 0, c = 0
+  return p.map((q) => {
+    const s = (q[3] ? '!' : '') + [q[0] - a, q[1] - b, q[2] - c].map((v) => v.toString(36)).join('.')
+    a = q[0]; b = q[1]; c = q[2]
+    return s
+  }).join('_')
+}
+export function readRoute(s) {
+  let a = 0, b = 0, c = 0
+  return !s ? [] : s.split('_').map((x) => {
+    const gap = x[0] === '!', q = (gap ? x.slice(1) : x).split('.').map((v) => parseInt(v, 36))
+    a += q[0]; b += q[1]; c += q[2]
+    return gap ? [a, b, c, 1] : [a, b, c]
+  })
+}
+// kept = what was saved for this run, if it was already going
+export const openRoute = (kept) => ({ p: readRoute(kept && kept.s), step: (kept && kept.step) || 10, seen: 0, fresh: false })
+export const packRoute = (T) => ({ step: T.step, s: routeText(T.p) })
+// Called twice a second with the positions of the last few seconds. `force` is for reaching a control.
+export function addToRoute(T, seen, now, start, force) {
+  const s = seen.filter((x) => now - x.t <= 2500)
+  if (s.length < 3) return false
+  const lat = s.reduce((a, x) => a + x.lat, 0) / s.length, lng = s.reduce((a, x) => a + x.lng, 0) / s.length
+  if (s.some((x) => dist(lat, lng, x.lat, x.lng) > 25)) return false // jumping about
+  const last = T.p[T.p.length - 1], sec = Math.max(last ? last[2] : 0, Math.round((now - start) / 1000)), lost = !!last && now - T.seen > ROUTE_LOST
+  if (last && !lost) {
+    const d = dist(last[0] / 1e5, last[1] / 1e5, lat, lng)
+    if (d > 15 * Math.max(1, sec - last[2]) + 10) return false // faster than anyone runs
+    T.seen = now
+    if (d < (force ? 2 : T.step)) return false
+  }
+  T.seen = now; T.fresh = true
+  T.p.push(lost ? [near(lat), near(lng), sec, 1] : [near(lat), near(lng), sec])
+  if (T.p.length > ROUTE_MAX) { // a long run: drop every second point and space them wider
+    T.p = T.p.filter((q, i) => i % 2 === 0 || q[3] || (T.p[i + 1] && T.p[i + 1][3]) || i === T.p.length - 1)
+    T.step *= 2
+  }
+  return true
+}
+// What goes to Kontour for the finish page. It isn't the leaderboard post, which you choose to make.
+export const runOf = (R, route) => ({
+  id: R.id, key: R.course.key, start: R.start, end: R.end, punches: R.punches, skips: R.skips, misses: Math.min(999, R.misses || 0),
+  course: { name: R.course.name, ordered: R.course.ordered, radius: R.course.radius, cps: R.course.cps, start: R.course.start || null }, route: route || '',
+})

@@ -5,7 +5,7 @@ import { replace } from '@zos/router'
 import { setWakeUpRelaunch } from '@zos/display'
 import { Geolocation } from '@zos/sensor'
 import { K, text, button, remove, setText } from '../lib/look'
-import { store, flush } from '../lib/store'
+import { store, flush, queueRun } from '../lib/store'
 import { km, lengthOf } from '../lib/core'
 
 Page(BasePage({
@@ -42,6 +42,8 @@ Page(BasePage({
       store.setCourses(a.courses || []); store.setRunner(a.runner || ''); store.setLink({ code: a.code || '', linked: !!a.linked })
       // no code and no explanation means the Zepp app is still running an older phone half
       S.msg = a.note || (a.code ? '' : 'Phone part is out of date. Delete Kontour, then install it again.')
+      const l = store.last()
+      if (l && l.end && !l.up) { queueRun(l, ''); store.setLast(l) } // finished before this version sent runs
       await flush(this)
     } catch (e) { S.msg = store.courses().length ? 'Phone not in reach. Saved courses still work.' : 'Can’t reach your phone. Open the Zepp app on it, then tap Refresh.' }
     if (!S.dead) this.draw()
@@ -51,7 +53,7 @@ Page(BasePage({
     S.gpsT = null
     remove(w)
     if (S.pick) return this.drawPick()
-    const cs = store.courses(), L = store.link(), n = store.pending().length
+    const cs = store.courses(), L = store.link(), n = new Set(store.pending().map((r) => r.run_id).concat(store.out().map((r) => r.id))).size
     w.push(hmUI.createWidget(hmUI.widget.IMG, { x: px(204), y: px(34), src: 'img/mark.png' }))
     let y = 118
     if (!cs.length && !L.linked) {
@@ -70,11 +72,11 @@ Page(BasePage({
       }
       y += 6
     }
-    if (n) { w.push(text({ x: 50, y, w: 380, h: 40, size: 24, color: K.clay, text: n + (n > 1 ? ' results' : ' result') + ' waiting for your phone' })); y += 46 }
+    if (n) { w.push(text({ x: 50, y, w: 380, h: 40, size: 24, color: K.clay, text: n + (n > 1 ? ' runs' : ' run') + ' waiting for your phone' })); y += 46 }
     w.push(button({ x: 130, y, w: 220, h: 72, text: 'Refresh', size: 28, tap: () => this.refresh() }))
     y += 82
     w.push(text({ x: 70, y, w: 340, h: 70, size: 22, color: K.grey, wrap: true, text: S.msg }))
-    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.2.0' }))
+    w.push(text({ x: 140, y: y + 72, w: 200, h: 30, size: 20, color: K.grey, text: 'Version 1.4.0' }))
     // room to scroll the last line clear of the round edge
     w.push(text({ x: 0, y: y + 108, w: 480, h: 70, size: 20, text: '' }))
   },
