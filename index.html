@@ -167,6 +167,51 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .runs .rr{text-align:right}
 .runs li:has(.runb){padding:0}
 .runb{display:flex;justify-content:space-between;gap:12px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer}
+/* Finish page: switch to the one-screen view, and wrong checks */
+.seg{display:flex;gap:4px;padding:4px;margin-bottom:16px;border-radius:10px;background:rgba(255,244,220,.13)}
+.seg button{flex:1;min-height:44px;border:0;border-radius:7px;background:none;color:var(--snow);font-weight:700;font-size:16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--snow);color:var(--deep)}
+.rhero .rwhen{margin:-8px 20px 12px;font-size:15px;color:#cfe0dc}
+.wx{width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);font:800 13px/22px var(--f);text-align:center}
+.wx.on{outline:4px solid rgba(200,16,46,.4)}
+.wlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.wlist button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--rule);text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.wlist button[aria-pressed=true]{background:#fbe9ec}
+.wlist .wx{flex:none;box-shadow:none;border-color:transparent}
+.wlist span:nth-child(2){flex:1;line-height:1.3}
+.wlist small{display:block;font-size:14px;color:var(--ink2)}
+.bad{color:var(--bad);font-weight:700}
+/* One screen, made for a screenshot. The gap in the middle lets the map behind show through. */
+.pc{position:absolute;inset:0;height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--snow);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
+.pc .hd,.pc .ft{background:var(--deep);padding:0 18px}
+.pc .hd{padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:12px}
+.pc .hd>div{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.pc .hd svg{border-radius:6px}
+.pc .hd span{margin-left:auto;font-size:14px;font-weight:600;letter-spacing:0;color:#cfe0dc}
+.pc h1{margin-top:8px;font-size:25px;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#cmap{flex:1;min-height:0}
+.pc .ft{padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+.pc .tt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-top:20px}
+.pc .tt b{font-size:58px;font-weight:900;line-height:.86;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.pc .tt span{text-align:right;font-size:16px;font-weight:700;line-height:1.2;color:#f6b93b}
+.pc #prof{margin:12px -18px 0;pointer-events:none}
+.pc #prof:empty{display:none}
+.pc #prof svg{height:96px}
+.pc dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin:12px 0 0}
+.pc dt{font-size:13px;line-height:1.2;color:#cfe0dc}
+.pc dd{margin:0;font-size:clamp(16px,5vw,20px);font-weight:800;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pc .lg{display:flex;align-items:flex-end;gap:3px;margin-top:12px}
+.pc .lg div{flex:1;text-align:center;font-size:12px;line-height:1.3;font-weight:700;font-variant-numeric:tabular-nums}
+.pc .lg i{display:block;background:#5ea54a;border-radius:2px 2px 0 0}
+.pc .lg .slow i{background:#ef7f35}
+.pc.s1 .more,.pc.s2 .lg,.pc.s3 #prof{display:none}
+.pc.s3 .tt b{font-size:46px}
+.pcb{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;transition:opacity .2s}
+.pcb .ibtn{color:var(--ink)}
+.pcb p{margin:0;padding:10px 14px;border-radius:8px;background:rgba(11,52,66,.9);color:var(--snow);font-size:14px;line-height:1.35;max-width:230px}
+.pc.clean .pcb{opacity:0;pointer-events:none}
+body[data-view=card] #map{left:var(--cl,0)!important;top:var(--ct,0)!important;width:var(--cw,100%);height:var(--ch,50%)!important;right:auto;bottom:auto}
+body[data-view=card] .leaflet-control-zoom,body[data-view=card] .leaflet-control-scale{display:none}
 /* Past activities */
 .acts-top{margin-bottom:18px}
 .acts-top+.htitle{margin-bottom:0}
@@ -344,6 +389,7 @@ body[data-view=home] #map,body[data-view=acts] #map{visibility:visible}
 .namein{font-size:17px}
 .qr{width:300px}
 #toast{top:auto;bottom:28px;left:calc(50% + var(--panel)/2)}
+.pc{inset:0 auto auto 50%;width:min(470px,64vh);transform:translateX(-50%);box-shadow:0 0 0 100vmax var(--forest)}
 body[data-view=edit] .leaflet-grab{cursor:crosshair}
 body[data-view=edit] .leaflet-dragging .leaflet-grab{cursor:grabbing}
 }
@@ -372,7 +418,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='39';
+const VERSION='40';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -400,7 +446,7 @@ function markStart(){
 function saveC(){markStart();C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
 const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
-function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length)h.track=[]});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
+function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length){keepWrong(h);h.track=[]}});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
 let V=null; // the finished run being viewed
 let fromActs=false,actsN=40,actsTop=0; // the finish page was opened from the activities list; rows shown; where the list was scrolled to
 const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],needStart:true,created:Date.now()});
@@ -520,7 +566,7 @@ function drawPins(){
 }
 function drawCourse(){
   if(m3)draw3();
-  if(view!=='result')dotOff();
+  const ran=view==='result'||view==='card';if(view!=='result')dotOff();
   courseLayer.clearLayers();trackLayer.clearLayers();
   if(view==='area'){drawPins();drawAreas();showMe();return}
   if(view==='find'){drawFound();showMe();return}
@@ -528,7 +574,7 @@ function drawCourse(){
   if(!C||view==='home'){if(view==='home'&&wide())drawPins();showMe();return}
   if(view==='edit'&&!navigator.onLine)drawAreas();
   drawGuide();
-  const ed=view==='edit',RR=view==='result'?V:view==='run'?R:null,n=C.cps.length;
+  const ed=view==='edit',RR=ran?V:view==='run'?R:null,n=C.cps.length;
   const done=new Set(RR?RR.punches.map(p=>p.i):[]);
   if(ed)C.cps.forEach(c=>L.circle([c.lat,c.lng],{radius:C.radius,color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer));
   if(ed&&C.start)L.circle([C.start.lat,C.start.lng],{radius:startZone(C),color:'#a3238e',weight:1,dashArray:'4 5',fillOpacity:.06,interactive:false}).addTo(courseLayer);
@@ -551,7 +597,7 @@ function drawCourse(){
     const k=L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:PLUS,iconSize:[40,40],iconAnchor:[20,20]}),draggable:true,keyboard:false,title:midTitle(m.i),zIndexOffset:-500}).addTo(courseLayer);
     k.on('click',e=>{L.DomEvent.stop(e);insertCtl(m.i,m.lat,m.lng)});k.on('dragend',()=>{const c=k.getLatLng();insertCtl(m.i,c.lat,c.lng)});
   });
-  if(view==='result')drawRoute();
+  if(ran){drawRoute();drawWrong()}
   else if(RR&&RR.showPos&&RR.track.length>1)L.polyline(RR.track.map(t=>[t[0],t[1]]),{color:'#1565d8',weight:4,opacity:.85,interactive:false}).addTo(trackLayer);
   showMe();
 }
@@ -707,7 +753,7 @@ function fitCourse(){
   if(view==='find'){drawCourse();return}
   if(view==='home'){const q=lib.flatMap(allPts);if(wide()&&q.length)map.fitBounds(L.latLngBounds(q.map(p=>[p.lat,p.lng])),{padding:[60,60],maxZoom:15,animate:false});drawCourse();return}
   if(view==='acts'){fitActs();return}
-  if(view==='result'&&C){fitRun();drawCourse();return}
+  if((view==='result'||view==='card')&&C){fitRun();drawCourse();return}
   if(C&&allPts(C).length){const q=allPts(C),b=L.latLngBounds(q.map(c=>[c.lat,c.lng]));if(q.length===1)map.setView(b.getCenter(),16,{animate:false});else map.fitBounds(b,{padding:[46,46],maxZoom:16,animate:false})}
   else if(C&&C.guide)fitGuide();
   else if(last)map.setView([last.lat,last.lng],15);
@@ -795,16 +841,17 @@ screen.addEventListener('scroll',()=>{peekOff();const b=peekRow({target:document
 addEventListener('keydown',e=>{if(e.key==='Escape')peekOff()});
 
 // ================= views =================
-function go(v,o={}){close3();if(v==='result')legSel=-1;else fromActs=false;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
+function go(v,o={}){close3();if(v==='result'||v==='card'){legSel=-1;wrongSel=-1}else fromActs=false;view=v;document.body.dataset.view=v;sel=-1;barSig='';closeSheet();render();if(o.fit)fitCourse()}
 function render(){
   peekOff();
-  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():resultHTML();
+  screen.innerHTML=view==='home'?homeHTML():view==='course'?courseHTML():view==='edit'?editHTML():view==='run'?runHTML():view==='area'?areaHTML():view==='find'?findHTML():view==='found'?foundHTML():view==='acts'?actsHTML():view==='card'?cardHTML():resultHTML();
   if(view==='edit')editBar();
   if(view==='run')runUpdate(true);
   if(view==='area')areaInfo();
   sizeMap();drawCourse();
   if(view==='course'||view==='found')loadBoard('#lbmini',5);
   if(view==='find')findList();
+  if(view==='card'){placeCard();runHeights()}
   if(view==='result'){drawProf();runHeights();loadBoard('#lbres',20)}
 }
 function sizeMap(){size2();const a=$('#map').style,b=$('#map3').style;b.top=a.top;b.bottom=a.bottom}
@@ -821,7 +868,7 @@ function size2(){
   else{if(mp.style.top||mp.style.bottom){mp.style.top='';mp.style.bottom=''}map.invalidateSize({pan:false})}
 }
 wideQ.addEventListener('change',()=>{if(m3&&!can3())close3();render();fitCourse()});
-addEventListener('resize',()=>{if(view==='result')drawProf();if(view!=='home'||wide()){sizeMap();drawCourse()}});
+addEventListener('resize',()=>{if(view==='card'){placeCard();fitCourse();return}if(view==='result')drawProf();if(view!=='home'||wide()){sizeMap();drawCourse()}});
 
 // ---------- Courses ----------
 function homeHTML(){
@@ -990,7 +1037,7 @@ async function startRun(b){
     last=fix;const t=startCheck(c,fix.lat,fix.lng,fix.acc);if(t){no(t);return}
   }
   C=c;stopWatch();const now=Date.now();
-  R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start,atStart:!!fix,punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
+  R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start,atStart:!!fix,punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,wrong:[],mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
   saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'At the start. Your clock starts when you leave.':'Waiting for GPS…';
   if(pm==='auto'){startWatch();wake()}
   go('run',{fit:true});
@@ -1097,7 +1144,7 @@ async function checkHere(){
     last={lat,lng,acc:accuracy,t};R.track.push([+lat.toFixed(6),+lng.toFixed(6),t]);
     const j=judge(lat,lng,accuracy);
     if(j.verdict==='yes'){status=`Control ${j.i+1} found.`;punch(j.i,t)}
-    else if(j.verdict==='no'){R.misses=(R.misses||0)+1;R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(j.near)?'About '+km(j.near)+' away':'Keep looking'],true)}
+    else if(j.verdict==='no'){R.misses=(R.misses||0)+1;if(R.wrong)R.wrong.push([+lat.toFixed(6),+lng.toFixed(6),t,j.i]);R.lastMiss=true;status=`Not at a control. ${R.misses} wrong check${R.misses===1?'':'s'} so far.`;beep([[392,.15],[262,.3]]);try{navigator.vibrate?.(500)}catch(e){}flash('Not here',[R.hint&&isFinite(j.near)?'About '+km(j.near)+' away':'Keep looking'],true)}
     else{status=`GPS only good to ±${Math.round(accuracy)} m, so that check didn’t count.`;beep([[523,.12],[523,.12]]);flash(accuracy>Math.max(40,C.radius*2)?'GPS too weak':'Too close to call',[`GPS ±${Math.round(accuracy)} m`,'Not counted. Try again in the open'],'unsure')}
     saveRun();
   }catch(e){status=e.message;flash('No GPS fix',[e.message],'unsure')}
@@ -1108,6 +1155,7 @@ function finishRun(){
   stopWatch();try{wl?.release()}catch(e){}wl=null;
   const c=JSON.parse(JSON.stringify({id:C.id,name:C.name,ordered:C.ordered,radius:C.radius,cps:C.cps,...(C.start?{start:C.start}:{})}));
   V={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end||Date.now(),found:R.punches.length,total:c.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false,punches:R.punches,skips:R.skips||[],track:R.track,course:c};
+  if(V.mode==='check'){if(R.wrong&&R.wrong.length===V.misses)V.wrong=R.wrong;else keepWrong(V)}
   V.dist=trackLen();V.st=runStats(V);hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
 }
 
@@ -1188,7 +1236,64 @@ addEventListener('online',()=>{if(view==='acts')fillClimb()});
 // v.st keeps the numbers worked out from the route, because the route itself is dropped from older runs:
 // {dist, still, legs:[{i,t0,t1,dist,line,up,down}], up, down, hi, prof:[[metres along, height]]}. Heights join later.
 // Check button runs only know where you checked, so everything about them is "at least".
-let legSel=-1,replayT=null;
+let legSel=-1,replayT=null,wrongSel=-1;
+// ---- wrong checks ----
+// v.wrong=[[lat,lng,time,control being looked for]]. Phone runs from before version 40 didn't keep it, but the places checked
+// are their route, so the wrong ones are the checks that found nothing, furthest out first as weak-GPS checks are in there too.
+function keepWrong(v){
+  const T=v.track||[],c=v.course;if(v.wrong||v.mode!=='check'||v.via||!c||!v.punches||!(T.length||!v.misses))return false;
+  const pt=new Set(v.punches.map(p=>p.t)),sk=v.skips||[],q=[];
+  for(const[la,ln,t]of T){
+    if(pt.has(t)||t<=v.start)continue;const got=new Set(v.punches.filter(p=>p.t<t).map(p=>p.i));let k=c.cps.map((_,i)=>i).filter(i=>!got.has(i));
+    if(c.ordered){const n=k.findIndex(i=>!sk.includes(i));k=k.slice(0,n<0?k.length:n+1)}
+    let i=-1,d=Infinity;for(const j of k){const e=dist(la,ln,c.cps[j].lat,c.cps[j].lng);if(e<d){d=e;i=j}}
+    if(d>c.radius&&i>=0)q.push([d,[la,ln,t,i]]);
+  }
+  v.wrong=q.sort((a,b)=>b[0]-a[0]).slice(0,v.misses||0).map(x=>x[1]).sort((a,b)=>a[2]-b[2]);return true;
+}
+const wrongIn=l=>(V.wrong||[]).filter(w=>w[2]>l.t0&&w[2]<=l.t1).length;
+function drawWrong(){
+  (V.wrong||[]).forEach((w,k)=>{const on=k===wrongSel;L.marker([w[0],w[1]],{icon:L.divIcon({className:'',html:`<div class="wx${on?' on':''}">${k+1}</div>`,iconSize:[26,26]}),title:'Wrong check '+(k+1),keyboard:false,interactive:view==='result',zIndexOffset:on?1500:500}).on('click',e=>{L.DomEvent.stop(e);pickWrong(k)}).addTo(trackLayer)});
+}
+function pickWrong(k){
+  dotOff();if(legSel>=0)pickLeg(legSel);wrongSel=wrongSel===k?-1:k;const w=V.wrong[wrongSel];
+  document.querySelectorAll('.wlist button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===wrongSel));
+  if(w){const c=C.cps[w[3]],q=[[w[0],w[1]]];if(c)q.push([c.lat,c.lng]);map.fitBounds(L.latLngBounds(q),{paddingTopLeft:[60,80],paddingBottomRight:[60,60],maxZoom:16,animate:false})}else fitRun();
+  drawCourse();
+}
+function wrongHTML(){
+  if(V.mode!=='check')return '';const W=V.wrong||[],n=V.misses||0,lost=n-W.length;
+  return `<h2 class="sec">Wrong checks</h2>${n?'':'<p class="note" style="font-size:16px">None. Every check was at a control.</p>'}${W.length?`<ul class="wlist">${W.map((w,k)=>{const c=C.cps[w[3]];return `<li><button data-a="wrong" data-i="${k}" aria-pressed="${k===wrongSel}"><span class="wx">${k+1}</span><span>${c?`${km(dist(w[0],w[1],c.lat,c.lng))} from control ${w[3]+1}`:'Not at a control'}<small>${c&&c.note?esc(c.note)+', ':''}${fmt(w[2]-V.start)} into your run</small></span></button></li>`}).join('')}</ul><p class="note" style="margin-top:8px">Tap one to see it on the map.</p>`:''}${lost>0?`<p class="note" style="margin-top:8px">${V.via?`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} wasn’t saved. The watch keeps it from watch app version 1.5.0.`:`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} isn’t on this device.`}</p>`:''}`;
+}
+const runWhen=v=>{const t=x=>new Date(x).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});return `${new Date(v.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}, ${t(v.start)} to ${t(v.end)}`};
+const runBy=v=>VIA[v.via]?VIA[v.via]:v.mode==='check'?'Check button':'Automatic check-in';
+const segHTML=card=>`<div class="seg" role="group" aria-label="View"><button data-a="details" aria-pressed="${!card}">Details</button><button data-a="card" aria-pressed="${card}">One screen</button></div>`;
+// ---- one screen ----
+// Everything about a run that fits on one screen, to take a screenshot of. Smaller screens leave out more.
+let cardT=0;
+function cardHTML(){
+  if(!V.st)V.st=runStats(V);
+  const s=V.st,chk=noRoute(V),x=extra(),h=s.up!=null,p=!chk&&s.dist&&pace(V.end-V.start,s.dist),all=V.punches.length===C.cps.length,o=[],L_=s.legs.filter(l=>l.i>=0);
+  const add=(k,v)=>o.push([k,v]);
+  if(s.dist!=null)add('Distance',km(s.dist)+(chk?'+':''));if(h)add('Climb',ht(s.up)+(chk?'+':''));if(p)add('Pace per km',p);
+  if(V.mode==='check')add('Wrong checks',V.misses||0);if(x)add('Extra distance',km(x.m));if(s.still!=null&&!chk&&!s.gap)add('Moving time',fmt(V.end-V.start-s.still));
+  if(h){add('Descent',ht(s.down)+(chk?'+':''));add('Highest point',ht(s.hi))}if(!V.via)add('Peeks',V.peeks);if(L_.length>1)add('Fastest leg',fmt(Math.min(...L_.map(l=>l.t1-l.t0))));
+  const dl=(q,c)=>q.length?`<dl class="${c}">${q.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`:'';
+  const mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),lab=L_.length<=8&&mx<36e5;
+  return `<div class="pc" data-a="cardTap"><div class="hd"><div>${LOGO(28)}Kontour<span>${new Date(V.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span></div><h1>${esc(C.name)}</h1></div>
+  <div id="cmap"></div>
+  <div class="ft"><div class="tt"><b>${fmt(V.end-V.start)}</b><span>${all?'All '+C.cps.length+' controls':V.punches.length+' of '+C.cps.length+' controls'}</span></div>
+  <div id="prof" data-h="96"></div>${dl(o.slice(0,6),'')}${dl(o.slice(6,9),'more')}
+  ${L_.length>1&&L_.length<=30?`<div class="lg" role="img" aria-label="Time for each leg">${L_.map(l=>{const t=l.t1-l.t0;return `<div class="${t===mx?'slow':''}">${lab?fmt(t):''}<i style="height:${Math.max(3,Math.round(t/mx*30))}px"></i>${L_.length<=18?l.i+1:''}</div>`}).join('')}</div>`:''}</div>
+  <div class="pcb"><button class="ibtn" data-a="details">Details</button><p>Take a screenshot. Tap the screen to show or hide this.</p></div></div>`;
+}
+function placeCard(){
+  const c=$('.pc'),m=$('#cmap');if(!c)return;c.classList.remove('s1','s2','s3');drawProf();
+  const want=Math.max(165,c.clientHeight*.3);for(const k of['s1','s2','s3']){if(m.clientHeight>=want)break;c.classList.add(k)}
+  const b=m.getBoundingClientRect(),st=document.body.style;[['--cl',b.left],['--ct',b.top],['--cw',b.width],['--ch',b.height]].forEach(([k,v])=>st.setProperty(k,v+'px'));
+  $('.pcb').style.top=b.top+'px';map.invalidateSize({pan:false});
+}
+function cardHide(){clearTimeout(cardT);cardT=setTimeout(()=>{const c=$('.pc');if(c)c.classList.add('clean')},3500)}
 const cum=T=>{const o=[0];for(let i=1;i<T.length;i++)o.push(o[i-1]+dist(T[i-1][0],T[i-1][1],T[i][0],T[i][1]));return o};
 // read ys at x, where xs only ever goes up
 function lerp(xs,ys,x){
@@ -1258,11 +1363,12 @@ async function runHeights(){
   Object.defineProperty(v,'hBusy',{value:true,configurable:true,enumerable:false});let r;
   try{r=await addHeights(v,v.st)?'':'none'}catch(e){r='wait'}
   delete v.hBusy;if(!r&&hist.includes(v)&&hist.indexOf(v)<15)saveHist();
+  if(view==='card'&&V===v&&!r){const k=$('.pc').classList.contains('clean');render();if(k)$('.pc').classList.add('clean');fitCourse()}
   if(view!=='result'||V!==v)return;heightMsg=r==='none'?'No height data for this route.':r?'Climb will fill in when you have signal.':'';
   $('#rstats').innerHTML=statsHTML();$('#rlegs').innerHTML=legsHTML();drawProf();
 }
 let heightMsg='';
-addEventListener('online',()=>{if(view==='result')runHeights()});
+addEventListener('online',()=>{if(view==='result'||view==='card')runHeights()});
 
 const pace=(ms,m)=>m>=20?fmt(ms/m*1000):null,ht=m=>nice(Math.round(m))+' m';
 const legName=l=>l.i<0?'After the last control':C.cps[l.i].note?esc(C.cps[l.i].note):'Control '+(l.i+1);
@@ -1280,10 +1386,14 @@ function statsHTML(){
   if(h){add('Climb',ht(s.up));add('Descent',ht(s.down))}
   if(p)add('Pace per km',p);
   if(x)add('Extra distance',km(x.m));
-  if(s.still!=null&&!chk)add('Standing still',s.still<15000?'None':fmt(s.still));
+  if(!chk&&s.dist>=20)add('Average speed',(s.dist/(V.end-V.start)*3600).toFixed(1)+' km/h');
+  if(s.still!=null&&!chk){if(!s.gap)add('Moving time',fmt(V.end-V.start-s.still));add('Standing still',s.still<15000?'None':fmt(s.still))}
+  if(s.gap)add('No GPS',fmt(s.gap));
   add('Controls',`${V.punches.length} of ${C.cps.length}`);
   if(V.mode==='check')add('Wrong checks',V.misses||0);
-  if(!V.via)add('Peeks',V.peeks);if(h)add('Highest point',ht(s.hi));
+  if(!V.via)add('Peeks',V.peeks);if(h){add('Highest point',ht(s.hi));if(s.prof)add('Lowest point',ht(Math.min(...s.prof.map(p=>p[1]))))}
+  if(V.punches.length)add('Time per control',fmt((Math.max(...V.punches.map(p=>p.t))-V.start)/V.punches.length));
+  {const q=hist.filter(h=>h.key===V.key&&h.found===h.total);if(V.found===V.total&&q.length>1)add('Among your runs',`${q.filter(h=>h.end-h.start<V.end-V.start).length+1} of ${q.length}`)}
   return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${s.gap?`<p class="note" style="margin-top:6px">The watch lost track of you for ${fmt(s.gap)}, while Kontour was closed or had no GPS. Your route goes straight across those gaps, so you went further than this.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}`;
 }
 function legsHTML(){
@@ -1292,7 +1402,7 @@ function legsHTML(){
   if(d&&!chk){tag('Fastest pace',l=>l.dist>=20?l.dist/(l.t1-l.t0):null,0);tag('Straightest',l=>l.line>=50&&l.dist!=null?-l.dist/l.line:null,-9)}
   if(h)tag('Most climb',l=>l.up,5);
   const rows=L_.map((l,k)=>{const ms=l.t1-l.t0,p=d&&!chk&&pace(ms,l.dist),e=l.line&&l.dist!=null&&!chk?Math.round((l.dist/l.line-1)*100):null;
-    return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':l.i+1}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${p?`<small>${p} per km</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
+    return `<tr data-a="leg" data-i="${k}" class="${k===legSel?'on':''}"><td class="sn">${l.i<0?'':l.i+1}</td><td class="l"><button class="legb" data-a="leg" data-i="${k}" aria-pressed="${k===legSel}">${legName(l)}</button>${p?`<small>${p} per km</small>`:''}${wrongIn(l)?`<small class="bad">${wrongIn(l)} wrong check${wrongIn(l)===1?'':'s'}</small>`:''}${(tags.get(l)||[]).map(t=>`<span class="tag">${t}</span>`).join('')}<span class="lbar${L_.length>1&&ms===mx?' slow':''}" style="width:${Math.max(2,Math.round(ms/mx*100))}%"></span></td><td class="lg">${fmt(ms)}<small>${fmt(l.t1-V.start)}</small></td>${d?`<td>${l.dist==null?'–':km(l.dist)}<small>${e==null?'':e>0?'+'+e+'%':'Direct'}</small></td>`:''}${h?l.up==null?'<td>–</td>':`<td>↑ ${ht(l.up)}<small>↓ ${ht(l.down)}</small></td>`:''}</tr>`});
   C.cps.forEach((c,i)=>{if(!V.punches.some(p=>p.i===i))rows.push(`<tr class="miss"><td class="sn">${i+1}</td><td class="l">${legName({i})}</td><td colspan="${1+d+h}">${(V.skips||[]).includes(i)?'Skipped':'Missed'}</td></tr>`)});
   const map_=V.track.length>1;
   return `<table class="tbl legs"><thead><tr><th></th><th class="l">Control</th><th>Time<small>total</small></th>${d?`<th>Distance<small>${chk?'at least':'extra'}</small></th>`:''}${h?'<th>Climb<small>descent</small></th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note" style="margin-top:8px">${map_?'Tap a leg to see it on the map. ':V.via&&!V.route?'The watch has no route for this run. ':'The route for this run is no longer stored. '}${L_.length>1?'Longer bar, longer time. The slowest is purple.':''}</p>`;
@@ -1302,13 +1412,14 @@ function resultHTML(){
   const all=V.punches.length===C.cps.length,best=bestLine();
   return `<div class="topfloat">${fromActs?'<button class="ibtn" data-a="actsBack">Activities</button>':'<button class="ibtn" data-a="toCourse">Course</button>'}<button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
-  <section class="rhero"><p class="rlabel">${all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1>
+  <section class="rhero">${segHTML(false)}<p class="rlabel">${all?'Course complete':'Run ended'}</p><h1 class="rname">${esc(C.name)}</h1><p class="rwhen">${runWhen(V)}<br>${runBy(V)}</p>
   <div class="bigtime">${fmt(V.end-V.start)}</div>${best?`<p class="rbest">${best}</p>`:''}
   <div id="prof"></div>
   <div class="rread"><span id="rread"></span>${V.track.length>2&&!noRoute(V)?'<button class="btn" data-a="replay" id="rplay">Replay</button>':''}</div></section>
   <div id="rstats">${statsHTML()}</div>
   <div id="post" style="margin-top:18px">${postHTML()}</div>
   <h2 class="sec">Leg by leg</h2><div id="rlegs">${legsHTML()}</div>
+  ${wrongHTML()}
   <h2 class="sec">Leaderboard</h2><div id="lbres" class="note">Loading…</div>
   <div class="acts three" style="margin-top:18px"><button class="btn quiet" data-a="copyres">Copy result</button><button class="btn quiet" data-a="gpx">Save GPX</button><button class="btn quiet" data-a="startSheet">Run again</button></div>
   ${fromActs?'<button class="btn wide quiet" style="margin-top:10px" data-a="toCourse">Open course</button>':''}<button class="btn wide" style="margin-top:10px" data-a="${fromActs?'actsBack':'toCourse'}">Done</button>
@@ -1318,7 +1429,7 @@ const readout=t=>{const e=$('#rread');if(e)e.textContent=t||heightMsg||(V.st.pro
 // Height along the route, coloured in height bands, with the controls marked where they were found
 function drawProf(){
   const el=$('#prof');if(!el)return;readout();const s=V.st,P=s.prof;if(!P){el.innerHTML='';return}
-  const w=el.clientWidth||innerWidth,H=150,top=40,tot=P[P.length-1][0]||1,hs=P.map(p=>p[1]),lo0=Math.min(...hs),hi=Math.max(...hs),span=Math.max(40,(hi-lo0)*1.18),lo=hi-span;
+  const w=el.clientWidth||el.closest('.pc')?.clientWidth||innerWidth,H=+el.dataset.h||150,top=H<150?30:40,tot=P[P.length-1][0]||1,hs=P.map(p=>p[1]),lo0=Math.min(...hs),hi=Math.max(...hs),span=Math.max(40,(hi-lo0)*1.18),lo=hi-span;
   const x=d=>d/tot*w,y=h=>top+(hi-h)/span*(H-top),col=['#ef7f35','#f6b93b','#c3c93f','#5ea54a','#1c7a6c'];
   const line=P.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L');
   let d=0,lx=-99;const marks=s.legs.map(l=>{d+=l.dist||0;if(l.i<0)return '';const X=Math.min(w-10,Math.max(10,x(d))),yy=y(lerp(P.map(p=>p[0]),hs,d)),t=X-lx>=18||l===s.legs[s.legs.length-1]&&X-lx>=10;if(t)lx=X;
@@ -1344,9 +1455,9 @@ function replay(){
   const f=n=>{if(view!=='result'||V!==v){dotOff();return}const k=Math.min(1,Math.max(0,(n-t0)/15000)),t=v.start+k*(v.end-v.start);showAt(lerp(ts,D,t),t);if(k<1)replayT=requestAnimationFrame(f);else{dotOff();readout()}};
   replayT=requestAnimationFrame(f);
 }
-{const on=e=>{const p=e.target.closest&&e.target.closest('#prof');if(!p||!V||!V.st.prof)return;if(replayT)dotOff();const b=p.getBoundingClientRect();showAt(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*V.st.dist)};
+{const on=e=>{const p=e.target.closest&&e.target.closest('#prof');if(!p||!V||!V.st.prof||view!=='result')return;if(replayT)dotOff();const b=p.getBoundingClientRect();showAt(Math.min(1,Math.max(0,(e.clientX-b.left)/b.width))*V.st.dist)};
 document.addEventListener('pointerdown',on);document.addEventListener('pointermove',on);
-document.addEventListener('pointerout',e=>{const p=e.target.closest&&e.target.closest('#prof');if(p&&!p.contains(e.relatedTarget)&&!replayT){dotOff();readout()}})}
+document.addEventListener('pointerout',e=>{const p=e.target.closest&&e.target.closest('#prof');if(p&&!p.contains(e.relatedTarget)&&!replayT&&view==='result'){dotOff();readout()}})}
 // the part of the route between two times
 function routePart(t0,t1){const T=V.track,ts=T.map(t=>t[2]),at=t=>[lerp(ts,T.map(p=>p[0]),t),lerp(ts,T.map(p=>p[1]),t)];return[at(t0),...T.filter(p=>p[2]>t0&&p[2]<t1).map(p=>[p[0],p[1]]),at(t1)]}
 function drawRoute(){
@@ -1358,10 +1469,10 @@ function fitRun(){
   const l=V.st&&V.st.legs[legSel],q=[];
   if(l&&V.track.length>1){q.push(...routePart(l.t0,l.t1));const k=V.st.legs.indexOf(l),a=k?C.cps[V.st.legs[k-1].i]:C.start,b=C.cps[l.i];for(const p of[a,b])if(p)q.push([p.lat,p.lng])}
   else q.push(...allPts(C).map(p=>[p.lat,p.lng]),...V.track.map(t=>[t[0],t[1]]));
-  if(q.length)map.fitBounds(L.latLngBounds(q),{paddingTopLeft:[36,64],paddingBottomRight:[36,36],maxZoom:17,animate:false});
+  if(q.length)map.fitBounds(L.latLngBounds(q),{paddingTopLeft:view==='card'?[26,34]:[36,64],paddingBottomRight:[36,36],maxZoom:17,animate:false});
 }
 function pickLeg(k){
-  if(V.track.length<2)return;dotOff();legSel=legSel===k?-1:k;
+  if(V.track.length<2)return;dotOff();if(wrongSel>=0){wrongSel=-1;document.querySelectorAll('.wlist button').forEach(b=>b.setAttribute('aria-pressed',false))}legSel=legSel===k?-1:k;
   document.querySelectorAll('#rlegs tr[data-a]').forEach(r=>{const on=+r.dataset.i===legSel;r.classList.toggle('on',on);r.querySelector('.legb').setAttribute('aria-pressed',on)});
   drawProf();fitRun();drawCourse();
 }
@@ -1865,6 +1976,8 @@ function runFromWatch(r,via){
   const seen=new Set(),punches=r.punches.filter(p=>p&&Number.isInteger(p.i)&&p.i>=0&&p.i<cps.length&&num(p.t)&&!seen.has(p.i)&&seen.add(p.i)).map(p=>({i:p.i,t:p.t})),track=readRoute(r.route,r.start),route=track.length>1;
   const v={id:m[1],cid:own?own.id:'',key,start:r.start,end:r.end,found:punches.length,total:cps.length,mode:'check',misses:Math.max(0,Math.min(999,Math.round(+r.misses||0))),peeks:0,assisted:false,posted:false,via,...(route?{route}:{}),
     punches,skips:(Array.isArray(r.skips)?r.skips:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<cps.length),track:route?track:[],course:{id:own?own.id:'',...c}};
+  // from watch app 1.5.0: [lat, lng, time, control being looked for]
+  if(Array.isArray(r.wrong))v.wrong=r.wrong.filter(q=>Array.isArray(q)&&num(q[0])&&num(q[1])&&num(q[2])&&Math.abs(q[0])<=90&&Math.abs(q[1])<=180).slice(0,999).map(q=>[q[0],q[1],q[2],Number.isInteger(q[3])&&q[3]>=0&&q[3]<cps.length?q[3]:-1]);
   v.st=runStats(v);if(route)v.dist=v.st.dist;return v;
 }
 const runId=h=>h.id+'-'+h.start.toString(36); // the same on the watch and here, so a run can't be posted twice
@@ -2786,8 +2899,12 @@ const A={
   async forgot(){const e=$('#acEmail');if(!e.reportValidity())return;say('Sending…');const r=await post('/auth/v1/recover?redirect_to='+back(),{email:e.value.trim()});say(r.ok?'If that email has an account, a link to set a new password is on its way.':authMsg(r))},
   post:postResult,
   async postNow(b){b.disabled=true;b.textContent='Posting…';await flushQueue(V)},
-  async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}if(view==='acts'){fromActs=true;actsTop=$('.page').scrollTop}V=h;C=h.course;go('result',{fit:true})},
+  async openRun(b){const h=hist.find(x=>x.id===b.dataset.id);if(!h||!h.punches)return;if(!h.track.length&&AU){const r=await fetchItems('run',[h.id]).catch(()=>[]);if(r[0]&&r[0].data)h.track=r[0].data.track||[]}if(keepWrong(h))saveHist();if(view==='acts'){fromActs=true;actsTop=$('.page').scrollTop}V=h;C=h.course;go('result',{fit:true})},
   leg(b){pickLeg(+b.dataset.i)},
+  wrong(b){pickWrong(+b.dataset.i)},
+  card(){go('card',{fit:true});cardHide()},
+  details(){clearTimeout(cardT);go('result',{fit:true})},
+  cardTap(){clearTimeout(cardT);$('.pc').classList.toggle('clean')},
   replay,
   copyres(b){copyText(resultText(),b,'Copied')},
   gpx,
