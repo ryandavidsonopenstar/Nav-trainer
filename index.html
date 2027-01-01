@@ -1380,7 +1380,8 @@ function gpx(){
 const SB='https://haiwzatofhubcqxarlwi.supabase.co',SBK='sb_publishable_MBb_8H0QvRgzIf_5NZ7dGg_yfJcpy8x',sbH={apikey:SBK,'Content-Type':'application/json'};
 // ---------- earlier versions ----------
 // Changing a course gives it a new key, and so a new leaderboard. Each finished edit files the version
-// it replaced on the course (c.vers), so the old board can always be opened again.
+// it replaced on the course (c.vers), so the old board can be opened again. A version nobody has a result
+// on is dropped once the leaderboard has confirmed it is empty (tidyVers).
 const snapOf=c=>JSON.parse(JSON.stringify({name:c.name,ordered:c.ordered,radius:c.radius,cps:c.cps,...(c.start?{start:c.start}:{})}));
 const boardN={};
 function startEdit(){LS.set('nt.base',{id:C.id,snap:C.cps.length?snapOf(C):null,need:needsStart(C)})}
@@ -1394,23 +1395,53 @@ function fileVersion(){
   c.vers=[{key:old,until:Date.now(),snap:b.snap},...(c.vers||[]).filter(v=>v.key!==old&&v.key!==now)].slice(0,40);
   c.updated=Date.now();saveLib();return old;
 }
-// filed versions, plus any older ones this device or account has runs on
-function versionsOf(c){
+// filed versions, plus any older ones this device or account has runs on. All of them, or only those worth listing:
+// still filed, or with a result
+function allVersions(c){
   const now=keyOf(c),m=new Map((c.vers||[]).map(v=>[v.key,v]));
   hist.forEach(h=>{if(h.cid===c.id&&h.key&&h.course&&h.course.cps&&h.course.cps.length&&!m.has(h.key)&&keyOf(h.course)===h.key)m.set(h.key,{key:h.key,until:h.end,snap:h.course})});
   m.delete(now);return [...m.values()].filter(v=>v.snap&&Array.isArray(v.snap.cps)).sort((a,b)=>b.until-a.until);
+}
+const verHas=new Set(); // versions the leaderboard has results on
+const verRun=key=>hist.some(h=>h.key===key&&(h.posted||h.queued)); // a queued run is a result waiting for signal
+const versionsOf=c=>allVersions(c).filter(v=>verHas.has(v.key)||verRun(v.key)||(c.vers||[]).some(x=>x.key===v.key));
+// Drop filed versions without results. Only a clear answer from the leaderboard counts: with no signal or an
+// error everything stays for next time. Runs carry their own copy of the course, so Activities is not affected.
+let tidying=null;
+function tidyVers(){if(SIM)return Promise.resolve();return tidying=tidying||tidyNow().catch(()=>{}).finally(()=>{tidying=null})}
+async function tidyNow(){
+  const keys=[...new Set(lib.flatMap(c=>allVersions(c).map(v=>v.key)))].filter(k=>!verHas.has(k)),empty=new Set();
+  for(let i=0;i<keys.length;i+=40){
+    // one busy board can fill a whole answer, so keep asking about the rest until none of them has a result
+    for(let left=keys.slice(i,i+40);left.length;){
+      const r=await http(`/rest/v1/results?course_key=in.(${left.map(encodeURIComponent).join(',')})&select=course_key&limit=1000`);
+      if(!r.ok||!Array.isArray(r.j))return;
+      if(!r.j.length){left.forEach(k=>empty.add(k));break}
+      const has=new Set(r.j.map(x=>x.course_key)),rest=left.filter(k=>!has.has(k));if(rest.length===left.length)return;
+      has.forEach(k=>verHas.add(k));left=rest;
+    }
+  }
+  let n=0;
+  for(const c of lib){
+    if(!c.vers||c.id===live())continue;
+    const v=c.vers.filter(x=>!empty.has(x.key)||verRun(x.key));if(v.length===c.vers.length)continue;
+    c.vers=v;c.updated=stamp(c)+1;n++; // only just newer, so a real edit on another device still wins
+  }
+  if(n)saveLib();
+  if(view==='course'&&C&&!versionsOf(C).length){const b=$('.sheetpage [data-a=versions]');if(b)b.remove()}
 }
 const mergeVers=(a,b)=>{const m=new Map();[...(a||[]),...(b||[])].forEach(v=>{if(v&&v.key&&!m.has(v.key))m.set(v.key,v)});return [...m.values()].sort((x,y)=>y.until-x.until).slice(0,40)};
 const verDate=v=>new Date(v.until).toLocaleDateString('en-NZ',{day:'numeric',month:'short',year:'numeric'});
 const verMeta=v=>`${v.snap.cps.length} control${v.snap.cps.length===1?'':'s'}, ${lenLabel(v.snap)}, ${v.snap.ordered?'in order':'any order'}`;
 async function versionsSheet(){
-  const c=C,vs=versionsOf(c);
-  sheet(`<h2>Earlier versions</h2><p class="note" style="font-size:16px">Each time “${esc(c.name)}” changes it starts a new leaderboard. The old ones are kept here.</p><div id="vlist" class="note">Loading…</div><button class="btn wide quiet" data-a="board">Back to the current leaderboard</button><button class="btn wide quiet" data-a="close">Close</button>`);
-  let rows=null,err='';
+  const c=C;
+  sheet(`<h2>Earlier versions</h2><p class="note" style="font-size:16px">Each time “${esc(c.name)}” changes it starts a new leaderboard. The old ones with results are kept here.</p><div id="vlist" class="note">Loading…</div><button class="btn wide quiet" data-a="board">Back to the current leaderboard</button><button class="btn wide quiet" data-a="close">Close</button>`);
+  await tidyVers();const vs=versionsOf(c);let rows=null,err='';
+  if(!vs.length){const el=$('#vlist');if(el)el.textContent='No earlier version has any results.';return}
   try{const r=await fetch(`${SB}/rest/v1/results?course_key=in.(${vs.map(v=>encodeURIComponent(v.key)).join(',')})&select=course_key,runner,time_ms,found,total&order=found.desc,time_ms.asc&limit=1000`,{headers:sbH});if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);rows=await r.json()}catch(e){err=netMsg(e)}
   const el=$('#vlist');if(!el)return;
   el.innerHTML=(err?`<p class="warn">${esc(err)}</p>`:'')+`<ul class="courses">${vs.map(v=>{const mine=rows&&rows.filter(x=>x.course_key===v.key),n=mine?new Set(mine.map(x=>String(x.runner).trim().toLowerCase())).size:0,t=mine&&mine[0];
-    return `<li><button class="crow" data-a="openVersion" data-id="${esc(v.key)}">${glyph(v.snap)}<span class="cinfo"><b>Until ${verDate(v)}</b><span class="cmeta"><span>${esc(verMeta(v))}</span></span>${mine?`<span class="${n?'cbest':'cmeta'}">${n?`${n} ${n===1?'person':'people'}, led by ${esc(t.runner)} in ${fmt(+t.time_ms)}`:'No results posted'}</span>`:''}</span></button></li>`}).join('')}</ul>`;
+    return `<li><button class="crow" data-a="openVersion" data-id="${esc(v.key)}">${glyph(v.snap)}<span class="cinfo"><b>Until ${verDate(v)}</b><span class="cmeta"><span>${esc(verMeta(v))}</span></span>${mine?`<span class="${n?'cbest':'cmeta'}">${n?`${n} ${n===1?'person':'people'}, led by ${esc(t.runner)} in ${fmt(+t.time_ms)}`:verHas.has(v.key)?'Has results':verRun(v.key)?'Your result is waiting to post':'No results posted'}</span>`:''}</span></button></li>`}).join('')}</ul>`;
 }
 function versionSheet(key){
   const v=versionsOf(C).find(x=>x.key===key);if(!v)return;
@@ -1525,10 +1556,11 @@ const stamp=x=>x.updated||x.end||x.created||1;
 const live=()=>view==='edit'||view==='run'?C&&C.id:null; // never swap a course out from under someone using it
 function syncSoon(){if(AU&&!AU.expired&&!applying&&!SIM){clearTimeout(syncTm);syncTm=setTimeout(sync,2000)}}
 function sync(){
+  if(!AU)tidyVers();
   if(!AU||AU.expired||SIM)return Promise.resolve(false);clearTimeout(syncTm);
   if(syncing){return syncing.then(()=>new Promise(r=>{syncSoon();r(false)}))}
   setSync('busy');const who=AU.uid;
-  syncing=doSync(who).then(ok=>{if(AU&&AU.uid===who){if(ok){lastSync=Date.now();LS.set('nt.synced',lastSync)}setSync(ok?'':'off')}return ok}).finally(()=>{syncing=null});
+  syncing=doSync(who).then(ok=>{if(AU&&AU.uid===who){if(ok){lastSync=Date.now();LS.set('nt.synced',lastSync);tidyVers()}setSync(ok?'':'off')}return ok}).finally(()=>{syncing=null});
   return syncing;
 }
 async function doSync(who){
