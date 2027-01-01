@@ -426,7 +426,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='42';
+const VERSION='43';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -443,7 +443,7 @@ let placingStart=false,selStart=false;
 let view='home',C=null,sel=-1,undoStack=[],last=null,watchId=null,peekUntil=0,wl=null,ac=null,status='',checking=false,barSig='';
 let simPos=null,simMk=null,simAnim=null;
 lib.forEach(c=>c.cps.forEach(p=>{if(p.note==null)p.note=''}));
-const saveLib=()=>{LS.set('nt.courses',lib);syncSoon();watchSoon()};
+const saveLib=()=>{while(!LS.set('nt.courses',lib)&&thinBin());syncSoon();watchSoon()};
 // Every course needs a start triangle. Courses made before version 22 can still be run without one, so their
 // links and leaderboards keep working, until an edit changes them. needStart marks a course that has to get one.
 const needsStart=c=>!!c.needStart&&!c.start;
@@ -454,7 +454,13 @@ function markStart(){
 function saveC(){markStart();C.updated=Date.now();const i=lib.findIndex(x=>x.id===C.id);if(i<0)lib.unshift(C);else lib[i]=C;saveLib()}
 const saveCfg=()=>LS.set('nt.cfg',cfg),saveRun=()=>LS.set('nt.run',R);
 // Past runs keep their full route for the latest 15; older routes go first if storage fills up.
-function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length){keepWrong(h);h.track=[]}});while(!LS.set('nt.hist',hist)){const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
+function saveHist(){hist=hist.slice(0,300);hist.forEach((h,i)=>{if(i>=15&&h.track&&h.track.length){keepWrong(h);h.track=[]}});while(!LS.set('nt.hist',hist)){if(thinBin())continue;const h=hist.slice(1).reverse().find(x=>x.track&&x.track.length);if(!h)break;h.track=[]}syncSoon()}
+// Deleted courses and runs waiting to go to the account, or kept here when signed out: [{kind,id,at,data}], newest first.
+// They never take space from what hasn't been deleted: routes go first, then the oldest.
+const getBin=()=>LS.get('nt.bin',[]);
+function slimBin(b){for(let i=b.length-1;i>=0;i--){const t=b[i].data.track;if(t&&t.length){const d={...b[i].data};keepWrong(d);d.track=[];b[i]={...b[i],data:d};return b}}return b.slice(0,-1)}
+function setBin(b){while(!LS.set('nt.bin',b)&&b.length)b=slimBin(b)}
+function thinBin(){const b=getBin();if(!b.length)return false;setBin(slimBin(b));return true}
 let V=null; // the finished run being viewed
 let fromActs=false,actsN=40,actsTop=0; // the finish page was opened from the activities list; rows shown; where the list was scrolled to
 const newCourse=()=>({id:uid(),name:'New course',ordered:true,radius:25,cps:[],needStart:true,created:Date.now()});
@@ -1817,6 +1823,7 @@ async function token(){
 const IT='/rest/v1/user_items';
 async function api(path,o={}){const t=await token();if(!t)throw 0;const r=await http(path,{...o,headers:{Authorization:'Bearer '+t,...(o.headers||{})}});if(!r.ok)throw r.status;return r.j}
 async function fetchItems(kind,ids){const out=[];for(let i=0;i<ids.length;i+=25)out.push(...await api(`${IT}?select=id,updated,data&kind=eq.${kind}&deleted=is.false&id=in.(${ids.slice(i,i+25).map(x=>'"'+encodeURIComponent(x)+'"').join(',')})`));return out}
+const putItems=rows=>api(`${IT}?on_conflict=user_id,kind,id`,{method:'POST',body:JSON.stringify(rows),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
 const stamp=x=>x.updated||x.end||x.created||1;
 const live=()=>view==='edit'||view==='run'?C&&C.id:null; // never swap a course out from under someone using it
 function syncSoon(){if(AU&&!AU.expired&&!applying&&!SIM){clearTimeout(syncTm);syncTm=setTimeout(sync,2000)}}
@@ -1840,7 +1847,7 @@ async function doSync(who){
       const old=c.id;hist.forEach(h=>{if(h.cid===old){h.cid=m.id;if(h.course)h.course.id=m.id;h.updated=Date.now()}});if(R&&R.cid===old){R.cid=m.id;saveRun()}
       if(lib.some(x=>x.id===m.id)){const o=lib.find(x=>x.id===m.id);if(o.watch===undefined&&c.watch!==undefined)o.watch=c.watch;lib=lib.filter(x=>x!==c);if(C===c)C=o}else c.id=m.id;changed=true;
     }
-    const push=[],stamps={};
+    const push=[],stamps={},bin=getBin(),gone=[];
     for(const kind of ['course','run']){
       const isC=kind==='course',list=()=>isC?lib:hist,mm=new Map(meta[kind].map(m=>[m.id,m])),want=[];
       for(const x of list()){
@@ -1849,10 +1856,14 @@ async function doSync(who){
       }
       for(const m of meta[kind]){
         const x=list().find(y=>y.id===m.id),d=dels[kind+':'+m.id];
-        if(d&&d>=m.updated){if(!m.deleted)push.push({user_id:who,kind,id:m.id,key:null,sort:0,updated:d,deleted:true,data:null});continue}
+        if(d&&d>=m.updated){if(!m.deleted){
+          // leaving data out keeps the account's copy, so the item can be brought back. Changes it never got go with it.
+          const b=bin.find(y=>y.kind===kind&&y.id===m.id),row={user_id:who,kind,id:m.id,key:null,sort:0,updated:d,deleted:true};
+          if(b&&stamp(b.data)>m.updated)push.push({...row,data:{...b.data}});else gone.push(row)}continue}
         if(m.deleted){if(x&&m.updated>=stamp(x)&&!(isC&&m.id===live())){changed=true;if(isC)lib=lib.filter(y=>y.id!==m.id);else hist=hist.filter(y=>y.id!==m.id);if(isC&&view==='course'&&C&&C.id===m.id){C=null;go('home',{fit:true});toast('That course was deleted on another device')}}}
         else if((!x||m.updated>stamp(x))&&!(isC&&m.id===live()))want.push(m.id);
       }
+      for(const b of bin)if(b.kind===kind&&!mm.has(b.id))push.push({user_id:who,kind,id:b.id,key:null,sort:0,updated:b.at,deleted:true,data:{...b.data}});
       if(want.length){
         const got=await fetchItems(kind,want);if(!same())return false;
         for(const g of got){
@@ -1865,10 +1876,15 @@ async function doSync(who){
       }
     }
     if(changed){applying=true;lib.sort((a,b)=>(b.created||0)-(a.created||0));hist.sort((a,b)=>b.start-a.start);saveLib();saveHist();applying=false;watchSoon()}
-    for(let i=0;i<push.length;i+=10){await api(`${IT}?on_conflict=user_id,kind,id`,{method:'POST',body:JSON.stringify(push.slice(i,i+10)),headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});if(!same())return false}
-    push.forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
+    // this device drops older routes to save space, so never let a copy without its route replace one that has it
+    const inAcct=new Set(meta.run.map(m=>m.id)),bare=push.filter(p=>p.kind==='run'&&!(p.data.track&&p.data.track.length)&&(p.deleted||inAcct.has(p.id)));
+    for(let i=0;i<bare.length;i+=25){const q=bare.slice(i,i+25),t=await api(`${IT}?select=id,track:data->track&kind=eq.run&id=in.(${q.map(p=>'"'+encodeURIComponent(p.id)+'"').join(',')})`);if(!same())return false;
+      for(const x of t)if(Array.isArray(x.track)&&x.track.length)q.find(p=>p.id===x.id).data.track=x.track}
+    for(const list of [push,gone])for(let i=0;i<list.length;i+=10){await putItems(list.slice(i,i+10));if(!same())return false}
+    if(bin.length)setBin(getBin().filter(x=>!bin.some(y=>y.kind===x.kind&&y.id===x.id&&y.at===x.at)));
+    [...push,...gone].forEach(p=>{const k=p.kind+':'+p.id;if(p.deleted&&dels[k]===p.updated)delete dels[k]});
     for(const k in dels){const [kind,id]=k.split(':'),m=meta[kind].find(y=>y.id===id);if(!m||m.deleted)delete dels[k]}LS.set('nt.dels',dels);
-    if(changed&&$('#sheet').hidden){if(view==='home'){render();fitCourse()}else if(view==='acts'){refreshActs();fitActs();fillClimb()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
+    if(changed&&view==='home'){render();fitCourse()}else if(changed&&$('#sheet').hidden){if(view==='acts'){refreshActs();fitActs();fillClimb()}else if(view==='course'&&C){const p=$('.sheetpage'),y=p?p.scrollTop:0;render();const q=$('.sheetpage');if(q)q.scrollTop=y}}
     if(syncAgain)syncSoon();
     // edits made while this was running
     if(lib.some(c=>(c.cps.length||c.guide)&&stamp(c)>Math.max(0,...[known.get(c.id)?.updated||0,push.find(p=>p.kind==='course'&&p.id===c.id)?.updated||0])))syncSoon();
@@ -1878,6 +1894,141 @@ async function doSync(who){
 addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible'&&(view==='home'||view==='course'||view==='acts'))sync()},60000);
+
+// ================= recently deleted, and backups =================
+// In the account a deleted item keeps its data until it's deleted for good. Nothing is ever cleared out by itself.
+function binCourse(c){
+  const at=Date.now(),runs=hist.filter(h=>h.cid===c.id),add=[...(c.cps.length||c.guide?[['course',c]]:[]),...runs.map(h=>['run',h])].map(([kind,data])=>({kind,id:data.id,at,data}));
+  tomb('course',c.id);runs.forEach(h=>tomb('run',h.id));
+  lib=lib.filter(x=>x.id!==c.id);hist=hist.filter(h=>h.cid!==c.id);saveLib();saveHist();
+  setBin([...add,...getBin().filter(x=>!add.some(y=>y.kind===x.kind&&y.id===x.id))]);
+  if(R&&R.cid===c.id){R=null;saveRun()}
+}
+const inBin=(b,id)=>b.filter(x=>x.kind==='course'?x.id===id:x.data.cid===id);
+const enc=encodeURIComponent,binRuns=id=>`${IT}?kind=eq.run&deleted=is.true&data=not.is.null&data->>cid=eq.${enc(id)}`;
+async function binSheet(){
+  sheet(`<h2>Recently deleted</h2><p class="note" style="font-size:16px">${AU?'Kept in your account':'Kept on this device'} until you delete them for good.</p><div id="binL"></div><p class="note" id="binMsg" role="status"></p>`);menuPage('menu');
+  const box=$('#binL'),msg=$('#binMsg'),b=getBin(),rows=b.filter(x=>x.kind==='course').map(x=>({id:x.id,at:x.at,c:x.data,n:inBin(b,x.id).length-1}));
+  const show=()=>{box.innerHTML=rows.length?`<ul class="courses">${rows.sort((p,q)=>q.at-p.at).map(x=>`<li style="display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--rule)">${glyph(x.c)}<div class="cinfo" style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">${esc(x.c.name)}</b><span class="cmeta"><span>${x.c.cps.length} control${x.c.cps.length===1?'':'s'}</span><span>${x.n?x.n+(x.n===1?' run':' runs'):'No runs'}</span></span><span class="cmeta">Deleted ${new Date(x.at).toLocaleDateString('en-NZ',{day:'numeric',month:'short',year:'numeric'})}</span><span style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:4px"><button class="btn sm" data-a="binBack" data-id="${esc(x.id)}" data-n="${esc(x.c.name)}">Bring back</button><button class="link" data-a="binGone" data-id="${esc(x.id)}" data-n="${esc(x.c.name)}">Delete for good</button></span></div></li>`).join('')}</ul>`:''};
+  show();if(!AU){if(!rows.length)msg.textContent='Nothing here. A course you delete shows here, with your runs on it.';return}
+  if(AU.expired){msg.textContent='Sign in again to see what’s in your account.';return}
+  msg.textContent='Loading…';
+  try{
+    const q=(k,f)=>api(`${IT}?select=id,updated,${f}&kind=eq.${k}&deleted=is.true&data=not.is.null&order=updated.desc&limit=1000`),[cs,rs]=await Promise.all([q('course','data'),q('run','cid:data->>cid')]);
+    for(const x of cs)if(Array.isArray(x.data.cps)&&!rows.some(y=>y.id===x.id)&&!lib.some(y=>y.id===x.id))rows.push({id:x.id,at:x.updated,c:x.data,n:rs.filter(y=>y.cid===x.id).length});
+    if(!box.isConnected)return;show();msg.textContent=rows.length?'':'Nothing here. A course you delete shows here, with your runs on it.';
+  }catch(e){if(box.isConnected)msg.textContent='Can’t reach your account right now. Courses you deleted earlier will show when you have signal.'}
+}
+// A course comes back private and off the watch: both are easy to turn on again, and neither should happen by surprise.
+function revive(kind,data,t){const x={...data,updated:t};if(kind==='course'){delete x.pub;delete x.editing;if(x.watch)x.watch=0}return x}
+const itemRow=(kind,x)=>({user_id:AU.uid,kind,id:x.id,key:kind==='course'?keyOf(x):x.key||null,sort:Math.round((kind==='course'?x.created:x.start)||0),updated:x.updated,deleted:false,data:x});
+// put items back on this device
+function takeBack(cs,rs){
+  const ids=new Set([...cs.map(x=>'course:'+x.id),...rs.map(x=>'run:'+x.id)]);
+  ids.forEach(k=>delete dels[k]);LS.set('nt.dels',dels);setBin(getBin().filter(x=>!ids.has(x.kind+':'+x.id)));
+  lib=[...lib,...cs.filter(x=>!lib.some(y=>y.id===x.id))].sort((a,b)=>(b.created||0)-(a.created||0));
+  hist=[...hist,...rs.filter(x=>!hist.some(y=>y.id===x.id))].sort((a,b)=>b.start-a.start);
+  saveLib();saveHist();if(view==='home'){render();fitCourse()}refreshActs();
+}
+async function bringBack(b){
+  const id=b.dataset.id,mine=inBin(getBin(),id),msg=$('#binMsg');let cs=[],rs=[],pub=false;
+  if(mine.length){const t=Date.now();for(const x of mine){if(x.data.pub)pub=true;(x.kind==='course'?cs:rs).push(revive(x.kind,x.data,Math.max(t,x.at+1)))}}
+  else{
+    b.disabled=true;b.textContent='Bringing back…';const who=AU&&AU.uid;
+    try{
+      if(!who)throw 0;
+      // runs first, so if the signal drops the course is still here to try again
+      const back=async(kind,q)=>{const r=await api(q);if(!AU||AU.uid!==who)throw 0;const l=r.map(x=>{if(x.data.pub)pub=true;return revive(kind,x.data,Math.max(Date.now(),x.updated+1))});if(l.length)await putItems(l.map(x=>itemRow(kind,x)));return l};
+      for(let i=0;i<400;i++){const l=await back('run',binRuns(id)+'&select=id,updated,data&order=id&limit=10');rs.push(...l);if(l.length<10)break}
+      cs=await back('course',`${IT}?select=id,updated,data&kind=eq.course&deleted=is.true&data=not.is.null&id=eq.${enc(id)}`);
+      if(!AU||AU.uid!==who)return;
+    }catch(e){if(rs.length&&AU&&AU.uid===who)takeBack([],rs);if(b.isConnected){b.disabled=false;b.textContent='Bring back';msg.textContent='Can’t reach your account right now. Try again when you have signal.'}return}
+  }
+  takeBack(cs,rs);if($('#binL'))binSheet();
+  toast(!cs.length?'That course is no longer here':pub?'Back in Courses. It’s private until you make it public again':'Back in Courses');
+}
+async function forGood(id){
+  const no=()=>{binSheet();toast('No signal. Nothing was deleted, try again later')};
+  if(AU){
+    if(syncing)await syncing;
+    if(inBin(getBin(),id).length&&!await sync())return no(); // the account has to hear of the deletion first
+    try{const o={method:'PATCH',body:'{"data":null}',headers:{Prefer:'return=minimal'}};await api(binRuns(id),o);await api(`${IT}?kind=eq.course&deleted=is.true&id=eq.${enc(id)}`,o)}catch(e){return no()}
+  }
+  setBin(getBin().filter(x=>!inBin([x],id).length));binSheet();toast('Deleted for good');
+}
+
+// ---------- backup file ----------
+let bkFile=null;
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+function backupSheet(){
+  bkFile=null;
+  sheet(`<h2>Backup</h2><p class="note" style="font-size:16px">Save a copy of all your courses and runs in one file, with the routes you ran. Keep it somewhere safe, such as your PC or cloud storage.</p><div id="bkOut" style="display:grid;gap:10px"><button class="btn go wide" data-a="bkGet">Download everything</button></div><p class="note" id="bkMsg" role="status"></p>
+  <h2 class="sec">Add from a backup</h2><p class="note" style="font-size:16px">Puts back anything missing. What you have now stays as it is.</p><input type="file" id="bkF" accept=".json,application/json" hidden><button class="btn wide" data-a="bkPick">Choose backup file</button><p class="note" id="bkIn" role="status"></p>`);menuPage('menu');
+}
+// every item in the account of one kind, a page at a time
+async function allItems(kind,sel,n,each){for(let last='';;){const l=await api(`${IT}?select=id,${sel}&kind=eq.${kind}&order=id&limit=${n}${last?`&id=gt.${enc(last)}`:''}`);l.forEach(each);if(l.length<n)return;last=l[l.length-1].id}}
+async function makeBackup(b){
+  const out=$('#bkOut'),msg=$('#bkMsg');b.disabled=true;b.textContent='Collecting…';msg.textContent='';
+  const all={course:new Map(),run:new Map()};let whole=true;
+  if(AU)try{for(const k of ['course','run'])await allItems(k,'updated,data&deleted=is.false',20,x=>{if(x.data)all[k].set(x.id,{...x.data,updated:x.updated})})}catch(e){whole=false}
+  const has=x=>x.track&&x.track.length;
+  for(const [k,l] of [['course',lib],['run',hist]])for(const x of l){if(k==='course'&&!x.cps.length&&!x.guide)continue;const y=all[k].get(x.id);if(!y||stamp(x)>=stamp(y))all[k].set(x.id,y&&has(y)&&!has(x)?{...x,track:y.track}:x);else if(has(x)&&!has(y))y.track=x.track}
+  if(!out.isConnected)return;
+  const courses=[...all.course.values()],runs=[...all.run.values()].sort((p,q)=>q.start-p.start),d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('-');
+  if(!courses.length&&!runs.length){b.disabled=false;b.textContent='Download everything';msg.textContent=whole?'There’s nothing to save yet.':'Can’t reach your account right now. Try again when you have signal.';return}
+  bkFile=new File([JSON.stringify({kontour:'backup',format:1,version:VERSION,saved:d.toISOString(),complete:whole,courses,runs})],`Kontour backup ${day}.json`,{type:'application/json'});
+  const share=!wide()&&navigator.canShare&&navigator.canShare({files:[bkFile]});
+  out.innerHTML=`${share?'<button class="btn go wide" data-a="bkShare">Save or send file</button>':''}<button class="btn wide" data-a="bkSave">${share?'Download instead':'Download again'}</button>`;
+  msg.textContent=`${plural(courses.length,'course')} and ${plural(runs.length,'run')}, ${bkFile.size<1e5?Math.max(1,Math.round(bkFile.size/1e3))+' KB':(bkFile.size/1e6).toFixed(1)+' MB'}.${whole?'':' Your account couldn’t be reached, so this has only what’s on this device. Some older runs or routes may be missing.'}`;
+  if(!share)saveBlob(bkFile,bkFile.name);
+}
+// A file can come from anyone, so only plain values get through: no markup, and nothing but simple words outside names and notes.
+const FREE=new Set(['name','note','by','place','runner','wpt']);
+function plain(v,k,deep=0){
+  if(v===null||typeof v==='boolean')return v;if(typeof v==='number')return isFinite(v)?v:undefined;
+  if(typeof v==='string')return FREE.has(k)?v.replace(/[<>]/g,'').slice(0,200):/^[\w .:,+-]{0,200}$/.test(v)?v:undefined;
+  if(typeof v!=='object'||deep>8)return undefined;
+  if(Array.isArray(v))return v.map(x=>{const y=plain(x,k,deep+1);return y===undefined?null:y});
+  const o={};for(const q of Object.keys(v))if(/^[a-zA-Z]\w{0,30}$/.test(q)){const y=plain(v[q],q,deep+1);if(y!==undefined)o[q]=y}return o;
+}
+const isN=v=>typeof v==='number',okId=v=>typeof v==='string'&&/^[\w-]{1,40}$/.test(v),okPt=p=>!!p&&isN(p.lat)&&isN(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
+const okShape=c=>!!c&&typeof c==='object'&&Array.isArray(c.cps)&&c.cps.length<=300&&c.cps.every(okPt)&&(c.start==null||okPt(c.start))&&isN(c.radius)&&c.radius>0&&c.radius<=500;
+const tidyShape=c=>{c.name=typeof c.name==='string'&&c.name||'Course';c.ordered=!!c.ordered;if(!c.start)delete c.start;c.cps.forEach(p=>{if(typeof p.note!=='string')p.note='';if(p.pts!=null)p.pts=cleanPts(p.pts)});const g=c.rog;if(g!==undefined){delete c.rog;if(g)setRog(c,g,c.cps.map(p=>p.pts))}return c};
+function okCourse(x){
+  const c=plain(x);if(!c||!okId(c.id)||!okShape(c))return null;tidyShape(c);if(!isN(c.created))c.created=Date.now();
+  c.vers=(Array.isArray(c.vers)?c.vers:[]).filter(v=>v&&okId(v.key)&&isN(v.until)&&okShape(v.snap));c.vers.forEach(v=>tidyShape(v.snap));if(!c.vers.length)delete c.vers;
+  const g=c.guide;if(g&&!(Array.isArray(g.seg)&&g.seg.every(q=>Array.isArray(q)&&q.every(isN))&&Array.isArray(g.wpt)&&g.wpt.every(q=>Array.isArray(q)&&isN(q[0])&&isN(q[1]))))delete c.guide;
+  return c;
+}
+function okRun(x){
+  const h=plain(x);if(!h||!okId(h.id)||!isN(h.start)||!isN(h.end)||h.end<h.start||!isN(h.found)||!isN(h.total)||h.key&&!okId(h.key))return null;
+  if(typeof h.cid!=='string')h.cid='';
+  if(!Array.isArray(h.track)||!h.track.every(t=>Array.isArray(t)&&isN(t[0])&&isN(t[1])&&isN(t[2])))h.track=[];
+  if(h.course){if(!okShape(h.course))return null;tidyShape(h.course)}
+  if(h.punches&&!(h.course&&Array.isArray(h.punches)&&h.punches.every(p=>p&&Number.isInteger(p.i)&&p.i>=0&&p.i<h.course.cps.length&&isN(p.t))))return null;
+  if(h.skips&&!(Array.isArray(h.skips)&&h.skips.every(Number.isInteger)))h.skips=[];
+  if(h.wrong&&!(Array.isArray(h.wrong)&&h.wrong.every(q=>Array.isArray(q)&&isN(q[0])&&isN(q[1])&&isN(q[2]))))delete h.wrong;
+  if(h.st&&!(Array.isArray(h.st.legs)&&h.punches))delete h.st;
+  return h;
+}
+async function addBackup(f){
+  const el=$('#bkIn'),b=$('#sheet [data-a=bkPick]'),say=t=>{if(el.isConnected)el.textContent=t};let j;
+  try{if(f.size>2e8)throw 0;j=JSON.parse(await f.text());if(!j||j.kontour!=='backup'||!Array.isArray(j.courses)||!Array.isArray(j.runs))throw 0}catch(e){say('That isn’t a Kontour backup file. Its name starts with “Kontour backup”.');return}
+  if(AU&&AU.expired){say('Sign in again first, then add the backup.');return}
+  const uniq=l=>[...new Map(l.filter(Boolean).map(x=>[x.id,x])).values()],cs=uniq(j.courses.map(okCourse)),rs=uniq(j.runs.map(okRun)),bad=j.courses.length+j.runs.length-cs.length-rs.length,who=AU&&AU.uid;
+  b.disabled=true;say('Adding…');
+  try{
+    const now=Date.now(),have={course:new Map(lib.map(x=>[x.id,{}])),run:new Map(hist.map(x=>[x.id,{}]))};
+    if(who)for(const k of ['course','run'])await allItems(k,'updated,deleted',1000,x=>{if(!have[k].has(x.id)||!x.deleted)have[k].set(x.id,x)});
+    const pick=(k,l)=>l.filter(x=>{const m=have[k].get(x.id);return !m||m.deleted}).map(x=>revive(k,x,Math.max(now,((have[k].get(x.id)||{}).updated||0)+1)));
+    const nc=pick('course',cs),nr=pick('run',rs);
+    if(who){const up=[...nr.map(x=>itemRow('run',x)),...nc.map(x=>itemRow('course',x))];for(let i=0;i<up.length;i+=10){if(!AU||AU.uid!==who)throw 0;await putItems(up.slice(i,i+10));say(`Adding… ${Math.min(i+10,up.length)} of ${up.length}`)}if(!AU||AU.uid!==who)throw 0}
+    takeBack(nc,nr);
+    const lost=!who&&JSON.stringify(LS.get('nt.courses',[]).map(x=>x.id))!==JSON.stringify(lib.map(x=>x.id)),over=!who?nr.filter(x=>!hist.some(y=>y.id===x.id)).length:0;
+    say((nc.length||nr.length?`Added ${plural(nc.length,'course')} and ${plural(nr.length-over,'run')}.`:'Nothing was missing. You already have everything in that file.')+(over?` ${plural(over,'older run')} didn’t fit: without an account Kontour keeps the latest 300.`:'')+(bad?` ${plural(bad,'item')} in the file couldn’t be read.`:'')+(lost?' This device is out of space, so they may not stay after you close Kontour. Sign in to keep them.':''));
+  }catch(e){say(who?'Lost contact with your account part way. Nothing you had has changed. Choose the file again when you have signal.':'That file couldn’t be added.')}
+  if(b.isConnected)b.disabled=false;
+}
 
 function accountSheet(msg,make,mail){
   if(SIM){sheet(`<h2>Accounts</h2><p class="note" style="font-size:16px">Signing in works in the real app at navtrainer.vercel.app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>`);return}
@@ -1968,7 +2119,7 @@ function tourShow(){
 document.addEventListener('keydown',e=>{if($('#sheet').hidden||!$('#tourH'))return;if(e.key==='ArrowRight'&&tourAt<tourSteps().length-1){tourAt++;tourShow()}else if(e.key==='ArrowLeft'&&tourAt>0){tourAt--;tourShow()}});
 
 // ---------- menu ----------
-const ICONS={acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>'};
+const ICONS={acts:'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.700 1.800M9.500 2.800h5M12 2.800V6"/>',find:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',map:'<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/>',watch:'<rect x="6" y="6.500" width="12" height="11" rx="3"/><path d="M8.500 6.500 9.200 3h5.600l.7 3.500M8.500 17.500l.7 3.500h5.600l.7-3.500M12 9.500V12l1.800 1.200"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.400 9.400a2.700 2.700 0 1 1 3.900 2.500c-.9.5-1.300 1-1.300 1.900M12 16.800v.2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/>',course:'<path d="M5 16 9 8.500 13 16z"/><circle cx="18" cy="7" r="3"/><path d="M12.200 11.600 15.600 8.900"/>',next:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',bin:'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500 7 20h10l1-13.500M10 10.500v5.500M14 10.500v5.500"/>',save:'<path d="M12 3.500v11M7.500 10.500 12 15l4.500-4.500M4 16.500V20h16v-3.500"/>'};
 const icon=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${ICONS[n]}</svg>`;
 const mrow=(i,t,sub,act,o={})=>{const h=`<span class="mi">${icon(i)}</span><span class="mt"><b>${t}</b><small${o.id?` id="${o.id}" style="display:flex;align-items:center;gap:6px"`:''}>${sub}</small></span>${icon('next',20)}`;return o.href?`<a class="mrow" href="${o.href}">${h}</a>`:`<button class="mrow" data-a="${act}"${o.k?` data-k="${o.k}"`:''}>${h}</button>`};
 // back is the action the arrow goes to; without it there is only the cross
@@ -1981,7 +2132,7 @@ function menuPage(back){
 function menuSheet(){
   wantSend=null;
   const on=Object.values(WATCHES).filter(w=>w.link).map(w=>w.name);
-  sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('acts','Activities',actsSummary(),'acts')}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
+  sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('acts','Activities',actsSummary(),'acts')}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('bin','Recently deleted','Bring back a course and its runs','bin')}${mrow('save','Backup','Download everything, or add from a file','backup')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
 }
 function howSheet(){
   sheet(`<h2>How it works</h2><div class="mrows">${mrow('course','One-minute tour','Set a course, run it, compare times','tour')}${mrow('watch','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}${mrow('map','Running with no signal','Save the map before you go','noSignal')}</div>`);menuPage('menu');
@@ -1991,7 +2142,7 @@ function noSignalSheet(){
 }
 
 function wipeDevice(){
-  AU=null;saveAuth();dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
+  AU=null;saveAuth();setBin([]);dels={};LS.set('nt.dels',dels);lastSync=0;LS.set('nt.synced',0);syncState='';clearTimeout(syncTm);
   for(const w of Object.values(WATCHES)){w.link=w.clash=null;LS.set(w.key,null)}LS.set('nt.wacct',{});lib=[];hist=[];R=null;V=null;C=null;applying=true;saveLib();saveHist();saveRun();applying=false;cfg.runner='';saveCfg();go('home',{fit:true});
 }
 async function signOut(){
@@ -3031,7 +3182,18 @@ const A={
   later(){pushUndo();const [c]=C.cps.splice(sel,1);sel++;C.cps.splice(sel,0,c);saveC();drawCourse();editBar()},
   addHere(b){here(b,(lat,lng)=>{C.cps.push({lat,lng,note:''});return `Added control ${C.cps.length}`})},
   startHere(b){here(b,(lat,lng)=>{C.start={lat,lng};placingStart=false;return 'Start placed'})},
-  delCourseAsk(){ask('Delete this course?',`“${C.name}” and your runs on it will be removed${AU?' from all your devices':''}. Results already on the leaderboard stay there.${C.pub?' It also comes off the public list.':''}`,'Delete course',()=>{tomb('course',C.id);hist.forEach(h=>{if(h.cid===C.id)tomb('run',h.id)});lib=lib.filter(c=>c.id!==C.id);hist=hist.filter(h=>h.cid!==C.id);saveLib();saveHist();if(R&&R.cid===C.id){R=null;saveRun()}C=null;go('home',{fit:true})},true)},
+  delCourseAsk(){
+    if(R&&!R.done&&R.cid===C.id){toast('Finish or discard your run first');return}
+    const n=hist.filter(h=>h.cid===C.id).length;
+    ask('Delete this course?',`“${C.name}”${n?` and your ${n===1?'run':n+' runs'} on it`:''} will move to Recently deleted${AU?', on all your devices':''}. You can bring ${n?'them':'it'} back from there, in the menu. Results already on the leaderboard stay there.${C.pub?' It also comes off the public list.':''}`,'Delete course',()=>{binCourse(C);C=null;go('home',{fit:true});toast('Deleted. Find it in Menu, Recently deleted')},true)},
+  bin(){binSheet()},
+  binBack(b){bringBack(b)},
+  binGone(b){const n=b.dataset.n;ask('Delete for good?',`“${n}” and your runs on it can’t be brought back after this.`,'Delete for good',()=>forGood(b.dataset.id),true)},
+  backup(){backupSheet()},
+  bkGet(b){makeBackup(b)},
+  bkSave(){if(bkFile)saveBlob(bkFile,bkFile.name)},
+  bkShare(){if(bkFile)navigator.share({files:[bkFile]}).catch(()=>{})},
+  bkPick(){$('#bkF').click()},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
   close:closeSheet,
   check:checkHere,
@@ -3118,6 +3280,7 @@ document.addEventListener('change',e=>{
   else if(t.name==='lay'){setLayer(LAYERS[+t.value]);if(view==='course')render();if(view==='area'){drawCourse();areaInfo()}}
   else if(t.id==='baitOn'){cfg.noBait=!t.checked;saveCfg();drawBait()}
   else if(t.id==='gpxF'){const f=t.files[0];t.value='';if(f)loadGPX(f)}
+  else if(t.id==='bkF'){const f=t.files[0];t.value='';if(f)addBackup(f)}
   else if(t.id==='gpxOn'){if(t.checked)delete C.guide.off;else C.guide.off=true;saveC();drawCourse()}
   else if(t.id==='dz')dlInfo();
   else if(/^p(Paper|Ori|Scale|Grid|Clean)$/.test(t.id)){if(t.id==='pGrid'){cfg.noGrid=!t.checked;saveCfg()}printOut=null;$('#pOut').innerHTML='';pInfo()}
