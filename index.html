@@ -338,7 +338,7 @@ const km=m=>m>=1000?(m/1000).toFixed(m>=10000?1:2)+' km':Math.round(m)+' m';
 const nice=n=>Number(n).toLocaleString('en-NZ').replace(/,/g,' ');
 const SIM=false;
 // shown on screen and on prints; goes up with the cache number in sw.js at each release
-const VERSION='30';
+const VERSION='31';
 const TOPO_KEY='c01ma40reygtfqtg6b2x4ryk9jq';
 const MARK='<rect width="104" height="104" fill="#dcebc6"/><path d="M54.5 10.2Q58.9 8 63.5 7.4Q68 6.8 70.8 7.4Q73.7 8 75.8 9Q77.9 10 81.1 13Q84.3 16 86 20Q87.8 24 88.1 27Q88.4 30 87.9 33Q87.4 36 86.1 39Q84.8 42 82.7 45Q80.7 48 80.5 49Q80.4 50 85.4 56Q90.5 62 92.2 64.7Q94 67.4 95.3 70.7Q96.6 74 97.1 78Q97.5 82 97.1 85Q96.6 88 95.1 91Q93.6 94 91.5 96Q89.3 98 86.6 99.2Q84 100.4 80 101Q76 101.6 72 101.1Q68 100.5 64 98.9Q60 97.2 56 94.2Q52 91.1 47 93.2Q42 95.2 39 95.5Q36 95.8 34 95.6Q32 95.3 29 94.1Q26 92.9 24.1 91.4Q22.3 90 20.8 88Q19.2 86 18.4 84Q17.6 82 17.2 78Q16.8 74 17.2 51Q17.6 28 18 25Q18.4 22 19.3 20Q20.1 18 22.9 15Q25.6 12 28.8 10.5Q32 9.1 36 8.9Q40 8.7 45 10.6Q50 12.4 54.5 10.2Z" fill="#ffffff" stroke="#c96f26" stroke-width="4"/><path d="M35.0 27.0L35.0 77.0M66.0 27.0L35.0 57.0M45.0 47.5L69.0 77.0" fill="none" stroke="#14201a" stroke-width="16" stroke-linejoin="round"/>';
 const LOGO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 104 104" aria-hidden="true">${MARK}</svg>`;
@@ -813,6 +813,7 @@ function areasFor(c){
 function courseHTML(){
   const n=C.cps.length,running=R&&!R.done&&R.cid===C.id,other=R&&!R.done&&R.cid!==C.id,off=areasFor(C),need=needsStart(C),ok=n&&!need;
   const runs=hist.filter(h=>h.cid===C.id).slice(0,15);
+  const toWatch=`<button class="btn wide quiet" style="margin-top:8px;gap:8px" data-a="toWatch" ${ok?'':'disabled'}>${icon('watch',20)}${onWatch(C)&&watchLinked()?'On your watch':'Send to watch'}</button>`;
   return `<div class="topfloat"><button class="ibtn" data-a="home">Courses</button><button class="ibtn" data-a="layers">Map</button></div>
   <div class="sheetpage">
   <h1 class="ctitle">${esc(C.name)}</h1>
@@ -820,11 +821,11 @@ function courseHTML(){
   <dl class="stats"><div><dt>Controls</dt><dd>${n}</dd></div><div><dt>${C.ordered?'Length':'Spread'}</dt><dd>${C.ordered?km(courseLen(C)):km(spread(C))}</dd></div><div><dt>Order</dt><dd>${C.ordered?'In order':'Any'}</dd></div><div><dt>Radius</dt><dd>${C.radius} m</dd></div></dl>
   ${need?`<p class="warn" style="margin-bottom:10px">Place a start triangle to finish this course. Then you can run, share and print it.</p>`:''}
   ${wide()?`${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:'<button class="btn go wide" data-a="edit">Edit course</button>'}
-  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>
+  <div class="barrow" style="margin-top:10px"><button class="btn" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn" data-a="print" ${ok?'':'disabled'}>Print</button></div>${toWatch}
   ${running?'':`<div class="barrow" style="margin-top:8px"><button class="btn quiet sm" data-a="offline">Offline map</button><button class="btn quiet sm" data-a="startSheet" ${ok?'':'disabled'}>Run on this device</button></div>`}`:`
   ${running?`<button class="btn go wide" data-a="resumeRun" data-id="${esc(C.id)}">Resume run</button>`:need?'<button class="btn go wide" data-a="edit">Place start</button>':`<button class="btn go wide" data-a="startSheet" ${ok?'':'disabled'}>Start run</button>`}
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
-  <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>`}
+  <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>${toWatch}`}
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
   ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${fmt(h.end-h.start)}</b><br><span>${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
@@ -1267,7 +1268,7 @@ async function doSync(who){
     for(const c of [...lib]){
       if(known.has(c.id)||!c.cps.length||c.id===live())continue;const k=keyOf(c),m=meta.course.find(x=>!x.deleted&&x.key===k);if(!m)continue;
       const old=c.id;hist.forEach(h=>{if(h.cid===old){h.cid=m.id;if(h.course)h.course.id=m.id;h.updated=Date.now()}});if(R&&R.cid===old){R.cid=m.id;saveRun()}
-      if(lib.some(x=>x.id===m.id)){lib=lib.filter(x=>x!==c);if(C===c)C=lib.find(x=>x.id===m.id)}else c.id=m.id;changed=true;
+      if(lib.some(x=>x.id===m.id)){const o=lib.find(x=>x.id===m.id);if(o.watch===undefined&&c.watch!==undefined)o.watch=c.watch;lib=lib.filter(x=>x!==c);if(C===c)C=o}else c.id=m.id;changed=true;
     }
     const push=[],stamps={};
     for(const kind of ['course','run']){
@@ -1288,6 +1289,7 @@ async function doSync(who){
           const x=g.data;if(!x||x.id!==g.id||(isC?!Array.isArray(x.cps):!x.start)||(isC&&g.id===live()))continue;delete x.editing;x.updated=g.updated;
           const l=list(),i=l.findIndex(y=>y.id===g.id);if(i>=0&&stamp(l[i])>g.updated)continue;if(dels[kind+':'+g.id]>=g.updated)continue;
           if(isC&&i>=0&&l[i].vers){const v=mergeVers(x.vers,l[i].vers);if(v.length>(x.vers||[]).length){x.vers=v;x.updated=g.updated+1;syncAgain=true}}
+          if(isC&&i>=0&&x.watch===undefined&&l[i].watch!==undefined)x.watch=l[i].watch;
           if(i>=0)l[i]=x;else l.push(x);changed=true;if(isC&&view==='course'&&C&&C.id===x.id)C=x;if(!isC&&V&&V.id===x.id)V=x;
         }
       }
@@ -1402,6 +1404,7 @@ function menuPage(back){
   h.tabIndex=-1;h.style.outline='none';d.insertBefore(h,d.lastChild);h.focus({preventScroll:true});
 }
 function menuSheet(){
+  wantSend=null;
   const on=Object.values(WATCHES).filter(w=>w.link).map(w=>w.name);
   sheet(`<h2>Menu</h2><div class="mrows">${mrow('user',AU?'Your account':'Sign in',acctDot()+esc(acctWord()),'account',{id:'mAcct'})}${mrow('map','Offline maps',areaSummary(),'areas')}${mrow('watch','Watch',on.length?on.join(' and ')+' linked':'Check in at controls from your wrist','watch')}${mrow('help','How it works','Tour and guides','how')}</div><p class="note">Kontour version ${VERSION}</p>`);menuPage();
 }
@@ -1469,15 +1472,26 @@ async function openLink(t){
   const d=typeof r.j==='string'?parseLink('#c3='+r.j):null;return d?{c:d}:{err:'No course found for that link. Check it was copied in full.'};
 }
 // ---------- watches ----------
-// The watch shows a code. Entering it here links them, and from then on this device keeps the watch's
-// course list up to date. The watch collects it when you refresh. Both makes use the same codes and list.
+// The watch shows a code. Entering it here links them. Courses go to it only when you choose Send to watch,
+// which sets watch:1 on the course (0 once removed). From then on this device keeps those courses up to date.
+// The watch collects its list when you refresh. Both makes use the same codes and list.
 const WATCHES={amazfit:{name:'Amazfit',key:'nt.watch',collect:'open Kontour on the watch and tap Refresh',done:'Tap Refresh on the watch'},garmin:{name:'Garmin',key:'nt.garmin',collect:'open Kontour on the watch, press START and choose Refresh',done:'Press START on the watch'}};
 for(const w of Object.values(WATCHES))w.link=LS.get(w.key,null);
-let wTm=null;
-const watchCourses=()=>lib.filter(c=>c.cps.length&&!needsStart(c)).map(c=>enc3(c).slice(3)).filter(p=>p.length<=12000&&/^[^\s|]+\|[01]\|[0-9]{1,3}\|[-0-9a-z._]+\|[^\s|]*\|[-0-9a-z.]*$/.test(p)).slice(0,12);
+let wTm=null,wantSend=null;
+const WMAX=12,onWatch=c=>c.watch===1,watchLinked=()=>Object.values(WATCHES).filter(w=>w.link),listed=()=>lib.filter(onWatch);
+// a course in the form the watch reads, or null if it can't go on one
+const watchForm=c=>{if(!c.cps.length||needsStart(c))return null;const p=enc3(c).slice(3);return p.length<=12000&&/^[^\s|]+\|[01]\|[0-9]{1,3}\|[-0-9a-z._]+\|[^\s|]*\|[-0-9a-z.]*$/.test(p)?p:null};
+const watchCourses=()=>listed().map(watchForm).filter(Boolean).slice(0,WMAX);
+// Before version 31 the newest courses went to a linked watch by themselves. Those stay on it until removed.
+if(!LS.get('nt.wpick',0)){
+  if(watchLinked().length){lib.filter(watchForm).slice(0,WMAX).forEach(c=>{if(c.watch===undefined)c.watch=1});LS.set('nt.courses',lib)}
+  LS.set('nt.wpick',1);
+}
 function watchSoon(){if(typeof wTm!=='undefined'&&Object.values(WATCHES).some(w=>w.link)&&!applying&&!SIM){clearTimeout(wTm);wTm=setTimeout(()=>{if(view==='edit')watchSoon();else for(const w of Object.values(WATCHES))if(w.link)watchPush(w).catch(()=>{})},4000)}}
-// 'ok', 'gone' if the code isn't known, or 'retry'
-async function watchPush(o,force){
+addEventListener('online',()=>watchSoon());
+// 'ok', 'gone' if the code isn't known, or 'retry'. One at a time, so an older list never lands last.
+function watchPush(o,force){return o.q=(o.q||Promise.resolve()).catch(()=>{}).then(()=>watchPut(o,force))}
+async function watchPut(o,force){
   if(!o.link||SIM)return 'retry';
   const w=o.link,p=watchCourses(),r=(cfg.runner||'').trim().slice(0,40),sig=cyrb(JSON.stringify([w.c,r,p]),7).toString(36);
   if(!force&&w.sent===sig)return 'ok';
@@ -1486,14 +1500,16 @@ async function watchPush(o,force){
   if(o.link===w){w.sent=sig;LS.set(o.key,w)}return 'ok';
 }
 function watchesSheet(){
-  sheet(`<h2>Watch</h2><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name+(w.link?' <span class="dot ok"></span>':''),w.link?'Linked. Courses are sent automatically':'Link it with the code the watch shows','watchOne',{k})).join('')}</div><p class="note">The Garmin app is still being tested and isn’t in the Garmin store yet.</p><div class="mrows">${mrow('help','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}</div>`);menuPage('menu');
+  sheet(`<h2>Watch</h2><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name+(w.link?' <span class="dot ok"></span>':''),w.link?'Linked. '+(listed().length?listed().length+(listed().length>1?' courses':' course')+' on it':'No courses on it yet'):'Link it with the code the watch shows','watchOne',{k})).join('')}</div><p class="note">The Garmin app is still being tested and isn’t in the Garmin store yet.</p><div class="mrows">${mrow('help','Set up an Amazfit watch','Install the app, link it, run a course','',{href:'watch/'})}</div>`);menuPage('menu');
 }
 function watchSheet(k){
   const o=WATCHES[k],W=o.link,at=`data-k="${k}"`;
   if(SIM){sheet(`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linking a watch works in the real app, not in this simulator.</p>`);menuPage('watch');return}
-  const n=watchCourses().length,name=`<label class="lbl">Your name on the leaderboard<input id="wName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px"></p>`;
-  sheet(W?`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. Your ${n>1?n+' newest courses are':'courses are'} sent automatically. To collect them, ${o.collect}.</p>${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Send now</button><button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`
-  :`<h2>Link ${o.name}</h2><p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. You only do this once.${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
+  const cs=listed(),name=`<label class="lbl">Your name on the leaderboard<input id="wName" class="field" maxlength="40" autocomplete="name" value="${esc(cfg.runner)}"></label>`,err=`<p class="note" id="wErr" role="alert" style="color:var(--bad);font-size:15px"></p>`;
+  sheet(W?`<h2>${o.name}</h2><p class="note" style="font-size:16px">Linked with code <b>${esc(W.c.toUpperCase())}</b>. To collect courses, ${o.collect}.</p>
+  <h2 class="sec" style="margin-top:4px">On your watch</h2>${cs.length?`<ul class="runs">${cs.map(c=>`<li style="align-items:center"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.name)}</b>${watchForm(c)?'':'<br><span>Not sent until it has a start triangle</span>'}</span><button class="btn sm quiet" style="flex:none" data-a="watchDrop" ${at} data-id="${esc(c.id)}" aria-label="Remove ${esc(c.name)} from the watch">Remove</button></li>`).join('')}</ul>${cs.length>1?`<button class="link" data-a="watchDrop" ${at}>Remove all</button>`:''}`:'<p class="note" style="font-size:16px">No courses yet. Open a course and tap <b>Send to watch</b>.</p>'}
+  ${name}${err}<button class="btn go wide" data-a="watchSend" ${at}>Save and send again</button><button class="btn wide quiet" data-a="watchOff" ${at}>Unlink</button>`
+  :`<h2>Link ${o.name}</h2><p class="note" style="font-size:16px">Open Kontour on the watch and enter the 6-character code it shows. You only do this once on each phone or PC.${k==='amazfit'?' <a href="watch/" style="color:var(--course);font-weight:700">Install the watch app</a>':''}</p>
   <label class="lbl">Watch code<input id="wCode" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase"></label>${name}${err}<button class="btn go wide" data-a="watchLink" ${at}>Link watch</button>`);
   menuPage('watch');
 }
@@ -1501,10 +1517,46 @@ async function watchDo(b,code){
   const o=WATCHES[b.dataset.k],e=$('#wErr');cfg.runner=$('#wName').value.trim().slice(0,40);saveCfg();
   if(!cfg.runner){e.textContent='Add your name, so results from the watch can go on the leaderboard.';return}
   const old=o.link;if(code!=null){const c=code.toLowerCase().replace(/[^a-z0-9]/g,'');if(!/^[a-hjkmnp-z2-9]{6}$/.test(c)){e.textContent='The code is 6 letters and numbers. It never has I, L, O, 0 or 1.';return}o.link={c}}
-  const t=b.textContent;b.disabled=true;b.textContent='Sending…';let r='retry';try{r=await watchPush(o,true)}catch(x){}
-  if(r==='ok'){LS.set(o.key,o.link);closeSheet();toast((code!=null?'Watch linked. ':'Sent. ')+o.done);return}
+  const t=b.textContent;b.disabled=true;b.textContent='Sending…';let r='retry',also=null;
+  try{
+    // linking a watch that another device already uses: keep the courses that are on it
+    if(code!=null){const g=await post('/rest/v1/rpc/watch_get',{c:o.link.c});if(!g.ok)throw 0;const has=new Set(g.j&&g.j.courses||[]);let n=0;lib.forEach(c=>{if(c.watch===undefined&&has.has(watchForm(c))){c.watch=1;n++}});if(n)LS.set('nt.courses',lib)}
+    r=await watchPush(o,true);
+  }catch(x){}
+  if(r==='ok'){
+    LS.set(o.key,o.link);closeSheet();if(code!=null){also=wantSend&&C&&C.id===wantSend&&view==='course';wantSend=null}
+    if(also){sendToWatch();return}
+    if(view==='course')render();toast(code==null?'Sent. '+o.done:'Watch linked. Now send it a course');return
+  }
   if(code!=null)o.link=old;b.disabled=false;b.textContent=t;
   const x=$('#wErr');if(x)x.textContent=r==='gone'?(code!=null?'No watch has that code. Check it and try again.':'That watch code no longer works. Unlink, then enter the code the watch shows now.'):'Couldn’t send. Check your signal and try again.';
+}
+// ---------- Send to watch, on a course ----------
+function toWatchSheet(){
+  const on=watchLinked();wantSend=null;
+  if(SIM){sheet('<h2>Send to watch</h2><p class="note" style="font-size:16px">Sending to a watch works in the real app, not in this simulator.</p><button class="btn wide quiet" data-a="close">Close</button>');return}
+  if(!on.length){
+    wantSend=C.id;
+    sheet(`<h2>Send to watch</h2><p class="note" style="font-size:16px">Link your watch first. Already linked on another phone or PC? Use the same code. There, it’s under Menu, Watch.${AU?'':' Sign in on both, so they share one list of courses.'}</p><div class="mrows">${Object.entries(WATCHES).map(([k,w])=>mrow('watch',w.name,'Link it with its code','watchOne',{k})).join('')}</div>`);return;
+  }
+  if(!onWatch(C)){sendToWatch();return}
+  sheet(`<h2>On your watch</h2><p class="note" style="font-size:16px">To collect “${esc(C.name)}”, ${on.length>1?'refresh Kontour on the watch':on[0].collect}. If you change the course, the new one is sent for you.</p><button class="btn go wide" data-a="toWatchAgain">Send again</button><button class="btn wide danger" data-a="toWatchOff">Remove from watch</button><button class="btn wide quiet" data-a="close">Close</button>`);
+}
+async function sendToWatch(){
+  const c=C,on=watchLinked();
+  if(!watchForm(c)){toast('This course is too big for the watch');return}
+  if(!onWatch(c)){
+    if(listed().length>=WMAX){sheet(`<h2>Your watch is full</h2><p class="note" style="font-size:16px">It holds ${WMAX} courses. Remove one, then send this one.</p><button class="btn go wide" data-a="watchOne" data-k="${Object.keys(WATCHES).find(k=>WATCHES[k].link)}">See what’s on it</button><button class="btn wide quiet" data-a="close">Close</button>`);return}
+    c.watch=1;saveC();
+  }
+  closeSheet();render();toast('Sending to your watch…');
+  const a=await pushAll();
+  toast(a==='ok'?'Sent. '+(on.length>1?'Now refresh the watch':on[0].done):a==='gone'?'Link your watch again. Its code has changed.':'No signal. It’s sent when you’re back online');
+}
+async function pushAll(){const a=await Promise.all(watchLinked().map(w=>watchPush(w,true).catch(()=>'retry')));return a.includes('gone')?'gone':a.includes('retry')?'retry':'ok'}
+async function dropFromWatch(cs){
+  const t=Date.now();cs.forEach(c=>{c.watch=0;c.updated=t});saveLib();
+  const a=await pushAll();toast(a==='ok'?'Removed. It goes when you refresh the watch':a==='gone'?'Link your watch again. Its code has changed.':'No signal. It’s removed when you’re back online');
 }
 function shareSheet(){
   sheet(`<h2>Share course</h2><p class="note" style="font-size:16px">Send the link, or let someone scan the code. They get their own copy of “${esc(C.name)}”, on the same leaderboard as you. If you change the course later, share it again.</p>
@@ -2317,6 +2369,10 @@ const A={
   noSignal(){noSignalSheet()},
   watchLink(b){watchDo(b,$('#wCode').value)},
   watchSend(b){watchDo(b)},
+  watchDrop(b){const n=$('#wName').value.trim().slice(0,40);if(n){cfg.runner=n;saveCfg()}const cs=listed().filter(c=>!b.dataset.id||c.id===b.dataset.id);dropFromWatch(cs);watchSheet(b.dataset.k);if(view==='course')render()},
+  toWatch(){toWatchSheet()},
+  toWatchAgain(){sendToWatch()},
+  toWatchOff(){const c=C;closeSheet();dropFromWatch([c]);render()},
   watchOff(b){const o=WATCHES[b.dataset.k];o.link=null;LS.set(o.key,null);closeSheet();toast('Watch unlinked')},
   tour(){tour()},
   tourNext(){tourAt++;tourShow()},
