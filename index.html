@@ -190,6 +190,7 @@ h2.sec{font-size:20px;margin:28px 0 8px}
 .pc .hd svg{border-radius:6px}
 .pc .hd span{margin-left:auto;font-size:14px;font-weight:600;letter-spacing:0;color:#cfe0dc}
 .pc h1{margin-top:8px;font-size:25px;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.pc .offn{margin-top:4px;font-size:14px;font-weight:600;color:#cfe0dc}
 #cmap{flex:1;min-height:0}
 .pc .ft{padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
 .pc .tt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-top:20px}
@@ -958,7 +959,7 @@ function courseHTML(){
   ${other?`<p class="note" style="margin-top:8px">Starting this will discard your unfinished run on another course.</p>`:''}
   <div class="acts"><button class="btn quiet" data-a="share" ${ok?'':'disabled'}>Share</button><button class="btn quiet" data-a="print" ${ok?'':'disabled'}>Print</button><button class="btn quiet" data-a="offline">Offline</button><button class="btn quiet" data-a="edit" ${running?'disabled':''}>Edit</button></div>${toWatch}`}
   <h2 class="sec">Leaderboard</h2><div id="lbmini" class="note">Loading…</div><div style="display:flex;flex-wrap:wrap;gap:0 20px"><button class="link" data-a="board">See full leaderboard</button>${versionsOf(C).length?'<button class="link" data-a="versions">Earlier versions</button>':''}</div>
-  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
+  ${runs.length?`<h2 class="sec">Your runs</h2><ul class="runs">${runs.map(h=>{const st=h.posted?'Posted':h.queued?'Waiting for signal':'Not posted',inner=`<span><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b><br><span>${isRog(h)?fmt(h.end-h.start)+', ':''}${new Date(h.start).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}, ${h.mode==='check'?'check button':'automatic'}${h.off?', started elsewhere':''}</span></span><span class="rr">${h.found} of ${h.total}${h.mode==='check'?`, ${h.misses} wrong`:''}<br>${st}</span>`;return h.punches?`<li><button class="runb" data-a="openRun" data-id="${esc(h.id)}">${inner}</button></li>`:`<li>${inner}</li>`}).join('')}</ul>`:''}
   <h2 class="sec">Controls</h2>
   <ol class="clist">${C.start?`<li><span class="n" aria-label="Start"><svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><polygon points="10,2 18.5,16.5 1.5,16.5" fill="none" stroke="#a3238e" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="d">Start</span><span class="g">${gridRef(C.start)}</span></li>`:''}${C.cps.map((p,i)=>`<li><span class="n">${i+1}</span><span class="d${p.note?'':' none'}">${p.note?esc(p.note):'No description'}${C.rog?`<br><b>${points(ptsOf(p))}</b>`:''}</span><span class="g">${gridRef(p)}</span></li>`).join('')}</ol>
   <p class="credit">Grid references are NZTM2000. Map ${esc(curLayer.attr)}.<br>Kontour version ${VERSION}</p>
@@ -1070,7 +1071,8 @@ function startSheet(){
   ${off?'':`<p class="warn">No offline map saved for this course. If you might lose signal, save one first. <button class="link" data-a="offline" style="padding:0">Save offline map</button></p>`}
   ${other?`<p class="warn">This discards your unfinished run on another course.</p>`:''}
   <p class="warn" id="stMsg" role="alert" hidden></p>
-  <button class="btn go wide" data-a="go">Go</button>`);
+  <button class="btn go wide" data-a="go">Go</button>
+  <div id="stAny" hidden><button class="btn wide" data-a="goAny" style="margin-top:10px">Start here anyway</button><p class="note" style="margin-top:8px">Your clock starts straight away and the run is marked “started elsewhere”, on the leaderboard too.${lc.rog?' You still have to finish at the start triangle.':''}</p></div>`);
 }
 // Is this fix inside the start area? Returns '' if so, or what to tell the runner.
 function startCheck(c,lat,lng,acc){
@@ -1079,21 +1081,23 @@ function startCheck(c,lat,lng,acc){
   if(d>zone+(acc<=zone?0:acc))return `You’re ${km(d)} from the start triangle. Get within ${zone} m of it, then tap Go again.`;
   return `GPS is only good to ±${Math.round(acc)} m, so it can’t tell if you’re at the start. Wait a moment in the open, then tap Go again.`;
 }
-async function startRun(b){
+// off = start away from the triangle by choice, which marks the run
+async function startRun(b,off){
   const c=lib.find(x=>x.id===C.id)||C;if(needsStart(c))return;
   const pm=(document.querySelector('input[name=pm]:checked')||{}).value||'auto';
   cfg.punch=pm;cfg.hint=$('#stHint').checked;cfg.showPos=$('#stPos').checked;saveCfg();
   unlock();let fix=null;
-  if(c.start){
-    const m=$('#stMsg'),no=t=>{m.textContent=t;m.hidden=false;b.disabled=false;b.textContent='Go';b.scrollIntoView({block:'nearest'})};
-    m.hidden=true;b.disabled=true;b.textContent='Checking you’re at the start…';
-    if(!SIM&&!navigator.geolocation){no('This device has no GPS access, so it can’t check you’re at the start.');return}
-    try{const p=await getFix();fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){if(b.isConnected)no(e.message);return}
+  if(c.start&&off){if(last&&Date.now()-last.t<30000&&last.acc<=Math.max(40,c.radius*2))fix=last}
+  else if(c.start){
+    const m=$('#stMsg'),any=$('#stAny'),no=(t,hard)=>{m.textContent=t;m.hidden=false;any.hidden=!!hard;b.disabled=false;b.textContent='Go';b.scrollIntoView({block:'nearest'})};
+    m.hidden=any.hidden=true;b.disabled=true;b.textContent='Checking you’re at the start…';
+    if(!SIM&&!navigator.geolocation){no('This device has no GPS access, so it can’t check you’re at the start.',true);return}
+    try{const p=await getFix();fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){if(b.isConnected)no(e.message,/permission/.test(e.message));return}
     if(!b.isConnected)return; // closed while waiting
     last=fix;const t=startCheck(c,fix.lat,fix.lng,fix.acc);if(t){no(t);return}
   }
   C=c;stopWatch();const now=Date.now();
-  R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start,atStart:!!fix,punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,wrong:[],mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
+  R={cid:C.id,key:keyOf(C),start:now,waiting:pm==='auto'&&!!C.start&&!off,atStart:!!fix&&!off,...(off?{off:true}:{}),punches:[],skips:[],track:fix?[[+fix.lat.toFixed(6),+fix.lng.toFixed(6),now]]:[],peeks:0,misses:0,wrong:[],mode:pm,hint:cfg.hint,showPos:cfg.showPos,assisted:cfg.hint||cfg.showPos,done:false};
   saveRun();status=pm==='check'?'Tap Check here when you think you’re at a control.':R.waiting?'At the start. Your clock starts when you leave.':'Waiting for GPS…';
   if(pm==='auto'){startWatch();wake()}
   go('run',{fit:true});
@@ -1256,7 +1260,7 @@ function finishRun(){
   if(!R||R.done)return;
   stopWatch();try{wl?.release()}catch(e){}wl=null;
   const c={id:C.id,...snapOf(C)};
-  V={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end||Date.now(),found:R.punches.length,total:c.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false,punches:R.punches,skips:R.skips||[],track:R.track,course:c,...(c.rog?{back:!!R.back}:{})};
+  V={id:uid(),cid:R.cid,key:R.key,start:R.start,end:R.end||Date.now(),found:R.punches.length,total:c.cps.length,mode:R.mode,misses:R.misses||0,peeks:R.peeks||0,assisted:!!R.assisted,posted:false,punches:R.punches,skips:R.skips||[],track:R.track,course:c,...(R.off?{off:true}:{}),...(c.rog?{back:!!R.back}:{})};
   if(V.mode==='check'){if(R.wrong&&R.wrong.length===V.misses)V.wrong=R.wrong;else keepWrong(V)}
   V.dist=trackLen();V.st=runStats(V);hist.unshift(V);saveHist();R=null;saveRun();C=c;go('result',{fit:true});
 }
@@ -1280,7 +1284,7 @@ function actBests(){
 }
 function actRow(h,best){
   const c=actCourse(h),d=actDist(h),up=actUp(h),chk=h.mode==='check',bits=[];
-  if(d)bits.push((chk&&!h.route?'At least ':'')+km(d));if(up!=null)bits.push(ht(up)+' climb');if(VIA[h.via])bits.push(VIA[h.via]);else if(chk)bits.push('Check button');if(h.queued)bits.push('Waiting for signal');
+  if(d)bits.push((chk&&!h.route?'At least ':'')+km(d));if(up!=null)bits.push(ht(up)+' climb');if(VIA[h.via])bits.push(VIA[h.via]);else if(chk)bits.push('Check button');if(h.off)bits.push(ELSEWHERE);if(h.queued)bits.push('Waiting for signal');
   const when=new Date(h.start).toLocaleString('en-NZ',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
   const inner=`${glyph(c||{cps:[]})}<span class="cinfo"><b>${esc(c?c.name:'Course no longer saved')}</b><span class="cmeta"><span>${when}</span></span><span class="cmeta">${bits.map(b=>`<span>${b}</span>`).join('')}</span></span><span class="at"><b>${isRog(h)?points(scoreOf(h).net):fmt(h.end-h.start)}</b>${isRog(h)?`<span>${fmt(h.end-h.start)}</span>`:''}<span>${h.found===h.total?`All ${h.total} found`:`${h.found} of ${h.total}`}</span>${best?'<span><span class="tag">Your best</span></span>':''}</span>`;
   return `<li>${h.punches&&h.course?`<button class="crow act" data-a="openRun" data-id="${esc(h.id)}">${inner}</button>`:`<div class="crow act">${inner}</div>`}</li>`;
@@ -1368,7 +1372,8 @@ function wrongHTML(){
   return `<h2 class="sec">Wrong checks</h2>${n?'':'<p class="note" style="font-size:16px">None. Every check was at a control.</p>'}${W.length?`<ul class="wlist">${W.map((w,k)=>{const c=C.cps[w[3]];return `<li><button data-a="wrong" data-i="${k}" aria-pressed="${k===wrongSel}"><span class="wx">${k+1}</span><span>${c?`${km(dist(w[0],w[1],c.lat,c.lng))} from control ${w[3]+1}`:'Not at a control'}<small>${c&&c.note?esc(c.note)+', ':''}${fmt(w[2]-V.start)} into your run</small></span></button></li>`}).join('')}</ul><p class="note" style="margin-top:8px">Tap one to see it on the map.</p>`:''}${lost>0?`<p class="note" style="margin-top:8px">${V.via?`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} wasn’t saved. The watch keeps it from watch app version 1.5.0.`:`The place of ${W.length?lost+' more':lost===1?'the wrong check':'the '+lost+' wrong checks'} isn’t on this device.`}</p>`:''}`;
 }
 const runWhen=v=>{const t=x=>new Date(x).toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});return `${new Date(v.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'long',year:'numeric'})}, ${t(v.start)} to ${t(v.end)}`};
-const runBy=v=>VIA[v.via]?VIA[v.via]:v.mode==='check'?'Check button':'Automatic check-in';
+const ELSEWHERE='Started elsewhere'; // runs begun away from the start triangle, by choice
+const runBy=v=>(VIA[v.via]?VIA[v.via]:v.mode==='check'?'Check button':'Automatic check-in')+(v.off?'. '+ELSEWHERE:'');
 const segHTML=card=>`<div class="seg" role="group" aria-label="View"><button data-a="details" aria-pressed="${!card}">Details</button><button data-a="card" aria-pressed="${card}">One screen</button></div>`;
 // ---- one screen ----
 // Everything about a run that fits on one screen, to take a screenshot of. Smaller screens leave out more.
@@ -1383,7 +1388,7 @@ function cardHTML(){
   if(h){add('Descent',ht(s.down)+(chk?'+':''));add('Highest point',ht(s.hi))}if(!V.via)add('Peeks',V.peeks);if(L_.length>1)add('Fastest leg',fmt(Math.min(...L_.map(l=>l.t1-l.t0))));
   const dl=(q,c)=>q.length?`<dl class="${c}">${q.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`:'';
   const mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),lab=L_.length<=8&&mx<36e5;
-  return `<div class="pc" data-a="cardTap"><div class="hd"><div>${LOGO(28)}Kontour<span>${new Date(V.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span></div><h1>${esc(C.name)}</h1></div>
+  return `<div class="pc" data-a="cardTap"><div class="hd"><div>${LOGO(28)}Kontour<span>${new Date(V.start).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span></div><h1>${esc(C.name)}</h1>${V.off?`<p class="offn">${ELSEWHERE}</p>`:''}</div>
   <div id="cmap"></div>
   <div class="ft"><div class="tt"><b>${z?nice(z.net)+`<small> point${z.net===1?'':'s'}</small>`:fmt(V.end-V.start)}</b><span>${z?fmt(V.end-V.start)+' of '+limitText(C.rog.mins)+'<br>':''}${all?'All '+C.cps.length+' controls':V.punches.length+' of '+C.cps.length+' controls'}</span></div>
   <div id="prof" data-h="96"></div>${dl(o.slice(0,6),'')}${dl(o.slice(6,9),'more')}
@@ -1408,10 +1413,10 @@ function lerp(xs,ys,x){
 const noRoute=v=>v.mode==='check'&&!v.route;
 function runStats(v){
   const c=v.course||C,T=v.track||[],D=cum(T),ts=T.map(t=>t[2]),has=T.length>1,at=t=>has?lerp(ts,D,t):null;
-  const ps=[...v.punches].sort((a,b)=>a.t-b.t),legs=[];let t0=v.start,from=c.start||null;
+  const ps=[...v.punches].sort((a,b)=>a.t-b.t),legs=[],s0=v.off?T[0]&&T[0][2]-v.start<60000?{lat:T[0][0],lng:T[0][1]}:null:c.start||null;let t0=v.start,from=s0;
   for(const p of ps){const q=c.cps[p.i];legs.push({i:p.i,t0,t1:p.t,dist:has?at(p.t)-at(t0):null,line:from?dist(from.lat,from.lng,q.lat,q.lng):null});t0=p.t;from=q}
   if(v.end-t0>2000)legs.push({i:-1,t0,t1:v.end,dist:has?at(v.end)-at(t0):null,line:v.back&&c.start&&from?dist(from.lat,from.lng,c.start.lat,c.start.lng):null}); // after the last control: back to a rogaine's finish, or finished early
-  if(noRoute(v)&&!c.start&&legs[0])legs[0].dist=null; // nothing says where an older course was started from
+  if(noRoute(v)&&!s0&&legs[0])legs[0].dist=null; // nothing says where it was started from
   let still=0;let gap=0;if(!noRoute(v)){if(v.route&&has){for(let i=1;i<T.length;i++)if(T[i][3])gap+=ts[i]-ts[i-1];for(const e of[ts[0]-v.start,v.end-ts[ts.length-1]])if(e>60000)gap+=e}
     for(let i=1;i<T.length;i++){if(T[i][3])continue;const dt=(ts[i]-ts[i-1])/1000,d=D[i]-D[i-1];if(dt>=15&&d/dt<.25)still+=dt-d}}
   return{dist:has?D[D.length-1]:v.dist??null,still:has?still*1000:null,...(gap?{gap}:{}),legs};
@@ -1499,7 +1504,7 @@ function statsHTML(){
   if(!V.via)add('Peeks',V.peeks);if(h){add('Highest point',ht(s.hi));if(s.prof)add('Lowest point',ht(Math.min(...s.prof.map(p=>p[1]))))}
   if(V.punches.length)add('Time per control',fmt((Math.max(...V.punches.map(p=>p.t))-V.start)/V.punches.length));
   {const q=hist.filter(h=>h.key===V.key&&isFull(h));if(isFull(V)&&q.length>1)add('Among your runs',`${q.filter(h=>betterRun(h,V)<0).length+1} of ${q.length}`)}
-  return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${s.gap?`<p class="note" style="margin-top:6px">The watch lost track of you for ${fmt(s.gap)}, while Kontour was closed or had no GPS. Your route goes straight across those gaps, so you went further than this.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}`;
+  return `<dl class="stats three">${o.join('')}</dl>${chk&&s.dist!=null?'<p class="note">Check button runs don’t record your route. Distance and climb are the least it could have been, going straight between the places you checked.</p>':x?`<p class="note">Extra distance is how much further you went than the ${km(x.line)} of straight lines between controls.</p>`:''}${s.gap?`<p class="note" style="margin-top:6px">The watch lost track of you for ${fmt(s.gap)}, while Kontour was closed or had no GPS. Your route goes straight across those gaps, so you went further than this.</p>`:''}${V.assisted?'<p class="note" style="margin-top:6px">Help was on for this run, so it’s marked assisted.</p>':''}${V.off?'<p class="note" style="margin-top:6px">This run didn’t begin at the start triangle, so it’s marked “started elsewhere”.</p>':''}`;
 }
 function legsHTML(){
   const s=V.st,L_=s.legs,chk=noRoute(V),real=L_.filter(l=>l.i>=0),mx=Math.max(1,...L_.map(l=>l.t1-l.t0)),d=L_.some(l=>l.dist!=null),h=s.up!=null,tags=new Map();
@@ -1572,7 +1577,7 @@ function drawRoute(){
 }
 function fitRun(){
   const l=V.st&&V.st.legs[legSel],q=[];
-  if(l&&V.track.length>1){q.push(...routePart(l.t0,l.t1));const k=V.st.legs.indexOf(l),a=k?C.cps[V.st.legs[k-1].i]:C.start,b=C.cps[l.i];for(const p of[a,b])if(p)q.push([p.lat,p.lng])}
+  if(l&&V.track.length>1){q.push(...routePart(l.t0,l.t1));const k=V.st.legs.indexOf(l),a=k?C.cps[V.st.legs[k-1].i]:V.off?null:C.start,b=C.cps[l.i];for(const p of[a,b])if(p)q.push([p.lat,p.lng])}
   else q.push(...allPts(C).map(p=>[p.lat,p.lng]),...V.track.map(t=>[t[0],t[1]]));
   if(q.length)map.fitBounds(L.latLngBounds(q),{paddingTopLeft:view==='card'?[26,34]:[36,64],paddingBottomRight:[36,36],maxZoom:17,animate:false});
 }
@@ -1584,7 +1589,7 @@ function pickLeg(k){
 function resultText(){
   const st=V.st||runStats(V),chk=noRoute(V),x=l=>[l.dist!=null?km(l.dist):'',l.up!=null?`up ${ht(l.up)}, down ${ht(l.down)}`:''].filter(Boolean).join(', '),all=x(st);
   const z=isRog(V)?scoreOf(V):null;
-  return `${C.name}: ${z?points(z.net)+(z.pen?` (${nice(z.pts)} less ${nice(z.pen)} for being ${fmt(z.late)} late)`:'')+' in ':''}${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}${V.via?'':`, ${V.peeks} peeks`}\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
+  return `${C.name}: ${z?points(z.net)+(z.pen?` (${nice(z.pts)} less ${nice(z.pen)} for being ${fmt(z.late)} late)`:'')+' in ':''}${fmt(V.end-V.start)}, ${V.punches.length} of ${C.cps.length} controls${V.mode==='check'?', '+(V.misses||0)+' wrong checks':''}${V.via?'':`, ${V.peeks} peeks`}${V.off?', started elsewhere':''}\n${all?(chk?'At least ':'')+all+'\n':''}`+st.legs.filter(l=>l.i>=0).map(l=>`${l.i+1}  ${fmt(l.t1-V.start)}  (+${fmt(l.t1-l.t0)})${x(l)?'  '+x(l):''}\n`).join('');
 }
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileName=s=>(s.replace(/[^\w\- ]+/g,'').trim()||'course');
@@ -1667,13 +1672,13 @@ function versionSheet(key){
   loadBoard('#lbold',500,key);
 }
 async function fetchBoard(key){
-  const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${encodeURIComponent(key)}&select=runner,time_ms,found,total,mode,misses,peeks,assisted,points,penalty&order=points.desc.nullslast,found.desc,time_ms.asc&limit=500`,{headers:sbH});
+  const r=await fetch(`${SB}/rest/v1/results?course_key=eq.${encodeURIComponent(key)}&select=runner,time_ms,found,total,mode,misses,peeks,assisted,off_start,points,penalty&order=points.desc.nullslast,found.desc,time_ms.asc&limit=500`,{headers:sbH});
   if(!r.ok)throw new Error(`The leaderboard isn’t responding (error ${r.status}). Try again later.`);
   const rows=await r.json(),seen=new Set();
   return rows.filter(x=>{const n=String(x.runner).trim().toLowerCase();if(seen.has(n))return false;seen.add(n);return true});
 }
 const netMsg=e=>/fetch|network|load failed/i.test(e.message)?'Can’t reach the leaderboard. Check your signal and try again.':e.message;
-const runMeta=x=>`${x.points!=null?`${esc(x.found)} of ${esc(x.total)} found${+x.penalty?', '+points(+x.penalty)+' lost for being late':''}. `:''}${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}`;
+const runMeta=x=>`${x.points!=null?`${esc(x.found)} of ${esc(x.total)} found${+x.penalty?', '+points(+x.penalty)+' lost for being late':''}. `:''}${x.mode==='check'?'Check button, '+esc(x.misses)+' wrong':'Automatic'}${+x.peeks?', '+esc(x.peeks)+' peek'+(+x.peeks===1?'':'s'):''}${x.assisted?', assisted':''}${x.off_start?', started elsewhere':''}`;
 function boardHTML(rows,limit){
   const mine=(cfg.runner||'').trim().toLowerCase(),rog=rows.some(x=>x.points!=null);
   return `<table class="tbl"><thead><tr><th>#</th><th class="l">Name</th><th>${rog?'Points':'Found'}</th><th>Time</th></tr></thead><tbody>${rows.slice(0,limit).map((x,i)=>`<tr class="${String(x.runner).trim().toLowerCase()===mine&&mine?'mine':''}"><td>${i+1}</td><td class="l"><b>${esc(x.runner)}</b><small>${runMeta(x)}</small></td><td>${!rog?esc(x.found)+'/'+esc(x.total):x.points!=null?`<b>${nice(x.points)}</b>`:'–'}</td><td>${fmt(+x.time_ms)}</td></tr>`).join('')}</tbody></table>`;
@@ -1694,9 +1699,14 @@ async function otherVersions(c,key){
   const r=await post('/rest/v1/rpc/other_versions',{k:key,ps:c.cps.map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)),r:c.radius,o:!!c.ordered,s:!!c.start,ks:versionsOf(c).map(v=>v.key).slice(0,60)});
   if(!r.ok||!Array.isArray(r.j))return[];
   const m=new Map();r.j.forEach(x=>{if(!m.has(x.course_key))m.set(x.course_key,[]);m.get(x.course_key).push(x)});
+  // nor does it say who started away from the start triangle
+  if(m.size){
+    const q=await http(`/rest/v1/results?course_key=in.(${[...m.keys()].map(encodeURIComponent).join(',')})&off_start=is.true&select=course_key,runner,time_ms,found&limit=500`);
+    if(q.ok&&Array.isArray(q.j))for(const x of q.j)for(const y of m.get(x.course_key)||[])if(y.runner===x.runner&&+y.time_ms===+x.time_ms&&+y.found===+x.found)y.off_start=true;
+  }
   // that list knows nothing of points, so rogaines among them are fetched again, best score first
   if(m.size){
-    const q=await http(`/rest/v1/results?course_key=in.(${[...m.keys()].map(encodeURIComponent).join(',')})&points=not.is.null&select=course_key,runner,time_ms,found,total,mode,misses,peeks,assisted,points,penalty&order=points.desc,time_ms.asc&limit=500`);
+    const q=await http(`/rest/v1/results?course_key=in.(${[...m.keys()].map(encodeURIComponent).join(',')})&points=not.is.null&select=course_key,runner,time_ms,found,total,mode,misses,peeks,assisted,off_start,points,penalty&order=points.desc,time_ms.asc&limit=500`);
     if(q.ok&&Array.isArray(q.j))for(const k of new Set(q.j.map(x=>x.course_key))){const{controls,radius,ordered,has_start}=m.get(k)[0],seen=new Set();m.set(k,q.j.filter(x=>{const n=String(x.runner).trim().toLowerCase();return x.course_key===k&&!seen.has(n)&&seen.add(n)}).map(x=>({...x,controls,radius,ordered,has_start})))}
   }
   return [...m.values()].sort((a,b)=>b.length-a.length);
@@ -1711,7 +1721,7 @@ function othersHTML(vs,limit){
 function boardSheet(){const old=versionsOf(C).length;sheet(`<h2>Leaderboard</h2><p class="note">${esc(C.name)}. Best run per person, ranked by ${C.rog?'points':'controls found'}, then time.</p><div id="lbfull" class="note">Loading…</div>${old?'<button class="btn wide quiet" data-a="versions">Earlier versions</button>':''}<button class="btn wide quiet" data-a="close">Close</button>`);loadBoard('#lbfull',500)}
 // 'ok' = on the board, 'retry' = no signal or server down, anything else = the reason it was refused
 async function sendRun(h){
-  const body={run_id:runId(h),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted};
+  const body={run_id:runId(h),course_key:h.key,course_name:((h.course&&h.course.name)||'').slice(0,80),runner:h.runner,time_ms:Math.max(1,h.end-h.start),found:h.found,total:h.total,mode:h.mode||'auto',misses:Math.min(999,h.misses||0),peeks:Math.min(999,h.peeks||0),assisted:!!h.assisted,...(h.off?{off_start:true}:{})};
   if(isRog(h)){const z=scoreOf(h);body.points=z.net;body.penalty=z.pen}
   const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),12000);
   try{const r=await fetch(SB+'/rest/v1/results',{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify(body),signal:ab.signal});return r.ok||r.status===409?'ok':r.status>=500||r.status===429||r.status===408?'retry':'error '+r.status}
@@ -2285,7 +2295,7 @@ function runFromWatch(r,via){
   const pt=p=>p&&num(p.lat)&&num(p.lng)?{lat:p.lat,lng:p.lng}:null,cps=k.cps.map(p=>{const q=pt(p);return q&&{...q,note:String(p.note||'').slice(0,60)}});if(cps.includes(null))return null;
   const st=pt(k.start),c={name:String(k.name||'Course').slice(0,60),ordered:!!k.ordered,radius:Math.min(500,Math.max(5,+k.radius||25)),cps,...(st?{start:st}:{})},key=keyOf(c),own=lib.find(x=>keyOf(x)===key);
   const seen=new Set(),punches=r.punches.filter(p=>p&&Number.isInteger(p.i)&&p.i>=0&&p.i<cps.length&&num(p.t)&&!seen.has(p.i)&&seen.add(p.i)).map(p=>({i:p.i,t:p.t})),track=readRoute(r.route,r.start),route=track.length>1;
-  const v={id:m[1],cid:own?own.id:'',key,start:r.start,end:r.end,found:punches.length,total:cps.length,mode:'check',misses:Math.max(0,Math.min(999,Math.round(+r.misses||0))),peeks:0,assisted:false,posted:false,via,...(route?{route}:{}),
+  const v={id:m[1],cid:own?own.id:'',key,start:r.start,end:r.end,found:punches.length,total:cps.length,mode:'check',misses:Math.max(0,Math.min(999,Math.round(+r.misses||0))),peeks:0,assisted:false,posted:false,via,...(r.off===true?{off:true}:{}),...(route?{route}:{}),
     punches,skips:(Array.isArray(r.skips)?r.skips:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<cps.length),track:route?track:[],course:{id:own?own.id:'',...c}};
   // from watch app 1.5.0: [lat, lng, time, control being looked for]
   if(Array.isArray(r.wrong))v.wrong=r.wrong.filter(q=>Array.isArray(q)&&num(q[0])&&num(q[1])&&num(q[2])&&Math.abs(q[0])<=90&&Math.abs(q[1])<=180).slice(0,999).map(q=>[q[0],q[1],q[2],Number.isInteger(q[3])&&q[3]>=0&&q[3]<cps.length?q[3]:-1]);
@@ -3195,6 +3205,7 @@ const A={
   bkShare(){if(bkFile)navigator.share({files:[bkFile]}).catch(()=>{})},
   bkPick(){$('#bkF').click()},
   askOk(){const f=askFn;askFn=null;closeSheet();f&&f()},
+  goAny(b){if(b.disabled)return;b.disabled=true;startRun(b,true)},
   close:closeSheet,
   check:checkHere,
   async peek(){R.peeks++;saveRun();barSig='';if(isCheck()||!last){try{const p=await getFix(8000,20);last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}}catch(e){}if(!running())return}peekUntil=Date.now()+6000;showMe();if(last)map.panTo([last.lat,last.lng]);else toast('No GPS fix yet');runUpdate()},
